@@ -1525,6 +1525,12 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
                 index += 1
 
             name = expression[start:index]
+
+            # Les opérateurs logiques suivis d'une parenthèse, comme
+            # NON (condition), ne sont pas des appels de fonction.
+            if name.upper() in {"ET", "OU", "NON", "VRAI", "FAUX"}:
+                continue
+
             opening = index
             while opening < length and expression[opening].isspace():
                 opening += 1
