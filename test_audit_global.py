@@ -30,6 +30,18 @@ def main():
         raise AssertionError("Le contenu d'un littéral a été modifié.")
     print("[OK] Les chaînes contenant des opérateurs sont préservées.")
 
+    literal_source = """
+Algorithme AuditLitteraux
+Début
+    Ecrire("A=B <> ET OU NON VRAI FAUX DIV MOD")
+Fin
+"""
+    if shutil.which("gcc"):
+        literal_run, _ = compile_and_run(literal_source, "audit_litteraux")
+        if literal_run.returncode != 0 or literal_run.stdout.strip() != "A=B <> ET OU NON VRAI FAUX DIV MOD":
+            raise AssertionError("Le texte littéral a été altéré dans le programme C.")
+        print("[OK] Les littéraux conservent leur contenu après compilation.")
+
     io_source = """
 Algorithme AuditEntreesSorties
 Variables
@@ -65,6 +77,33 @@ Fin
         if executed.stdout.splitlines() != expected:
             raise AssertionError(f"Sortie Lire/Ecrire incorrecte : {executed.stdout!r}")
         print("[OK] Lire/Ecrire gère une phrase contenant des espaces.")
+
+        invalid_run, _ = compile_and_run(io_source, "audit_entree_invalide", "pas-un-entier\\n")
+        if invalid_run.returncode == 0 or "Entree entiere invalide" not in invalid_run.stderr:
+            raise AssertionError("Une saisie entière invalide n'a pas été arrêtée proprement.")
+        print("[OK] Une saisie numérique invalide est détectée.")
+
+    procedure_source = """
+Procédure SaisirDansProcedure()
+Variables
+    valeur : entier
+Début
+    Lire(valeur)
+    Ecrire(valeur)
+Fin Procédure
+
+Algorithme AuditLireProcedure
+Début
+    SaisirDansProcedure()
+Fin
+"""
+    if shutil.which("gcc"):
+        procedure_run, procedure_c = compile_and_run(
+            procedure_source, "audit_lire_procedure", "invalide\\n"
+        )
+        if "return 1;" in procedure_c or procedure_run.returncode == 0:
+            raise AssertionError("Lire dans une procédure doit utiliser une sortie sûre, pas return 1.")
+        print("[OK] Lire dans une procédure utilise une gestion d'erreur compatible avec void.")
 
     loop_source = """
 Algorithme AuditBoucles
