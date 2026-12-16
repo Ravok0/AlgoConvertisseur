@@ -1787,11 +1787,6 @@ def generate_c(algorithm):
             for line in function["body"]
         ):
             raise ValueError(f"La procédure {name} ne peut pas utiliser Retourner.")
-        if any(param_type in ("chaîne", "chaine") for _, param_type in parameters):
-            raise ValueError(
-                f"La fonction {name} utilise un paramètre chaîne. "
-                "Les paramètres chaîne ne sont pas encore pris en charge."
-            )
         if len(parameter_names) != len(set(parameter_names)):
             raise ValueError(
                 f"Paramètres en double dans la fonction {name}."
@@ -1827,6 +1822,57 @@ def generate_c(algorithm):
             raise ValueError(
                 f"Début manquant dans la fonction {name}."
             )
+
+        # Les paramètres chaîne sont transmis en lecture seule (const char *).
+        string_parameter_names = {
+            parameter_name
+            for parameter_name, parameter_type in parameters
+            if parameter_type in ("chaîne", "chaine")
+        }
+        for source_line in local_body:
+            instruction = source_line.strip()
+            if not instruction or instruction.startswith("//"):
+                continue
+            read_match = re.fullmatch(
+                r"LIRE\s*\(\s*([A-Za-z_]\w*)\s*\)",
+                instruction,
+                re.IGNORECASE
+            )
+            if read_match and read_match.group(1) in string_parameter_names:
+                raise ValueError(
+                    f"Le paramètre chaîne {read_match.group(1)} de {name} "
+                    "est en lecture seule et ne peut pas être utilisé avec Lire."
+                )
+            if "←" in instruction:
+                left = instruction.split("←", 1)[0].strip()
+                if left in string_parameter_names:
+                    raise ValueError(
+                        f"Le paramètre chaîne {left} de {name} est en lecture seule."
+                    )
+
+        # Une fonction ne doit pas retourner l'adresse d'une chaîne locale,
+        # car cette mémoire n'existe plus après le retour de la fonction.
+        if return_type in ("chaîne", "chaine") and not function["is_procedure"]:
+            local_string_names = set()
+            for declaration in variable_lines[len(parameters):]:
+                if ":" not in declaration or declaration.startswith("//"):
+                    continue
+                declared_part, declared_type = declaration.split(":", 1)
+                if declared_type.strip().lower() in ("chaîne", "chaine"):
+                    local_string_names.update(
+                        item.strip() for item in declared_part.split(",")
+                    )
+            for source_line in local_body:
+                returned = re.fullmatch(
+                    r"RETOURNER\s+([A-Za-z_]\w*)",
+                    source_line.strip(),
+                    re.IGNORECASE
+                )
+                if returned and returned.group(1) in local_string_names:
+                    raise ValueError(
+                        f"La fonction {name} ne peut pas retourner sa chaîne locale "
+                        f"{returned.group(1)}."
+                    )
 
         # Vérification des collisions entre paramètres et variables locales.
         declared_names = set(parameter_names)
@@ -1879,6 +1925,12 @@ def generate_c(algorithm):
                         break
                 elif re.fullmatch(
                     rf"(?:int|float|char)\s+{re.escape(param_name)}\s*;",
+                    stripped
+                ):
+                    is_parameter_declaration = True
+                    break
+                elif param_type in ("chaîne", "chaine") and re.fullmatch(
+                    rf"char\s+{re.escape(param_name)}\[{STRING_SIZE}\];",
                     stripped
                 ):
                     is_parameter_declaration = True
