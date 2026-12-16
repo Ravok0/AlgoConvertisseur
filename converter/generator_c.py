@@ -761,29 +761,50 @@ def _generate_c_without_functions(algorithm):
                 end = translate_full_expression(end.strip())
                 step = translate_full_expression(step.strip()) if step else "1"
 
+                # Un pas numérique constant garde un code C simple.
+                # Un pas calculé est évalué une seule fois dans l'initialisation
+                # du for, puis détermine le sens de parcours à l'exécution.
                 try:
                     step_value = int(step)
                 except ValueError:
-                    raise ValueError(
-                        "Le pas de Pour doit être un entier constant."
-                    )
+                    step_value = None
 
                 if step_value == 0:
                     raise ValueError("Le pas de Pour ne peut pas être zéro.")
 
-                comparison = "<=" if step_value > 0 else ">="
+                if step_value is not None:
+                    comparison = "<=" if step_value > 0 else ">="
+                    if step_value == 1:
+                        increment = f"{variable}++"
+                    elif step_value == -1:
+                        increment = f"{variable}--"
+                    else:
+                        increment = f"{variable} += {step_value}"
 
-                if step_value == 1:
-                    increment = f"{variable}++"
-                elif step_value == -1:
-                    increment = f"{variable}--"
+                    output.append(
+                        f"{indent}for ({variable} = {start}; "
+                        f"{variable} {comparison} {end}; {increment}) {{"
+                    )
                 else:
-                    increment = f"{variable} += {step_value}"
-
-                output.append(
-                    f"{indent}for ({variable} = {start}; "
-                    f"{variable} {comparison} {end}; {increment}) {{"
-                )
+                    if not re.fullmatch(r"[A-Za-z_]\\w*", step):
+                        step_name = f"__pas_pour_{index}"
+                        while step_name in variable_types:
+                            step_name += "_"
+                        output.append(
+                            f"{indent}for (int {step_name} = {step}; "
+                            f"{step_name} != 0 && "
+                            f"({step_name} > 0 ? {variable} <= {end} : "
+                            f"{variable} >= {end}); "
+                            f"{variable} += {step_name}) {{"
+                        )
+                    else:
+                        output.append(
+                            f"{indent}for (int __pas_pour_{index} = {step}; "
+                            f"__pas_pour_{index} != 0 && "
+                            f"(__pas_pour_{index} > 0 ? {variable} <= {end} : "
+                            f"{variable} >= {end}); "
+                            f"{variable} += __pas_pour_{index}) {{"
+                        )
 
                 block, index, stop = parse_block(
                     index + 1,
