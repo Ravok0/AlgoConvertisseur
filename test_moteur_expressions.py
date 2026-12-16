@@ -85,6 +85,35 @@ def main():
     print("[OK] (2 + 3) * 4 = 20")
     print("[OK] 10 - 2 * 3 = 4")
     print("[OK] 20 / (2 + 3) = 4")
+
+    # Vérifie que les expressions arithmétiques conservent leur type.
+    type_algorithm = """
+Algorithme TestTypesEcrire
+Variables n, i : entier
+          x : réel
+Début
+    Écrire(n * i)
+    Écrire(n + 2)
+    Écrire(x + n)
+Fin
+"""
+    typed_c = generate_c(type_algorithm)
+    if 'printf("%d\\n", n * i);' not in typed_c:
+        print("ECHEC : n * i devrait être affiché comme un entier.")
+        print(typed_c)
+        return 1
+    if 'printf("%d\\n", n + 2);' not in typed_c:
+        print("ECHEC : n + 2 devrait être affiché comme un entier.")
+        print(typed_c)
+        return 1
+    if 'printf("%f\\n", x + n);' not in typed_c:
+        print("ECHEC : x + n devrait être affiché comme un réel.")
+        print(typed_c)
+        return 1
+
+    print("[OK] n * i est reconnu comme entier.")
+    print("[OK] n + 2 est reconnu comme entier.")
+    print("[OK] x + n est reconnu comme réel.")
     print("\nTOUS LES TESTS DU MOTEUR D'EXPRESSIONS SONT REUSSIS.")
     return 0
 
