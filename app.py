@@ -1,4 +1,4 @@
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import json
 import re
@@ -69,7 +69,7 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    server = ThreadingHTTPServer((HOST, PORT), AlgoConverterHandler)
+    server = HTTPServer((HOST, PORT), AlgoConverterHandler)
     print("=" * 56)
     print("AlgoConverter - Traducteur d'algorithmes vers le langage C")
     print(f"Interface : http://{HOST}:{PORT}")
