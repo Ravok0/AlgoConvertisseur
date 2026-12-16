@@ -85,6 +85,7 @@ def translate_expression(expression):
     expression = re.sub(r"\bEntier\s*\(", "algo_entier(", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bR[eé]el\s*\(", "algo_reel(", expression, flags=re.IGNORECASE)
 
+    expression = re.sub(r"<>", "!=", expression)
     expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
 
     return expression
