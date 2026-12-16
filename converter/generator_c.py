@@ -327,38 +327,10 @@ def _generate_c_without_functions(algorithm):
             sizes = [upper - lower + 1 for lower, upper in dimensions]
             c_type = array_type_mapping[array_type.lower()]
 
-            for name in names_list:
-                if not re.fullmatch(r"[A-Za-z_]\w*", name):
-                    raise ValueError(f"Nom invalide : {name}")
-
-                if name in variable_types or name in constant_types:
-                    raise ValueError(f"Nom déjà utilisé : {name}")
-
-                variable_types[name] = c_type
-
-                array_info[name] = {
-                    "type": c_type,
-                    "dimensions": dimensions,
-                    "lower": dimensions[0][0],
-                    "upper": dimensions[0][1],
-                    "size": sizes[0],
-                }
-
-                real_c_type = "int" if c_type == "bool" else c_type
-                c_dimensions = "".join(f"[{size}]" for size in sizes)
-                declarations.append(
-                    f"    {real_c_type} {name}{c_dimensions};"
-                )
-
-            continue
-
-        if var_type not in type_mapping:
-            raise ValueError(f"Type inconnu : {var_type}")
-
-        c_type = type_mapping[var_type]
-
+        # On conserve le regroupement de l'algorithme :
+        # "Variables n, i : entier" devient "int n, i;" en C.
         for name in names_list:
-            if not re.fullmatch(r"[A-Za-z_]\w*", name):
+            if not re.fullmatch(r"[A-Za-z_]\\w*", name):
                 raise ValueError(f"Nom invalide : {name}")
 
             if name in variable_types or name in constant_types:
@@ -366,13 +338,16 @@ def _generate_c_without_functions(algorithm):
 
             variable_types[name] = c_type
 
-            if c_type == "string":
+        if c_type == "string":
+            for name in names_list:
                 declarations.append(
                     f"    char {name}[{STRING_SIZE}];"
                 )
-            else:
-                real_c_type = "int" if c_type == "bool" else c_type
-                declarations.append(f"    {real_c_type} {name};")
+        else:
+            real_c_type = "int" if c_type == "bool" else c_type
+            declarations.append(
+                f"    {real_c_type} {', '.join(names_list)};"
+            )
 
     # OUTILS POUR LES TABLEAUX
     def split_array_indices(index):
