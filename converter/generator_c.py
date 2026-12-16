@@ -64,18 +64,60 @@ def normalize_instruction(instruction):
 
 
 def translate_expression(expression):
-    """Traduit les opérateurs algorithmiques en opérateurs C."""
-    expression = re.sub(r"\bET\b", "&&", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bOU\b", "||", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bNON\b", "!", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bVRAI\b", "1", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bFAUX\b", "0", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bDIV\b", "/", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bMOD\b", "%", expression, flags=re.IGNORECASE)
+    """Traduit les opérateurs C sans modifier le contenu des chaînes."""
+    def translate_code(segment):
+        replacements = (
+            (r"\bET\b", "&&"),
+            (r"\bOU\b", "||"),
+            (r"\bNON\b", "!"),
+            (r"\bVRAI\b", "1"),
+            (r"\bFAUX\b", "0"),
+            (r"\bDIV\b", "/"),
+            (r"\bMOD\b", "%"),
+            (r"\bLongueur\s*\(", "strlen("),
+            (r"\bComparer\s*\(", "strcmp("),
+            (r"\bConcatener\s*\(", "concatener("),
+            (r"\bAbs\s*\(", "fabs("),
+            (r"\bRacine\s*\(", "sqrt("),
+            (r"\bArrondir\s*\(", "algo_arrondir("),
+            (r"\bEntier\s*\(", "algo_entier("),
+            (r"\bR[eé]el\s*\(", "algo_reel("),
+        )
+        for pattern, replacement in replacements:
+            segment = re.sub(pattern, replacement, segment, flags=re.IGNORECASE)
+        segment = re.sub(r"<>", "!=", segment)
+        segment = re.sub(r"(?<![<>=!])=(?!=)", "==", segment)
+        return segment
 
-    expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
+    result = []
+    start = 0
+    index = 0
+    quote = None
+    escaped = False
 
-    return expression
+    while index < len(expression):
+        char = expression[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                result.append(expression[start:index + 1])
+                start = index + 1
+                quote = None
+        elif char in ('"', "'"):
+            result.append(translate_code(expression[start:index]))
+            start = index
+            quote = char
+        index += 1
+
+    if quote:
+        result.append(expression[start:])
+    else:
+        result.append(translate_code(expression[start:]))
+
+    return "".join(result)
 
 
 def escape_c_string(value):
@@ -157,6 +199,8 @@ def _generate_c_without_functions(algorithm):
     in_constants = False
     in_variables = False
     in_begin = False
+    found_begin = False
+    found_fin = False
 
     # Lecture des différentes parties de l'algorithme.
     for line in lines:
@@ -165,25 +209,42 @@ def _generate_c_without_functions(algorithm):
 
         lower = line.lower()
 
+        if found_fin:
+            if line.startswith("//"):
+                continue
+            raise ValueError(f"Instruction après Fin : {line}")
+
         if lower.startswith("constantes"):
             in_constants = True
             in_variables = False
             in_begin = False
+            remainder = line[len("constantes"):].strip()
+            if remainder:
+                constants.append(remainder)
             continue
 
         if lower.startswith("variables"):
             in_constants = False
             in_variables = True
             in_begin = False
+            remainder = line[len("variables"):].strip()
+            if remainder:
+                variables.append(remainder)
             continue
 
         if lower == "début":
+            if found_begin:
+                raise ValueError("Début principal déclaré plusieurs fois.")
+            found_begin = True
             in_constants = False
             in_variables = False
             in_begin = True
             continue
 
         if lower == "fin":
+            if not found_begin:
+                raise ValueError("Début manquant avant Fin.")
+            found_fin = True
             in_constants = False
             in_variables = False
             in_begin = False
@@ -195,6 +256,11 @@ def _generate_c_without_functions(algorithm):
             variables.append(line)
         elif in_begin:
             instructions.append(line)
+
+    if not found_begin:
+        raise ValueError("Début principal manquant.")
+    if not found_fin:
+        raise ValueError("Fin principal manquant.")
 
     # CONSTANTES
     constant_types = {}
@@ -280,9 +346,7 @@ def _generate_c_without_functions(algorithm):
         var_type = var_type.strip().lower()
 
         array_match = re.fullmatch(
-            r"tableau\s*\[\s*(-?\d+)"
-            r"(?:\s*\.\.\s*(-?\d+))?\s*\]"
-            r"\s+d['’]?"
+            r"tableau\s*\[(.*?)\]\s+d['’]?"
             r"(entiers?|réels?|reels?|booléens?|booleens?|caractères?|caracteres?)",
             var_type,
             flags=re.IGNORECASE
@@ -291,52 +355,44 @@ def _generate_c_without_functions(algorithm):
         names_list = [name.strip() for name in names.split(",")]
 
         if array_match:
-            first, second, array_type = array_match.groups()
+            bounds_text, array_type = array_match.groups()
+            dimension_parts = bounds_text.split(",")
 
-            if second is None:
-                lower_bound = 1
-                upper_bound = int(first)
-            else:
-                lower_bound = int(first)
-                upper_bound = int(second)
-
-            if upper_bound < lower_bound:
+            if not 1 <= len(dimension_parts) <= 3:
                 raise ValueError(
-                    f"Bornes de tableau invalides : {variable}"
+                    "Un tableau doit avoir entre une et trois dimensions : "
+                    f"{variable}"
                 )
 
-            size = upper_bound - lower_bound + 1
+            dimensions = []
+            for dimension_part in dimension_parts:
+                bounds_match = re.fullmatch(
+                    r"\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*",
+                    dimension_part
+                )
+                if not bounds_match:
+                    raise ValueError(
+                        f"Déclaration de tableau invalide : {variable}"
+                    )
+                dimensions.append(
+                    (int(bounds_match.group(1)), int(bounds_match.group(2)))
+                )
+
+            for lower_bound, upper_bound in dimensions:
+                if upper_bound < lower_bound:
+                    raise ValueError(
+                        f"Bornes de tableau invalides : {variable}"
+                    )
+
+            sizes = [upper - lower + 1 for lower, upper in dimensions]
             c_type = array_type_mapping[array_type.lower()]
+        else:
+            if var_type not in type_mapping:
+                raise ValueError(f"Type de variable inconnu : {var_type}")
+            c_type = type_mapping[var_type]
 
-            for name in names_list:
-                if not re.fullmatch(r"[A-Za-z_]\w*", name):
-                    raise ValueError(f"Nom invalide : {name}")
-
-                if name in variable_types or name in constant_types:
-                    raise ValueError(f"Nom déjà utilisé : {name}")
-
-                variable_types[name] = c_type
-
-                array_info[name] = {
-                    "type": c_type,
-                    "lower": lower_bound,
-                    "upper": upper_bound,
-                    "size": size,
-                }
-
-                real_c_type = "int" if c_type == "bool" else c_type
-
-                declarations.append(
-                    f"    {real_c_type} {name}[{size}];"
-                )
-
-            continue
-
-        if var_type not in type_mapping:
-            raise ValueError(f"Type inconnu : {var_type}")
-
-        c_type = type_mapping[var_type]
-
+        # On conserve le regroupement de l'algorithme :
+        # "Variables n, i : entier" devient "int n, i;" en C.
         for name in names_list:
             if not re.fullmatch(r"[A-Za-z_]\w*", name):
                 raise ValueError(f"Nom invalide : {name}")
@@ -346,15 +402,110 @@ def _generate_c_without_functions(algorithm):
 
             variable_types[name] = c_type
 
-            if c_type == "string":
+        if array_match:
+            real_c_type = "int" if c_type == "bool" else c_type
+            c_dimensions = "".join(f"[{size}]" for size in sizes)
+            for name in names_list:
+                array_info[name] = {
+                    "dimensions": dimensions,
+                    "type": c_type,
+                }
+                declarations.append(
+                    f"    {real_c_type} {name}{c_dimensions};"
+                )
+        elif c_type == "string":
+            for name in names_list:
                 declarations.append(
                     f"    char {name}[{STRING_SIZE}];"
                 )
-            else:
-                real_c_type = "int" if c_type == "bool" else c_type
-                declarations.append(f"    {real_c_type} {name};")
+        else:
+            real_c_type = "int" if c_type == "bool" else c_type
+            declarations.append(
+                f"    {real_c_type} {', '.join(names_list)};"
+            )
 
     # OUTILS POUR LES TABLEAUX
+    def split_array_indices(index):
+        """Sépare les indices sans couper les virgules dans les appels imbriqués."""
+        parts = []
+        start = 0
+        depth = 0
+        quote = None
+        escaped = False
+
+        for position, char in enumerate(index):
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                continue
+
+            if char in ('"', "'"):
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError(f"Expression d'indice invalide : {index}")
+            elif char == "," and depth == 0:
+                parts.append(index[start:position].strip())
+                start = position + 1
+
+        if quote or depth != 0:
+            raise ValueError(f"Expression d'indice invalide : {index}")
+
+        parts.append(index[start:].strip())
+        return parts
+
+    def build_array_index(name, index, info):
+        raw_indices = split_array_indices(index)
+        dimensions = info["dimensions"]
+
+        if len(raw_indices) != len(dimensions):
+            raise ValueError(
+                f"Le tableau {name} attend {len(dimensions)} indice(s), "
+                f"mais {len(raw_indices)} ont été fournis."
+            )
+
+        translated = []
+        for raw_index, (lower_bound, upper_bound) in zip(raw_indices, dimensions):
+            if not raw_index:
+                raise ValueError(f"Indice manquant pour le tableau {name}")
+
+            if re.fullmatch(r"-?\d+\.\d+", raw_index):
+                raise ValueError(
+                    f"Indice non entier pour le tableau {name} : {raw_index}"
+                )
+
+            if re.fullmatch(r"-?\d+", raw_index):
+                numeric_index = int(raw_index)
+                if numeric_index < lower_bound or numeric_index > upper_bound:
+                    raise ValueError(
+                        f"Indice hors limites pour le tableau {name} : "
+                        f"{numeric_index} (limites {lower_bound}..{upper_bound})"
+                    )
+                translated_index = raw_index
+            else:
+                if raw_index in variable_types and variable_types[raw_index] not in ("int", "bool"):
+                    raise ValueError(
+                        f"Indice non entier pour le tableau {name} : {raw_index}"
+                    )
+                translated_index = (
+                    f'verifier_indice(({translate_expression(raw_index)}), '
+                    f'{lower_bound}, {upper_bound}, "{name}")'
+                )
+
+            offset = lower_bound
+            if offset != 0:
+                translated_index = f"({translated_index} - ({offset}))"
+            translated.append(translated_index)
+
+        return "][".join(translated)
+
     def get_array_element(expression):
         match = re.fullmatch(
             r"([A-Za-z_]\w*)\s*\[\s*(.+?)\s*\]",
@@ -364,51 +515,82 @@ def _generate_c_without_functions(algorithm):
         if not match:
             return None
 
-        name, index = match.groups()
+        name, indices = match.groups()
 
         if name not in array_info:
             raise ValueError(f"Tableau inconnu : {name}")
 
         info = array_info[name]
-        translated_index = translate_expression(index)
-        offset = info["lower"]
-
-        if offset == 0:
-            c_index = f"({translated_index})"
-        else:
-            c_index = f"({translated_index} - ({offset}))"
-
-        return name, c_index, info["type"]
+        c_indices = build_array_index(name, indices, info)
+        return name, c_indices, info["type"]
 
     def translate_array_indices(expression):
         for name, info in array_info.items():
             pattern = rf"\b{re.escape(name)}\s*\[\s*(.*?)\s*\]"
 
             def replace_index(match):
-                index = match.group(1).strip()
+                indices = match.group(1).strip()
+                c_indices = build_array_index(name, indices, info)
+                return f"{name}[{c_indices}]"
 
-                if not index:
-                    raise ValueError(
-                        f"Indice manquant pour le tableau {name}"
-                    )
-
-                translated_index = translate_expression(index)
-                offset = info["lower"]
-
-                if offset == 0:
-                    return f"{name}[({translated_index})]"
-
-                return f"{name}[({translated_index} - ({offset}))]"
-
-            expression = re.sub(
-                pattern,
-                replace_index,
-                expression
-            )
+            expression = re.sub(pattern, replace_index, expression)
 
         return expression
 
-    def translate_full_expression(expression):
+    def validate_expression_variables(expression):
+        """Refuse les variables non déclarées dans une expression."""
+        cleaned = []
+        index = 0
+        quote = None
+        escaped = False
+
+        while index < len(expression):
+            char = expression[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                cleaned.append(" ")
+            elif char in ('"', "'"):
+                quote = char
+                cleaned.append(" ")
+            else:
+                cleaned.append(char)
+            index += 1
+
+        source = "".join(cleaned)
+        ignored = {
+            "ET", "OU", "NON", "VRAI", "FAUX", "DIV", "MOD",
+        }
+
+        for match in re.finditer(r"\b[A-Za-z_]\w*\b", source):
+            name = match.group(0)
+            if name.upper() in ignored:
+                continue
+
+            position = match.end()
+            while position < len(source) and source[position].isspace():
+                position += 1
+
+            # Les noms de fonctions sont contrôlés par validate_function_calls.
+            if position < len(source) and source[position] == "(":
+                continue
+
+            # Un identifiant suivi de [ est un accès à un tableau.
+            if position < len(source) and source[position] == "[":
+                if name not in array_info:
+                    raise ValueError(f"Tableau inconnu : {name}")
+                continue
+
+            if name not in variable_types and name not in constant_types:
+                raise ValueError(f"Variable inconnue : {name}")
+
+    def translate_full_expression(expression, allow_procedures=False):
+        validate_function_calls(expression, allow_procedures=allow_procedures, array_info=array_info)
+        validate_expression_variables(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
         return expression
@@ -428,7 +610,74 @@ def _generate_c_without_functions(algorithm):
 
         function_call = re.fullmatch(r"([A-Za-z_]\w*)\s*\(.*\)", value)
         if function_call:
-            return _FUNCTION_RETURN_TYPES.get(function_call.group(1))
+            function_name = function_call.group(1)
+            builtin_return_types = {
+                "longueur": "int", "comparer": "int", "concatener": "string",
+                "abs": "float", "racine": "float", "arrondir": "int",
+                "entier": "int", "reel": "float", "réel": "float",
+            }
+            if function_name.lower() in builtin_return_types:
+                return builtin_return_types[function_name.lower()]
+            return _FUNCTION_RETURN_TYPES.get(function_name)
+
+        # Inférence du type d'une expression composée (ex. n * i ou x + 2).
+        # Les chaînes et caractères sont ignorés pendant l'analyse.
+        cleaned = re.sub(
+            r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+            " ",
+            value
+        )
+
+        if re.search(r"(?:<=|>=|==|!=|<|>|&&|\|\|)", cleaned):
+            return "int"
+
+        # On conserve le traitement générique actuel pour la division.
+        if "/" in cleaned or re.search(r"\bDIV\b", cleaned, re.IGNORECASE):
+            return None
+
+        if re.search(r"(?<![A-Za-z_])(?:\d+\.\d*|\.\d+)(?:[Ee][+-]?\d+)?", cleaned) or re.search(
+            r"(?<![A-Za-z_])\d+[Ee][+-]?\d+",
+            cleaned
+        ):
+            return "float"
+
+        inferred_types = []
+        ignored_words = {"ET", "OU", "NON", "VRAI", "FAUX", "MOD"}
+
+        for token in re.finditer(r"\b[A-Za-z_]\w*\b", cleaned):
+            name = token.group(0)
+            if name.upper() in ignored_words:
+                continue
+
+            position = token.end()
+            while position < len(cleaned) and cleaned[position].isspace():
+                position += 1
+
+            if position < len(cleaned) and cleaned[position] == "(":
+                builtin_types = {
+                    "longueur": "int", "comparer": "int", "concatener": "string",
+                    "abs": "float", "racine": "float", "arrondir": "int",
+                    "entier": "int", "reel": "float", "réel": "float",
+                }
+                inferred = builtin_types.get(name.lower(), _FUNCTION_RETURN_TYPES.get(name))
+            elif position < len(cleaned) and cleaned[position] == "[":
+                inferred = array_info.get(name, {}).get("type")
+            else:
+                inferred = variable_types.get(name, constant_types.get(name))
+
+            if inferred is None:
+                return None
+            inferred_types.append(inferred)
+
+        if not inferred_types:
+            return "int" if re.fullmatch(r"[\d\s()+*%-]+", cleaned) else None
+
+        if "float" in inferred_types:
+            return "float"
+        if all(item in ("int", "bool") for item in inferred_types):
+            return "int"
+        if len(inferred_types) == 1 and inferred_types[0] in ("char", "string"):
+            return inferred_types[0]
 
         return None
 
@@ -464,7 +713,7 @@ def _generate_c_without_functions(algorithm):
                 return output, index, "JUSQUA"
 
             case_match = re.fullmatch(
-                r"CAS\s+(-?\d+)\s*:?",
+                r"CAS\s+(-?\d+|'(?:\\.|[^'\\])')\s*:?",
                 instruction,
                 flags=re.IGNORECASE
             )
@@ -635,29 +884,46 @@ def _generate_c_without_functions(algorithm):
                 end = translate_full_expression(end.strip())
                 step = translate_full_expression(step.strip()) if step else "1"
 
+                # Un pas numérique constant garde un code C simple.
+                # Un pas calculé est évalué une seule fois dans l'initialisation
+                # du for, puis détermine le sens de parcours à l'exécution.
                 try:
                     step_value = int(step)
                 except ValueError:
-                    raise ValueError(
-                        "Le pas de Pour doit être un entier constant."
-                    )
+                    step_value = None
 
                 if step_value == 0:
                     raise ValueError("Le pas de Pour ne peut pas être zéro.")
 
-                comparison = "<=" if step_value > 0 else ">="
+                if step_value is not None:
+                    comparison = "<=" if step_value > 0 else ">="
+                    if step_value == 1:
+                        increment = f"{variable}++"
+                    elif step_value == -1:
+                        increment = f"{variable}--"
+                    else:
+                        increment = f"{variable} += {step_value}"
 
-                if step_value == 1:
-                    increment = f"{variable}++"
-                elif step_value == -1:
-                    increment = f"{variable}--"
+                    output.append(
+                        f"{indent}for ({variable} = {start}; "
+                        f"{variable} {comparison} {end}; {increment}) {{"
+                    )
                 else:
-                    increment = f"{variable} += {step_value}"
-
-                output.append(
-                    f"{indent}for ({variable} = {start}; "
-                    f"{variable} {comparison} {end}; {increment}) {{"
-                )
+                    step_name = f"__pas_pour_{index}"
+                    while step_name in variable_types or step_name in constant_types:
+                        step_name += "_"
+                    output.append(f"{indent}int {step_name} = {step};")
+                    output.append(
+                        f'{indent}if ({step_name} == 0) {{ '
+                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\n"); '
+                        "exit(EXIT_FAILURE); }"
+                    )
+                    output.append(
+                        f"{indent}for ({variable} = {start}; "
+                        f"({step_name} > 0 ? {variable} <= {end} : "
+                        f"{variable} >= {end}); "
+                        f"{variable} += {step_name}) {{"
+                    )
 
                 block, index, stop = parse_block(
                     index + 1,
@@ -689,9 +955,9 @@ def _generate_c_without_functions(algorithm):
                         f"Variable inconnue dans Selon : {selector}"
                     )
 
-                if variable_types[selector] != "int":
+                if variable_types[selector] not in ("int", "char"):
                     raise ValueError(
-                        "Selon accepte actuellement une variable entière."
+                        "Selon accepte une variable entière ou caractère."
                     )
 
                 output.append(f"{indent}switch ({selector}) {{")
@@ -713,7 +979,7 @@ def _generate_c_without_functions(algorithm):
                     current_upper = normalize_instruction(current)
 
                     case_header = re.fullmatch(
-                        r"CAS\s+(-?\d+)\s*:?",
+                        r"CAS\s+(-?\d+|'(?:\\.|[^'\\])')\s*:?",
                         current,
                         flags=re.IGNORECASE
                     )
@@ -816,59 +1082,42 @@ def _generate_c_without_functions(algorithm):
                     c_type = variable_types[variable]
                     target = variable
 
-                prompt = escape_c_string(
-                    f"Entrez la valeur de {variable} : "
-                )
-
-                output.append(f'{indent}printf("{prompt}");')
-
                 if c_type == "bool":
-                    output.append(
-                        f"{indent}if (scanf(\"%d\", &{target}) != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}    printf("Entree invalide.\\n");'
-                    )
-                    output.append(
-                        f"{indent}    return 1;"
-                    )
+                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree booleenne invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
                     output.append(f"{indent}}}")
-
-                    output.append(
-                        f"{indent}while ({target} != 0 && {target} != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}    printf("Valeur invalide. Saisissez 0 ou 1 : ");'
-                    )
-                    output.append(
-                        f"{indent}    if (scanf(\"%d\", &{target}) != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}        printf("Entree invalide.\\n");'
-                    )
-                    output.append(
-                        f"{indent}        return 1;"
-                    )
+                    output.append(f"{indent}while ({target} != 0 && {target} != 1) {{")
+                    output.append(f'{indent}    fprintf(stderr, "Saisir 0 ou 1 pour un booleen.\\n");')
+                    output.append(f'{indent}    if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}        fprintf(stderr, "Entree booleenne invalide.\\n");')
+                    output.append(f"{indent}        exit(EXIT_FAILURE);")
                     output.append(f"{indent}    }}")
                     output.append(f"{indent}}}")
-
                     input_state["pending_newline"] = True
 
                 elif c_type == "int":
-                    output.append(f'{indent}scanf("%d", &{target});')
+                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree entiere invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "float":
-                    output.append(f'{indent}scanf("%f", &{target});')
+                    output.append(f'{indent}if (scanf("%f", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree reelle invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "char":
-                    output.append(f'{indent}scanf(" %c", &{target});')
+                    output.append(f'{indent}if (scanf(" %c", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree caractere invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "string":
-                    # Nettoyer le retour à la ligne laissé par scanf,
-                    # uniquement si une lecture précédente l'a laissé.
                     if input_state["pending_newline"]:
                         output.append(f"{indent}{{")
                         output.append(f"{indent}    int caractere;")
@@ -878,13 +1127,18 @@ def _generate_c_without_functions(algorithm):
                         )
                         output.append(f"{indent}}}")
 
+                    output.append(f"{indent}if (fgets({target}, {STRING_SIZE}, stdin) == NULL) {{")
+                    output.append(f'{indent}    fprintf(stderr, "Lecture de chaine impossible.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
+                    output.append(f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';')
+                    output.append(f"{indent}if (strchr({target}, '\\n') == NULL) {{")
+                    output.append(f"{indent}    int caractere;")
                     output.append(
-                        f"{indent}fgets({target}, {STRING_SIZE}, stdin);"
+                        f"{indent}    while ((caractere = getchar()) != '\\n' "
+                        f"&& caractere != EOF) {{}}"
                     )
-                    output.append(
-                        f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';'
-                    )
-
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = False
 
                 index += 1
@@ -923,7 +1177,8 @@ def _generate_c_without_functions(algorithm):
                         if c_type in ("int", "bool"):
                             fmt = "%d"
                         elif c_type == "float":
-                            fmt = "%f"
+                            # %g évite les zéros décimaux inutiles (5.5 au lieu de 5.500000).
+                            fmt = "%g"
                         elif c_type == "char":
                             fmt = "%c"
                         else:
@@ -985,7 +1240,7 @@ def _generate_c_without_functions(algorithm):
                         and variable_types[raw_right] == "string"
                     ):
                         output.append(
-                            f"{indent}strcpy({translated_left}, {raw_right});"
+                            f'{indent}snprintf({translated_left}, {STRING_SIZE}, "%s", {raw_right});'
                         )
 
                     elif (
@@ -993,7 +1248,7 @@ def _generate_c_without_functions(algorithm):
                         and constant_types[raw_right] == "string"
                     ):
                         output.append(
-                            f"{indent}strcpy({translated_left}, {raw_right});"
+                            f'{indent}snprintf({translated_left}, {STRING_SIZE}, "%s", {raw_right});'
                         )
 
                     elif re.fullmatch(
@@ -1006,7 +1261,10 @@ def _generate_c_without_functions(algorithm):
                         )
                         function_name = function_match.group(1)
 
-                        if _FUNCTION_RETURN_TYPES.get(function_name) != "const char *":
+                        if (
+                            _FUNCTION_RETURN_TYPES.get(function_name) != "const char *"
+                            and function_name.lower() != "concatener"
+                        ):
                             raise ValueError(
                                 f"La fonction {function_name} ne retourne pas une chaîne."
                             )
@@ -1034,6 +1292,28 @@ def _generate_c_without_functions(algorithm):
                 index += 1
                 continue
 
+            # APPEL DE PROCEDURE : une instruction autonome Nom(arguments).
+            procedure_call = re.fullmatch(
+                r"([A-Za-z_]\w*)\s*\((.*)\)\s*;?",
+                instruction
+            )
+
+            if procedure_call:
+                procedure_name, raw_arguments = procedure_call.groups()
+
+                if procedure_name not in _PROCEDURE_NAMES:
+                    raise ValueError(
+                        f"Fonction ou procédure inconnue dans cette instruction : {procedure_name}"
+                    )
+
+                translated_call = translate_full_expression(
+                    f"{procedure_name}({raw_arguments})",
+                    allow_procedures=True
+                )
+                output.append(f"{indent}{translated_call};")
+                index += 1
+                continue
+
             raise ValueError(
                 f"Instruction non reconnue : {instruction}"
             )
@@ -1047,12 +1327,76 @@ def _generate_c_without_functions(algorithm):
         raise ValueError(f"Bloc incomplet : {stop}")
 
     # PROGRAMME C FINAL
-    code = [
-        "#include <stdio.h>",
-        "#include <string.h>",
-        "",
-        "int main() {"
-    ]
+    needs_index_helper = any("verifier_indice(" in line for line in generated)
+    needs_string_header = any(
+        function in line
+        for line in generated
+        for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+    )
+    needs_stdlib_header = needs_index_helper or any(
+        "exit(" in line or "EXIT_FAILURE" in line
+        for line in generated
+    )
+    needs_concat_helper = any("concatener(" in line for line in generated)
+    needs_numeric_helpers = any(
+        function in line
+        for line in generated
+        for function in ("algo_arrondir(", "algo_entier(", "algo_reel(")
+    )
+    needs_math_header = any(
+        function in line
+        for line in generated
+        for function in ("fabs(", "sqrt(", "algo_arrondir(")
+    )
+
+    code = ["#include <stdio.h>"]
+    if needs_string_header:
+        code.append("#include <string.h>")
+    if needs_stdlib_header:
+        code.append("#include <stdlib.h>")
+    if needs_math_header:
+        code.append("#include <math.h>")
+    code.append("")
+
+    if needs_concat_helper:
+        code.extend([
+            "static const char *concatener(const char *gauche, const char *droite) {",
+            "    static char buffers[4][512];",
+            "    static unsigned int prochain = 0;",
+            "    char *resultat = buffers[prochain++ % 4];",
+            '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
+            "    return resultat;",
+            "}",
+            "",
+        ])
+
+    if needs_numeric_helpers:
+        code.extend([
+            "static int algo_arrondir(double valeur) {",
+            "    return (int)round(valeur);",
+            "}",
+            "static int algo_entier(double valeur) {",
+            "    return (int)valeur;",
+            "}",
+            "static float algo_reel(double valeur) {",
+            "    return (float)valeur;",
+            "}",
+            "",
+        ])
+
+    if needs_index_helper:
+        code.extend([
+            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+            "    if (indice < minimum || indice > maximum) {",
+            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
+            "        exit(EXIT_FAILURE);",
+            "    }",
+            "    return indice;",
+            "}",
+            "",
+        ])
+
+    code.append("int main() {")
 
     code.extend(constant_declarations)
 
@@ -1075,8 +1419,285 @@ def _generate_c_without_functions(algorithm):
     return "\n".join(code)
 
 
-# Types de retour connus pendant la génération du programme principal.
+# Types et signatures connus pendant la génération du programme.
 _FUNCTION_RETURN_TYPES = {}
+_FUNCTION_PARAMETER_COUNTS = {}
+_PROCEDURE_PARAMETER_COUNTS = {}
+_PROCEDURE_NAMES = set()
+_ROUTINE_PARAMETER_SPECS = {}
+
+
+def validate_array_argument(routine_name, parameter_number, argument, expected, array_info):
+    """Vérifie qu'un argument tableau correspond au type et aux bornes attendus."""
+    if array_info is None:
+        return
+    actual_name = argument.strip()
+    if not re.fullmatch(r"[A-Za-z_]\w*", actual_name):
+        raise ValueError(
+            f"Le paramètre {parameter_number} de {routine_name} attend un tableau "
+            "transmis par son nom, sans indice."
+        )
+    actual = array_info.get(actual_name)
+    if actual is None:
+        raise ValueError(
+            f"Le paramètre {parameter_number} de {routine_name} attend un tableau, "
+            f"mais {actual_name} n'est pas un tableau déclaré."
+        )
+    _, expected_type, expected_dimensions = expected
+    actual_dimensions = actual["dimensions"]
+    if actual["type"] != expected_type:
+        raise ValueError(
+            f"Type incompatible pour le tableau {actual_name} transmis à {routine_name}."
+        )
+    if len(actual_dimensions) != len(expected_dimensions):
+        raise ValueError(
+            f"Nombre de dimensions incompatible pour le tableau {actual_name} "
+            f"transmis à {routine_name}."
+        )
+    if actual_dimensions != expected_dimensions:
+        raise ValueError(
+            f"Bornes incompatibles pour le tableau {actual_name} transmis à {routine_name}."
+        )
+
+
+def validate_scalar_argument(routine_name, parameter_number, argument, array_info):
+    """Empêche de transmettre un tableau non indexé à un paramètre scalaire."""
+    if not array_info:
+        return
+
+    index = 0
+    length = len(argument)
+
+    while index < length:
+        char = argument[index]
+
+        if char in ('"', "'"):
+            quote = char
+            index += 1
+            escaped = False
+            while index < length:
+                current = argument[index]
+                if escaped:
+                    escaped = False
+                elif current == "\\":
+                    escaped = True
+                elif current == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        if char.isalpha() or char == "_":
+            start = index
+            index += 1
+            while index < length and (argument[index].isalnum() or argument[index] == "_"):
+                index += 1
+
+            name = argument[start:index]
+            cursor = index
+            while cursor < length and argument[cursor].isspace():
+                cursor += 1
+
+            # Les appels de fonctions sont validés séparément, argument par argument.
+            if cursor < length and argument[cursor] == "(":
+                depth = 1
+                cursor += 1
+                quote = None
+                escaped = False
+                while cursor < length and depth:
+                    current = argument[cursor]
+                    if quote:
+                        if escaped:
+                            escaped = False
+                        elif current == "\\":
+                            escaped = True
+                        elif current == quote:
+                            quote = None
+                    elif current in ('"', "'"):
+                        quote = current
+                    elif current == "(":
+                        depth += 1
+                    elif current == ")":
+                        depth -= 1
+                    cursor += 1
+                index = cursor
+                continue
+
+            # Un tableau indexé représente une valeur scalaire.
+            if name in array_info and not (cursor < length and argument[cursor] == "["):
+                raise ValueError(
+                    f"Le paramètre {parameter_number} de {routine_name} attend une valeur simple, "
+                    f"mais {name} est un tableau. Transmets un élément avec un indice."
+                )
+            continue
+
+        index += 1
+
+
+def validate_function_calls(expression, allow_procedures=False, array_info=None):
+    """Vérifie les appels, leurs parenthèses et le nombre d'arguments."""
+    index = 0
+    length = len(expression)
+
+    while index < length:
+        char = expression[index]
+
+        # Ignore le contenu des chaînes et des caractères.
+        if char in ('"', "'"):
+            quote = char
+            index += 1
+            escaped = False
+            while index < length:
+                current = expression[index]
+                if escaped:
+                    escaped = False
+                elif current == "\\":
+                    escaped = True
+                elif current == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        if char.isalpha() or char == "_":
+            start = index
+            index += 1
+            while index < length and (expression[index].isalnum() or expression[index] == "_"):
+                index += 1
+
+            name = expression[start:index]
+
+            # Les opérateurs logiques suivis d'une parenthèse, comme
+            # NON (condition), ne sont pas des appels de fonction.
+            if name.upper() in {"ET", "OU", "NON", "VRAI", "FAUX"}:
+                continue
+
+            opening = index
+            while opening < length and expression[opening].isspace():
+                opening += 1
+
+            if opening >= length or expression[opening] != "(":
+                continue
+
+            # Cherche la parenthèse fermante correspondante.
+            depth = 1
+            cursor = opening + 1
+            quote = None
+            escaped = False
+            while cursor < length and depth:
+                current = expression[cursor]
+                if quote:
+                    if escaped:
+                        escaped = False
+                    elif current == "\\":
+                        escaped = True
+                    elif current == quote:
+                        quote = None
+                elif current in ('"', "'"):
+                    quote = current
+                elif current == "(":
+                    depth += 1
+                elif current == ")":
+                    depth -= 1
+                cursor += 1
+
+            if depth != 0:
+                raise ValueError(f"Parenthèses non fermées dans l'appel de {name}.")
+
+            raw_arguments = expression[opening + 1:cursor - 1].strip()
+            arguments = []
+            if raw_arguments:
+                arg_start = 0
+                nested = 0
+                bracket_depth = 0
+                quote = None
+                escaped = False
+                for pos, current in enumerate(raw_arguments):
+                    if quote:
+                        if escaped:
+                            escaped = False
+                        elif current == "\\":
+                            escaped = True
+                        elif current == quote:
+                            quote = None
+                    elif current in ('"', "'"):
+                        quote = current
+                    elif current == "(":
+                        nested += 1
+                    elif current == ")":
+                        nested -= 1
+                    elif current == "[":
+                        bracket_depth += 1
+                    elif current == "]":
+                        bracket_depth -= 1
+                        if bracket_depth < 0:
+                            raise ValueError("Crochets invalides dans les arguments d'une fonction.")
+                    elif current == "," and nested == 0 and bracket_depth == 0:
+                        arguments.append(raw_arguments[arg_start:pos].strip())
+                        arg_start = pos + 1
+                if bracket_depth != 0:
+                    raise ValueError("Crochets non fermés dans les arguments d'une fonction.")
+                arguments.append(raw_arguments[arg_start:].strip())
+
+            builtin_arities = {
+                "longueur": 1, "comparer": 2, "concatener": 2,
+                "abs": 1, "racine": 1, "arrondir": 1, "entier": 1, "reel": 1, "réel": 1,
+            }
+            if name.lower() in builtin_arities:
+                expected = builtin_arities[name.lower()]
+                if len(arguments) != expected:
+                    raise ValueError(
+                        f"La fonction native {name} attend {expected} paramètre(s), "
+                        f"mais {len(arguments)} argument(s) ont été fournis."
+                    )
+                for argument in arguments:
+                    validate_function_calls(argument, array_info=array_info)
+                index = cursor
+                continue
+
+            if name not in _FUNCTION_PARAMETER_COUNTS:
+                if name in _PROCEDURE_NAMES and allow_procedures:
+                    expected = _PROCEDURE_PARAMETER_COUNTS.get(name, 0)
+                    actual = len(arguments)
+                    if actual != expected:
+                        raise ValueError(
+                            f"La procédure {name} attend {expected} paramètre(s), "
+                            f"mais {actual} argument(s) ont été fournis."
+                        )
+                    specs = _ROUTINE_PARAMETER_SPECS.get(name, [])
+                    for position, argument in enumerate(arguments):
+                        validate_function_calls(argument, array_info=array_info)
+                        if position < len(specs) and specs[position][0] == "array":
+                            validate_array_argument(name, position + 1, argument, specs[position], array_info)
+                        else:
+                            validate_scalar_argument(name, position + 1, argument, array_info)
+                    index = cursor
+                    continue
+                if name in _PROCEDURE_NAMES:
+                    raise ValueError(f"La procédure {name} ne peut pas être utilisée comme une fonction.")
+                raise ValueError(f"Fonction inconnue : {name}.")
+
+            expected = _FUNCTION_PARAMETER_COUNTS[name]
+            actual = len(arguments)
+            if actual != expected:
+                raise ValueError(
+                    f"La fonction {name} attend {expected} paramètre(s), "
+                    f"mais {actual} argument(s) ont été fournis."
+                )
+
+            # Vérifie également les appels imbriqués dans les arguments.
+            specs = _ROUTINE_PARAMETER_SPECS.get(name, [])
+            for position, argument in enumerate(arguments):
+                validate_function_calls(argument, array_info=array_info)
+                if position < len(specs) and specs[position][0] == "array":
+                    validate_array_argument(name, position + 1, argument, specs[position], array_info)
+                else:
+                    validate_scalar_argument(name, position + 1, argument, array_info)
+
+            index = cursor
+            continue
+
+        index += 1
 
 
 def generate_c(algorithm):
@@ -1095,16 +1716,22 @@ def generate_c(algorithm):
     Les fonctions réutilisent le même analyseur que le programme principal,
     donc elles acceptent aussi Si, Selon, Pour, Tant que et Répéter.
     """
-    global _FUNCTION_RETURN_TYPES
+    global _FUNCTION_RETURN_TYPES, _FUNCTION_PARAMETER_COUNTS
+    global _PROCEDURE_PARAMETER_COUNTS, _PROCEDURE_NAMES
+    global _ROUTINE_PARAMETER_SPECS
 
     lines = algorithm.splitlines()
-    function_blocks = []
+    routine_blocks = []
     main_lines = []
     i = 0
 
     function_header = re.compile(
         r"Fonction\s+([A-Za-z_]\w*)\s*\((.*?)\)\s*:\s*"
         r"(entier|réel|reel|booléen|booleen|caractère|caractere|chaîne|chaine)",
+        re.IGNORECASE
+    )
+    procedure_header = re.compile(
+        r"Procédure\s+([A-Za-z_]\w*)\s*\((.*?)\)\s*",
         re.IGNORECASE
     )
 
@@ -1120,23 +1747,83 @@ def generate_c(algorithm):
         "chaine": ("const char *", "chaîne"),
     }
 
+    def split_routine_parameters(raw):
+        """Sépare les paramètres sans couper les virgules des dimensions."""
+        parts = []
+        start = 0
+        bracket_depth = 0
+        for position, char in enumerate(raw):
+            if char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+                if bracket_depth < 0:
+                    raise ValueError("Crochets invalides dans les paramètres.")
+            elif char == "," and bracket_depth == 0:
+                parts.append(raw[start:position].strip())
+                start = position + 1
+        if bracket_depth != 0:
+            raise ValueError("Crochets non fermés dans les paramètres.")
+        parts.append(raw[start:].strip())
+        return parts
+
+    def parse_array_parameter_type(parameter_type):
+        match = re.fullmatch(
+            r"tableau\s*\[(.*?)\]\s+d['’]?"
+            r"(entiers?|réels?|reels?|booléens?|booleens?|caractères?|caracteres?)",
+            parameter_type.strip(),
+            re.IGNORECASE
+        )
+        if not match:
+            return None
+        bounds_text, element_type = match.groups()
+        type_mapping = {
+            "entier": "int", "entiers": "int",
+            "réel": "float", "réels": "float",
+            "reel": "float", "reels": "float",
+            "booléen": "int", "booléens": "int",
+            "booleen": "int", "booleens": "int",
+            "caractère": "char", "caractères": "char",
+            "caractere": "char", "caracteres": "char",
+        }
+        dimensions = []
+        for part in bounds_text.split(","):
+            bounds = re.fullmatch(r"\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*", part)
+            if not bounds:
+                raise ValueError(f"Dimensions de tableau invalides : {parameter_type}")
+            lower, upper = map(int, bounds.groups())
+            if upper < lower:
+                raise ValueError(f"Bornes de tableau invalides : {parameter_type}")
+            dimensions.append((lower, upper))
+        if not 1 <= len(dimensions) <= 3:
+            raise ValueError("Un paramètre tableau doit avoir entre une et trois dimensions.")
+        return type_mapping[element_type.lower()], dimensions
+
     while i < len(lines):
         stripped = lines[i].strip()
         match = function_header.fullmatch(stripped)
+        procedure_match = procedure_header.fullmatch(stripped)
 
-        if not match:
+        if not match and not procedure_match:
             main_lines.append(lines[i])
             i += 1
             continue
 
-        name, raw_parameters, raw_return_type = match.groups()
+        is_procedure = procedure_match is not None
+        if is_procedure:
+            name, raw_parameters = procedure_match.groups()
+            raw_return_type = "void"
+            end_pattern = r"Fin\s+Procédure"
+        else:
+            name, raw_parameters, raw_return_type = match.groups()
+            end_pattern = r"Fin\s+Fonction"
+
         parameters = []
 
         if raw_parameters.strip():
-            for item in raw_parameters.split(","):
+            for item in split_routine_parameters(raw_parameters):
                 parameter_match = re.fullmatch(
-                    r"\s*([A-Za-z_]\w*)\s*:\s*"
-                    r"(entier|réel|reel|booléen|booleen|caractère|caractere|chaîne|chaine)\s*",
+                    r"\s*([A-Za-z_]\w*)\s*:\s*(.+?)\s*",
                     item,
                     re.IGNORECASE
                 )
@@ -1145,7 +1832,12 @@ def generate_c(algorithm):
                         f"Paramètre invalide dans la fonction {name} : {item.strip()}"
                     )
                 parameter_name, parameter_type = parameter_match.groups()
-                parameters.append((parameter_name, parameter_type.lower()))
+                normalized_type = parameter_type.strip().lower()
+                if normalized_type not in type_names and parse_array_parameter_type(normalized_type) is None:
+                    raise ValueError(
+                        f"Type de paramètre invalide dans la fonction {name} : {normalized_type}"
+                    )
+                parameters.append((parameter_name, normalized_type))
 
         body_lines = []
         i += 1
@@ -1153,7 +1845,7 @@ def generate_c(algorithm):
 
         while i < len(lines):
             current = lines[i].strip()
-            if re.fullmatch(r"Fin\s+Fonction", current, re.IGNORECASE):
+            if re.fullmatch(end_pattern, current, re.IGNORECASE):
                 found_end = True
                 i += 1
                 break
@@ -1161,41 +1853,71 @@ def generate_c(algorithm):
             i += 1
 
         if not found_end:
-            raise ValueError(f"Fin Fonction manquant pour {name}.")
+            ending = "Procédure" if is_procedure else "Fonction"
+            raise ValueError(f"Fin {ending} manquant pour {name}.")
 
-        function_blocks.append({
+        routine_blocks.append({
             "name": name,
             "parameters": parameters,
             "return_type": raw_return_type.lower(),
             "body": body_lines,
+            "is_procedure": is_procedure,
         })
 
-    if not function_blocks:
+    if not routine_blocks:
+        _FUNCTION_RETURN_TYPES = {}
+        _FUNCTION_PARAMETER_COUNTS = {}
+        _PROCEDURE_PARAMETER_COUNTS = {}
+        _PROCEDURE_NAMES = set()
+        _ROUTINE_PARAMETER_SPECS = {}
         return _generate_c_without_functions(algorithm)
 
-    function_names = [function["name"] for function in function_blocks]
-    if len(function_names) != len(set(function_names)):
-        raise ValueError("Deux fonctions portent le même nom.")
+    routine_names = [routine["name"] for routine in routine_blocks]
+    if len(routine_names) != len(set(routine_names)):
+        raise ValueError("Deux fonctions ou procédures portent le même nom.")
 
-    _FUNCTION_RETURN_TYPES = {
-        function["name"]: type_names[function["return_type"]][0]
-        for function in function_blocks
+    _PROCEDURE_NAMES = {
+        routine["name"] for routine in routine_blocks if routine["is_procedure"]
     }
+    _FUNCTION_RETURN_TYPES = {
+        routine["name"]: ("void" if routine["is_procedure"] else type_names[routine["return_type"]][0])
+        for routine in routine_blocks
+    }
+    _FUNCTION_PARAMETER_COUNTS = {
+        routine["name"]: len(routine["parameters"])
+        for routine in routine_blocks if not routine["is_procedure"]
+    }
+    _PROCEDURE_PARAMETER_COUNTS = {
+        routine["name"]: len(routine["parameters"])
+        for routine in routine_blocks if routine["is_procedure"]
+    }
+
+    _ROUTINE_PARAMETER_SPECS = {}
+    for routine in routine_blocks:
+        specifications = []
+        for parameter_name, parameter_type in routine["parameters"]:
+            array_parameter = parse_array_parameter_type(parameter_type)
+            if array_parameter:
+                element_type, dimensions = array_parameter
+                specifications.append(("array", element_type, dimensions))
+            else:
+                specifications.append(("scalar", type_names[parameter_type][0], None))
+        _ROUTINE_PARAMETER_SPECS[routine["name"]] = specifications
 
     generated_functions = []
 
-    for function in function_blocks:
+    for function in routine_blocks:
         name = function["name"]
         parameters = function["parameters"]
         return_type = function["return_type"]
-        c_return_type = type_names[return_type][0]
+        c_return_type = "void" if function["is_procedure"] else type_names[return_type][0]
 
         parameter_names = [param[0] for param in parameters]
-        if any(param_type in ("chaîne", "chaine") for _, param_type in parameters):
-            raise ValueError(
-                f"La fonction {name} utilise un paramètre chaîne. "
-                "Les paramètres chaîne ne sont pas encore pris en charge."
-            )
+        if function["is_procedure"] and any(
+            re.fullmatch(r"Retourner(?:\s+.+)?", line.strip(), re.IGNORECASE)
+            for line in function["body"]
+        ):
+            raise ValueError(f"La procédure {name} ne peut pas utiliser Retourner.")
         if len(parameter_names) != len(set(parameter_names)):
             raise ValueError(
                 f"Paramètres en double dans la fonction {name}."
@@ -1231,6 +1953,57 @@ def generate_c(algorithm):
             raise ValueError(
                 f"Début manquant dans la fonction {name}."
             )
+
+        # Les paramètres chaîne sont transmis en lecture seule (const char *).
+        string_parameter_names = {
+            parameter_name
+            for parameter_name, parameter_type in parameters
+            if parameter_type in ("chaîne", "chaine")
+        }
+        for source_line in local_body:
+            instruction = source_line.strip()
+            if not instruction or instruction.startswith("//"):
+                continue
+            read_match = re.fullmatch(
+                r"LIRE\s*\(\s*([A-Za-z_]\w*)\s*\)",
+                instruction,
+                re.IGNORECASE
+            )
+            if read_match and read_match.group(1) in string_parameter_names:
+                raise ValueError(
+                    f"Le paramètre chaîne {read_match.group(1)} de {name} "
+                    "est en lecture seule et ne peut pas être utilisé avec Lire."
+                )
+            if "←" in instruction:
+                left = instruction.split("←", 1)[0].strip()
+                if left in string_parameter_names:
+                    raise ValueError(
+                        f"Le paramètre chaîne {left} de {name} est en lecture seule."
+                    )
+
+        # Une fonction ne doit pas retourner l'adresse d'une chaîne locale,
+        # car cette mémoire n'existe plus après le retour de la fonction.
+        if return_type in ("chaîne", "chaine") and not function["is_procedure"]:
+            local_string_names = set()
+            for declaration in variable_lines[len(parameters):]:
+                if ":" not in declaration or declaration.startswith("//"):
+                    continue
+                declared_part, declared_type = declaration.split(":", 1)
+                if declared_type.strip().lower() in ("chaîne", "chaine"):
+                    local_string_names.update(
+                        item.strip() for item in declared_part.split(",")
+                    )
+            for source_line in local_body:
+                returned = re.fullmatch(
+                    r"RETOURNER\s+([A-Za-z_]\w*)",
+                    source_line.strip(),
+                    re.IGNORECASE
+                )
+                if returned and returned.group(1) in local_string_names:
+                    raise ValueError(
+                        f"La fonction {name} ne peut pas retourner sa chaîne locale "
+                        f"{returned.group(1)}."
+                    )
 
         # Vérification des collisions entre paramètres et variables locales.
         declared_names = set(parameter_names)
@@ -1271,21 +2044,44 @@ def generate_c(algorithm):
         filtered_body = []
         for line in body:
             stripped = line.strip()
-            if any(
-                re.fullmatch(
+            is_parameter_declaration = False
+            for param_name, param_type in parameters:
+                array_parameter = parse_array_parameter_type(param_type)
+                if array_parameter:
+                    if re.fullmatch(
+                        rf"(?:int|float|char)\s+{re.escape(param_name)}(?:\[\d+\])+;",
+                        stripped
+                    ):
+                        is_parameter_declaration = True
+                        break
+                elif re.fullmatch(
                     rf"(?:int|float|char)\s+{re.escape(param_name)}\s*;",
                     stripped
-                )
-                for param_name, _ in parameters
-            ):
-                continue
-            filtered_body.append(line)
+                ):
+                    is_parameter_declaration = True
+                    break
+                elif param_type in ("chaîne", "chaine") and re.fullmatch(
+                    rf"char\s+{re.escape(param_name)}\[{STRING_SIZE}\];",
+                    stripped
+                ):
+                    is_parameter_declaration = True
+                    break
+            if not is_parameter_declaration:
+                filtered_body.append(line)
 
+        def build_c_parameter(parameter_name, parameter_type):
+            array_parameter = parse_array_parameter_type(parameter_type)
+            if array_parameter:
+                c_type, dimensions = array_parameter
+                sizes = [upper - lower + 1 for lower, upper in dimensions]
+                inner_dimensions = "".join(f"[{size}]" for size in sizes[1:])
+                return f"{c_type} {parameter_name}{inner_dimensions or '[]'}"
+            return f"{type_names[parameter_type][0]} {parameter_name}"
 
-        signature_parameters = []
-        for parameter_name, parameter_type in parameters:
-            c_type = type_names[parameter_type][0]
-            signature_parameters.append(f"{c_type} {parameter_name}")
+        signature_parameters = [
+            build_c_parameter(parameter_name, parameter_type)
+            for parameter_name, parameter_type in parameters
+        ]
 
         signature = (
             f"{c_return_type} {name}("
@@ -1305,18 +2101,90 @@ def generate_c(algorithm):
     main_code = _generate_c_without_functions(main_algorithm)
     main_lines_c = main_code.splitlines()
 
-    final_code = [
-        "#include <stdio.h>",
-        "#include <string.h>",
-        "",
-    ]
+    # Le corps principal commence à int main(); on exclut les includes
+    # et l'assistant éventuellement générés dans main_code.
+    try:
+        main_start = main_lines_c.index("int main() {")
+    except ValueError:
+        raise ValueError("Impossible de retrouver le programme principal généré.")
+
+    main_body = main_lines_c[main_start:]
+    all_generated = generated_functions + main_body
+    needs_index_helper = any("verifier_indice(" in line for line in all_generated)
+    needs_string_header = any(
+        function in line
+        for line in all_generated
+        for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+    )
+    needs_concat_helper = any("concatener(" in line for line in all_generated)
+    needs_numeric_helpers = any(
+        function in line
+        for line in all_generated
+        for function in ("algo_arrondir(", "algo_entier(", "algo_reel(")
+    )
+    needs_math_header = any(
+        function in line
+        for line in all_generated
+        for function in ("fabs(", "sqrt(", "algo_arrondir(")
+    )
+    needs_stdlib_header = needs_index_helper or any(
+        "exit(" in line or "EXIT_FAILURE" in line
+        for line in all_generated
+    )
+
+    final_code = ["#include <stdio.h>"]
+    if needs_string_header:
+        final_code.append("#include <string.h>")
+    if needs_stdlib_header:
+        final_code.append("#include <stdlib.h>")
+    if needs_math_header:
+        final_code.append("#include <math.h>")
+    final_code.append("")
+
+    if needs_concat_helper:
+        final_code.extend([
+            "static const char *concatener(const char *gauche, const char *droite) {",
+            "    static char buffers[4][512];",
+            "    static unsigned int prochain = 0;",
+            "    char *resultat = buffers[prochain++ % 4];",
+            '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
+            "    return resultat;",
+            "}",
+            "",
+        ])
+
+    if needs_numeric_helpers:
+        final_code.extend([
+            "static int algo_arrondir(double valeur) {",
+            "    return (int)round(valeur);",
+            "}",
+            "static int algo_entier(double valeur) {",
+            "    return (int)valeur;",
+            "}",
+            "static float algo_reel(double valeur) {",
+            "    return (float)valeur;",
+            "}",
+            "",
+        ])
+
+    if needs_index_helper:
+        final_code.extend([
+            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+            "    if (indice < minimum || indice > maximum) {",
+            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
+            "        exit(EXIT_FAILURE);",
+            "    }",
+            "    return indice;",
+            "}",
+            "",
+        ])
 
     # Prototypes : permettent d'appeler une fonction définie plus bas.
-    for function in function_blocks:
+    for function in routine_blocks:
         name = function["name"]
-        c_return_type = type_names[function["return_type"]][0]
+        c_return_type = "void" if function["is_procedure"] else type_names[function["return_type"]][0]
         params = [
-            f"{type_names[param_type][0]} {param_name}"
+            build_c_parameter(param_name, param_type)
             for param_name, param_type in function["parameters"]
         ]
         final_code.append(
@@ -1325,9 +2193,10 @@ def generate_c(algorithm):
             + ");"
         )
 
-    if function_blocks:
+    if routine_blocks:
         final_code.append("")
 
     final_code.extend(generated_functions)
-    final_code.extend(main_lines_c[2:])
+
+    final_code.extend(main_body)
     return "\n".join(final_code)

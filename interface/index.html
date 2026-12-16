@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoConvertisseur</title>
+<style>
+:root{--blue:#174db5;--ink:#20242b;--muted:#6b7078;--line:#dededb;--paper:#f4f6fa;--green:#28764b;--red:#a8322a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:radial-gradient(ellipse at 50% -15%,#ffffff 0%,#f4f6fa 68%)}
+body{min-height:100vh;display:flex;flex-direction:column}
+.topbar{height:50px;flex:none;background:rgba(255,255,255,.96);border-bottom:1px solid #e7eaf0;box-shadow:0 2px 12px rgba(26,42,70,.045);display:flex;align-items:center;justify-content:space-between;padding:0 max(calc((100% - 1200px)/2),4%);gap:20px}
+.brand{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;white-space:nowrap}
+.brand-mark{width:49px;height:25px;border-radius:7px;background:linear-gradient(145deg,#245bc4,#123d98);box-shadow:0 3px 8px rgba(23,77,181,.2);color:#fff;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:15px;letter-spacing:1px}
+.nav{height:100%;display:flex;align-items:stretch;gap:25px}
+.nav button{background:none;border:0;border-bottom:2px solid transparent;padding:0 1px;color:#555;font-size:11px;cursor:pointer}
+.nav button.active{color:var(--blue);font-weight:700;border-bottom-color:var(--blue)}
+main{width:min(1200px,92%);margin:25px auto 28px;flex:1}
+.page{display:none}.page.active{display:block}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:14px}
+h1{font-size:23px;line-height:1.2;margin:0 0 6px;font-weight:700}
+.subtitle{font-size:12px;color:#666;margin:0}
+.actions{display:flex;gap:8px;align-items:center;flex:none}
+.btn{height:34px;padding:0 15px;border:1px solid #cbd1dc;background:#fff;border-radius:5px;color:#242424;font-size:11px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f4f6fa}
+.btn.primary{background:linear-gradient(135deg,#245bc4,#1747a6);border-color:#174db5;color:white;font-weight:600;box-shadow:0 2px 5px rgba(23,77,181,.16) }
+.btn.primary:hover{background:#103d96}
+.btn:disabled{opacity:.6;cursor:wait}
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pane{background:#fff;border:1px solid #e0e4eb;border-radius:9px;overflow:hidden;min-width:0;box-shadow:0 5px 18px rgba(28,39,58,.045);transition:box-shadow .18s,border-color .18s}
+ .pane:hover{border-color:#cbd5e5;box-shadow:0 7px 22px rgba(28,39,58,.075)}
+.pane-head{height:42px;border-bottom:1px solid #e5e5e3;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:12px;font-weight:700}
+.pane-head .btn{height:31px;padding:0 13px}
+.editor{height:410px;display:flex;overflow:hidden;background:#fff}
+.gutter{width:37px;flex:none;background:#f5f6f8;color:#788293;text-align:right;padding:13px 8px 12px 0;font:13px/21px Consolas,'Courier New',monospace;white-space:pre;overflow:hidden;user-select:none}
+textarea,.code{height:100%;width:100%;min-width:0;margin:0;border:0;outline:0;resize:none;padding:13px 13px;background:#fff;color:#24354e;font:13px/21px Consolas,'Courier New',monospace;white-space:pre;overflow:auto;tab-size:4}
+textarea{display:block}
+.code{display:block}
+.error-panel{display:none;padding:20px 21px;height:410px;overflow:auto}
+.error-panel.show{display:block}
+.error-title{font-size:16px;color:#a52f27;font-weight:700;margin:0 0 11px}
+.error-description{font-size:11px;line-height:1.6;color:#454545;margin:0 0 12px}
+.error-description strong{color:#174db5}
+.error-panel .btn{height:33px}
+.status-line{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-top:12px;min-height:25px;font-size:11px}
+.status{color:#666;display:flex;align-items:center;gap:6px}
+.status.ok{color:var(--green)}.status.bad{color:var(--red)}
+.sample-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.sample-row span{color:#666;margin-right:1px}
+.sample-row .btn{height:34px;padding:0 12px}
+footer{height:37px;flex:none;border-top:1px solid #dededb;background:#f4f6fa;display:flex;align-items:center;padding:0 max(calc((100% - 1200px)/2),4%);font-size:9px;color:#777}
+.content-page{background:white;border:1px solid var(--line);border-radius:6px;padding:22px;font-size:13px;line-height:1.6}
+.content-page h2{font-size:20px;margin:0 0 12px}
+.content-page pre{background:#f5f5f2;padding:12px;overflow:auto;font-size:12px}
+.example-card{border:1px solid var(--line);padding:13px;border-radius:5px;margin:10px 0}
+.example-card pre{white-space:pre-wrap}
+#fileInput{display:none}
+@media(max-width:700px){
+ .topbar{height:auto;min-height:50px;padding:10px 5%;flex-wrap:wrap}.nav{height:35px;width:100%;justify-content:space-between;gap:8px}.nav button{font-size:10px}
+ main{width:92%;margin-top:20px}.intro{align-items:flex-start;flex-direction:column}.actions{width:100%}.editor-grid{grid-template-columns:1fr}.editor,.error-panel{height:260px}
+ .status-line{align-items:flex-start;flex-direction:column}.sample-row{flex-wrap:wrap;white-space:normal}.sample-row span{width:100%}
+ footer{padding:0 4%}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><div class="brand-mark">∑ C ∑</div><span>AlgoConvertisseur</span></div>
+ <nav class="nav">
+  <button class="active" data-page="translator">Traducteur</button>
+  <button data-page="examples">Exemples</button>
+  <button data-page="learn">Apprendre le C</button>
+  <button data-page="help">Aide</button>
+ </nav>
+</header>
+<main>
+<section id="translator" class="page active">
+ <div class="intro">
+  <div><h1>Traduis ton algorithme en C</h1><p class="subtitle">Écris à gauche, clique sur Traduire, récupère ton code à droite.</p></div>
+  <div class="actions"><input id="fileInput" type="file" accept=".txt,.algo,.alg"><button class="btn" id="openFile">Ouvrir un fichier</button><button class="btn primary" id="translate">Traduire</button></div>
+ </div>
+ <div class="editor-grid">
+  <section class="pane">
+   <div class="pane-head"><span>Algorithme</span><button class="btn" id="clear">Effacer</button></div>
+   <div class="editor"><div class="gutter" id="inputLines">1</div><textarea id="algorithm" spellcheck="false" aria-label="Algorithme"></textarea></div>
+  </section>
+  <section class="pane">
+   <div class="pane-head"><span>Code C</span><button class="btn" id="copy">Copier</button></div>
+   <div class="editor">
+    <div class="gutter" id="outputLines">1</div>
+    <pre id="output" class="code">// Le code C apparaîtra ici.</pre>
+    <div id="errorPanel" class="error-panel"><h3 class="error-title" id="errorTitle">Une erreur a été détectée</h3><p class="error-description" id="errorDescription"></p><button class="btn primary" id="fixButton" hidden>Corriger pour moi</button></div>
+   </div>
+  </section>
+ </div>
+ <div class="status-line">
+  <div id="status" class="status"><span>•</span><span>Prêt à traduire.</span></div>
+  <div class="sample-row"><span>Essayer un exemple :</span><button class="btn" data-sample="parity">Pair ou impair</button><button class="btn" data-sample="sum">Somme</button><button class="btn" data-sample="table">Table de multiplication</button></div>
+ </div>
+</section>
+<section id="examples" class="page content-page"><h2>Exemples</h2><p>Choisis un exemple pour le charger dans le traducteur.</p><div id="exampleList"></div></section>
+<section id="learn" class="page content-page"><h2>Apprendre le C</h2><p>Quelques bases pour lire le code C généré.</p><h3>Déclarer une variable</h3><pre>int nombre = 10;</pre><h3>Écrire une condition</h3><pre>if (nombre > 0) { printf("Positif"); }</pre><h3>Répéter une instruction</h3><pre>for (int i = 0; i < 5; i++) { printf("%d", i); }</pre></section>
+<section id="help" class="page content-page"><h2>Aide</h2><ol><li>Écris ton algorithme dans le panneau de gauche ou ouvre un fichier.</li><li>Clique sur Traduire.</li><li>Le code C apparaît à droite si aucune erreur n'est détectée.</li><li>Clique sur Copier pour récupérer le code.</li></ol><p>En cas d'erreur, le panneau de droite indique le problème et, si possible, la ligne concernée.</p></section>
+</main>
+<footer>AlgoConvertisseur — Un outil pour les étudiants qui apprennent à programmer.</footer>
+<script>
+const samples={
+ parity:`Algorithme Parite
+Variables n : entier
+Début
+    Ecrire("Entrez un nombre : ")
+    Lire(n)
+    Si n mod 2 = 0 Alors
+        Ecrire("Pair")
+    Sinon
+        Ecrire("Impair")
+    FinSi
+Fin`,
+ sum:`Algorithme Somme
+Variables a, b, resultat : entier
+Début
+    Ecrire("Entrez deux nombres : ")
+    Lire(a)
+    Lire(b)
+    resultat ← a + b
+    Ecrire("La somme est : ")
+    Ecrire(resultat)
+Fin`,
+ table:`Algorithme TableMultiplication
+Variables n, i : entier
+Début
+    Ecrire("Entrez un nombre : ")
+    Lire(n)
+    Pour i de 1 à 10 faire
+        Ecrire(n * i)
+    FinPour
+Fin`
+};
+const $=id=>document.getElementById(id),algorithm=$("algorithm"),output=$("output");
+let lastError="";
+function lines(text,target){target.textContent=Array.from({length:Math.max(1,text.split("\n").length)},(_,i)=>i+1).join("\n")}
+function syncLines(){lines(algorithm.value,$("inputLines"));lines(output.textContent,$("outputLines"))}
+algorithm.addEventListener("input",syncLines);
+algorithm.addEventListener("scroll",()=>{$("inputLines").scrollTop=algorithm.scrollTop});
+output.addEventListener("scroll",()=>{$("outputLines").scrollTop=output.scrollTop});
+function status(message,type=""){const el=$("status");el.className="status "+type;el.replaceChildren();const dot=document.createElement("span");dot.textContent=type==="ok"?"✓":type==="bad"?"✕":"•";const txt=document.createElement("span");txt.textContent=message;el.append(dot,txt)}
+function showCode(code){output.textContent=code;output.style.display="block";$("errorPanel").classList.remove("show");$("outputLines").style.display="block";$("fixButton").hidden=true;lastError="";syncLines()}
+function showError(message,line){
+ lastError=message;output.style.display="none";$("outputLines").style.display="none";$("errorPanel").classList.add("show");
+ const m=message.match(/FinSi|Fin Si/i), missingFinSi=m&&/manquant|manque|missing/i.test(message);
+ $("errorTitle").textContent=line?"Il manque une instruction à la ligne "+line:"Une erreur a été détectée";
+ $("errorDescription").textContent=message;
+ $("fixButton").hidden=!missingFinSi;
+ status("1 erreur : le code C n’a pas été généré.","bad");
+}
+async function translate(){
+ if(!algorithm.value.trim()){status("Écris un algorithme avant de traduire.","bad");return}
+ const btn=$("translate");btn.disabled=true;status("Traduction en cours…");
+ try{
+  const response=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({algorithm:algorithm.value})});
+  const data=await response.json();
+  if(!response.ok||!data.success){showError(data.error||"Erreur inconnue.",data.line);return}
+  showCode(data.code);status("Traduction terminée, aucune erreur.","ok");
+ }catch(e){showError("Impossible de contacter le moteur de traduction. Vérifie que le serveur est lancé.");}
+ finally{btn.disabled=false}
+}
+$("translate").addEventListener("click",translate);
+$("clear").addEventListener("click",()=>{algorithm.value="";showCode("// Le code C apparaîtra ici.");status("Éditeur effacé.");syncLines();algorithm.focus()});
+$("copy").addEventListener("click",async()=>{if(output.style.display==="none"||!output.textContent.trim()||output.textContent.startsWith("// Le code C")){status("Aucun code C à copier.","bad");return}try{await navigator.clipboard.writeText(output.textContent);status("Code C copié.","ok")}catch(e){status("La copie n’a pas pu être effectuée.","bad")}});
+$("openFile").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;algorithm.value=await file.text();syncLines();status("Fichier chargé : "+file.name,"ok");e.target.value=""});
+$("fixButton").addEventListener("click",()=>{
+ const rows=algorithm.value.split("\n"),fin=rows.findIndex(x=>/^\s*Fin\s*$/i.test(x));
+ if(fin<0){status("Correction automatique impossible : instruction Fin introuvable.","bad");return}
+ rows.splice(fin,0,"    FinSi");algorithm.value=rows.join("\n");syncLines();status("FinSi ajouté. Relance la traduction.","ok");$("fixButton").hidden=true;
+});
+document.querySelectorAll("[data-sample]").forEach(b=>b.addEventListener("click",()=>{algorithm.value=samples[b.dataset.sample];syncLines();showCode("// Clique sur Traduire pour générer le code C.");status("Exemple chargé.");activate("translator")}));
+function activate(id){document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.querySelectorAll("main .page").forEach(p=>p.classList.toggle("active",p.id===id))}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>activate(b.dataset.page)));
+$("exampleList").innerHTML=Object.entries(samples).map(([key,value])=>{const name={parity:"Pair ou impair",sum:"Somme",table:"Table de multiplication"}[key];return '<div class="example-card"><b>'+name+'</b><pre>'+value.replaceAll("&","&amp;").replaceAll("<","&lt;")+'</pre><button class="btn primary" data-load="'+key+'">Utiliser cet exemple</button></div>'}).join("");
+$("exampleList").addEventListener("click",e=>{const key=e.target.dataset.load;if(!key)return;algorithm.value=samples[key];syncLines();showCode("// Clique sur Traduire pour générer le code C.");status("Exemple chargé.");activate("translator")});
+algorithm.value=samples.parity;syncLines();
+</script>
+</body>
+</html>
