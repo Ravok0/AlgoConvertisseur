@@ -25,6 +25,7 @@ TESTS = [
     "test_procedures_avancees.py",
     "test_recursivite_et_appels_fonctions.py",
     "test_robustesse_fonctions_procedures.py",
+    "test_chaines_fonctions_procedures.py",
 ]
 
 
