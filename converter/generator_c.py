@@ -73,6 +73,11 @@ def translate_expression(expression):
     expression = re.sub(r"\bDIV\b", "/", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bMOD\b", "%", expression, flags=re.IGNORECASE)
 
+    # Fonctions natives de manipulation des chaînes.
+    expression = re.sub(r"\bLongueur\s*\(", "strlen(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bComparer\s*\(", "strcmp(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bConcatener\s*\(", "concatener(", expression, flags=re.IGNORECASE)
+
     expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
 
     return expression
@@ -550,7 +555,12 @@ def _generate_c_without_functions(algorithm):
 
         function_call = re.fullmatch(r"([A-Za-z_]\w*)\s*\(.*\)", value)
         if function_call:
-            return _FUNCTION_RETURN_TYPES.get(function_call.group(1))
+            function_name = function_call.group(1)
+            if function_name.lower() in ("longueur", "comparer"):
+                return "int"
+            if function_name.lower() == "concatener":
+                return "string"
+            return _FUNCTION_RETURN_TYPES.get(function_name)
 
         # Inférence du type d'une expression composée (ex. n * i ou x + 2).
         # Les chaînes et caractères sont ignorés pendant l'analyse.
@@ -586,7 +596,8 @@ def _generate_c_without_functions(algorithm):
                 position += 1
 
             if position < len(cleaned) and cleaned[position] == "(":
-                inferred = _FUNCTION_RETURN_TYPES.get(name)
+                builtin_types = {"longueur": "int", "comparer": "int", "concatener": "string"}
+                inferred = builtin_types.get(name.lower(), _FUNCTION_RETURN_TYPES.get(name))
             elif position < len(cleaned) and cleaned[position] == "[":
                 inferred = array_info.get(name, {}).get("type")
             else:
@@ -1194,7 +1205,10 @@ def _generate_c_without_functions(algorithm):
                         )
                         function_name = function_match.group(1)
 
-                        if _FUNCTION_RETURN_TYPES.get(function_name) != "const char *":
+                        if (
+                            _FUNCTION_RETURN_TYPES.get(function_name) != "const char *"
+                            and function_name.lower() != "concatener"
+                        ):
                             raise ValueError(
                                 f"La fonction {function_name} ne retourne pas une chaîne."
                             )
@@ -1523,6 +1537,19 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
                 if bracket_depth != 0:
                     raise ValueError("Crochets non fermés dans les arguments d'une fonction.")
                 arguments.append(raw_arguments[arg_start:].strip())
+
+            builtin_arities = {"longueur": 1, "comparer": 2, "concatener": 2}
+            if name.lower() in builtin_arities:
+                expected = builtin_arities[name.lower()]
+                if len(arguments) != expected:
+                    raise ValueError(
+                        f"La fonction native {name} attend {expected} paramètre(s), "
+                        f"mais {len(arguments)} argument(s) ont été fournis."
+                    )
+                for argument in arguments:
+                    validate_function_calls(argument, array_info=array_info)
+                index = cursor
+                continue
 
             if name not in _FUNCTION_PARAMETER_COUNTS:
                 if name in _PROCEDURE_NAMES and allow_procedures:
@@ -1985,6 +2012,7 @@ def generate_c(algorithm):
         for line in all_generated
         for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
     )
+    needs_concat_helper = any("concatener(" in line for line in all_generated)
     needs_stdlib_header = needs_index_helper or any(
         "exit(" in line or "EXIT_FAILURE" in line
         for line in all_generated
@@ -1996,6 +2024,18 @@ def generate_c(algorithm):
     if needs_stdlib_header:
         final_code.append("#include <stdlib.h>")
     final_code.append("")
+
+    if needs_concat_helper:
+        final_code.extend([
+            "static const char *concatener(const char *gauche, const char *droite) {",
+            "    static char buffers[4][512];",
+            "    static unsigned int prochain = 0;",
+            "    char *resultat = buffers[prochain++ % 4];",
+            '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
+            "    return resultat;",
+            "}",
+            "",
+        ])
 
     if needs_index_helper:
         final_code.extend([
