@@ -280,8 +280,8 @@ def _generate_c_without_functions(algorithm):
         var_type = var_type.strip().lower()
 
         array_match = re.fullmatch(
-            r"tableau\s*\[\s*(-?\d+)"
-            r"(?:\s*\.\.\s*(-?\d+))?\s*\]"
+            r"tableau\s*\[\s*(-?\d+)\s*\.\.\s*(-?\d+)"
+            r"(?:\s*,\s*(-?\d+)\s*\.\.\s*(-?\d+))?\s*\]"
             r"\s+d['’]?"
             r"(entiers?|réels?|reels?|booléens?|booleens?|caractères?|caracteres?)",
             var_type,
@@ -291,21 +291,18 @@ def _generate_c_without_functions(algorithm):
         names_list = [name.strip() for name in names.split(",")]
 
         if array_match:
-            first, second, array_type = array_match.groups()
+            first, second, third, fourth, array_type = array_match.groups()
+            dimensions = [(int(first), int(second))]
+            if third is not None:
+                dimensions.append((int(third), int(fourth)))
 
-            if second is None:
-                lower_bound = 1
-                upper_bound = int(first)
-            else:
-                lower_bound = int(first)
-                upper_bound = int(second)
+            for lower_bound, upper_bound in dimensions:
+                if upper_bound < lower_bound:
+                    raise ValueError(
+                        f"Bornes de tableau invalides : {variable}"
+                    )
 
-            if upper_bound < lower_bound:
-                raise ValueError(
-                    f"Bornes de tableau invalides : {variable}"
-                )
-
-            size = upper_bound - lower_bound + 1
+            sizes = [upper - lower + 1 for lower, upper in dimensions]
             c_type = array_type_mapping[array_type.lower()]
 
             for name in names_list:
@@ -319,15 +316,16 @@ def _generate_c_without_functions(algorithm):
 
                 array_info[name] = {
                     "type": c_type,
-                    "lower": lower_bound,
-                    "upper": upper_bound,
-                    "size": size,
+                    "dimensions": dimensions,
+                    "lower": dimensions[0][0],
+                    "upper": dimensions[0][1],
+                    "size": sizes[0],
                 }
 
                 real_c_type = "int" if c_type == "bool" else c_type
-
+                c_dimensions = "".join(f"[{size}]" for size in sizes)
                 declarations.append(
-                    f"    {real_c_type} {name}[{size}];"
+                    f"    {real_c_type} {name}{c_dimensions};"
                 )
 
             continue
@@ -356,74 +354,78 @@ def _generate_c_without_functions(algorithm):
 
     # OUTILS POUR LES TABLEAUX
     def build_array_index(name, index, info):
-        index = index.strip()
+        raw_indices = [part.strip() for part in index.split(",")]
+        dimensions = info["dimensions"]
 
-        if not index:
-            raise ValueError(f"Indice manquant pour le tableau {name}")
-
-        # Les indices numériques connus sont vérifiés dès la traduction.
-        if re.fullmatch(r"-?\d+\.\d+", index):
+        if len(raw_indices) != len(dimensions):
             raise ValueError(
-                f"Indice non entier pour le tableau {name} : {index}"
+                f"Le tableau {name} attend {len(dimensions)} indice(s), "
+                f"mais {len(raw_indices)} ont été fournis."
             )
 
-        if re.fullmatch(r"-?\d+", index):
-            numeric_index = int(index)
-            if numeric_index < info["lower"] or numeric_index > info["upper"]:
-                raise ValueError(
-                    f"Indice hors limites pour le tableau {name} : "
-                    f"{numeric_index} (limites {info['lower']}..{info['upper']})"
-                )
-            translated_index = index
-        else:
-            # Un indice dynamique doit être entier.
-            if index in variable_types and variable_types[index] not in ("int", "bool"):
-                raise ValueError(
-                    f"Indice non entier pour le tableau {name} : {index}"
-                )
-            translated_index = (
-                f'verifier_indice(({translate_expression(index)}), '
-                f'{info["lower"]}, {info["upper"]}, "{name}")'
-            )
+        translated = []
+        for raw_index, (lower_bound, upper_bound) in zip(raw_indices, dimensions):
+            if not raw_index:
+                raise ValueError(f"Indice manquant pour le tableau {name}")
 
-        offset = info["lower"]
-        if offset == 0:
-            return f"({translated_index})"
+            if re.fullmatch(r"-?\d+\.\d+", raw_index):
+                raise ValueError(
+                    f"Indice non entier pour le tableau {name} : {raw_index}"
+                )
 
-        return f"({translated_index} - ({offset}))"
+            if re.fullmatch(r"-?\d+", raw_index):
+                numeric_index = int(raw_index)
+                if numeric_index < lower_bound or numeric_index > upper_bound:
+                    raise ValueError(
+                        f"Indice hors limites pour le tableau {name} : "
+                        f"{numeric_index} (limites {lower_bound}..{upper_bound})"
+                    )
+                translated_index = raw_index
+            else:
+                if raw_index in variable_types and variable_types[raw_index] not in ("int", "bool"):
+                    raise ValueError(
+                        f"Indice non entier pour le tableau {name} : {raw_index}"
+                    )
+                translated_index = (
+                    f'verifier_indice(({translate_expression(raw_index)}), '
+                    f'{lower_bound}, {upper_bound}, "{name}")'
+                )
+
+            offset = lower_bound
+            if offset != 0:
+                translated_index = f"({translated_index} - ({offset}))"
+            translated.append(translated_index)
+
+        return "][".join(translated)
 
     def get_array_element(expression):
         match = re.fullmatch(
-            r"([A-Za-z_]\w*)\s*\[\s*(.+?)\s*\]",
+            r"([A-Za-z_]\\w*)\\s*\\[\\s*(.+?)\\s*\\]",
             expression.strip()
         )
 
         if not match:
             return None
 
-        name, index = match.groups()
+        name, indices = match.groups()
 
         if name not in array_info:
             raise ValueError(f"Tableau inconnu : {name}")
 
         info = array_info[name]
-        c_index = build_array_index(name, index, info)
-        return name, c_index, info["type"]
+        c_indices = build_array_index(name, indices, info)
+        return name, c_indices, info["type"]
 
     def translate_array_indices(expression):
         for name, info in array_info.items():
-            pattern = rf"\b{re.escape(name)}\s*\[\s*(.*?)\s*\]"
+            pattern = rf"\\b{re.escape(name)}\\s*\\[\\s*(.*?)\\s*\\]"
 
             def replace_index(match):
-                index = match.group(1).strip()
-                c_index = build_array_index(name, index, info)
-                return f"{name}[{c_index}]"
+                indices = match.group(1).strip()
+                c_indices = build_array_index(name, indices, info)
+                return f"{name}[{c_indices}]"
 
-            expression = re.sub(
-                pattern,
-                replace_index,
-                expression
-            )
+            expression = re.sub(pattern, replace_index, expression)
 
         return expression
 
