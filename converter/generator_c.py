@@ -590,7 +590,7 @@ def _generate_c_without_functions(algorithm):
                 return output, index, "JUSQUA"
 
             case_match = re.fullmatch(
-                r"CAS\s+(-?\d+)\s*:?",
+                r"CAS\s+(-?\d+|'(?:\\.|[^'\\])')\s*:?",
                 instruction,
                 flags=re.IGNORECASE
             )
@@ -832,9 +832,9 @@ def _generate_c_without_functions(algorithm):
                         f"Variable inconnue dans Selon : {selector}"
                     )
 
-                if variable_types[selector] != "int":
+                if variable_types[selector] not in ("int", "char"):
                     raise ValueError(
-                        "Selon accepte actuellement une variable entière."
+                        "Selon accepte une variable entière ou caractère."
                     )
 
                 output.append(f"{indent}switch ({selector}) {{")
@@ -856,7 +856,7 @@ def _generate_c_without_functions(algorithm):
                     current_upper = normalize_instruction(current)
 
                     case_header = re.fullmatch(
-                        r"CAS\s+(-?\d+)\s*:?",
+                        r"CAS\s+(-?\d+|'(?:\\.|[^'\\])')\s*:?",
                         current,
                         flags=re.IGNORECASE
                     )
