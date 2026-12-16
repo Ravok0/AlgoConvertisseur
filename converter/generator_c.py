@@ -1120,7 +1120,7 @@ def validate_function_calls(expression):
                 current = expression[index]
                 if escaped:
                     escaped = False
-                elif current == "\\\\":
+                elif current == "\\":
                     escaped = True
                 elif current == quote:
                     index += 1
@@ -1152,7 +1152,7 @@ def validate_function_calls(expression):
                 if quote:
                     if escaped:
                         escaped = False
-                    elif current == "\\\\":
+                    elif current == "\\":
                         escaped = True
                     elif current == quote:
                         quote = None
@@ -1178,7 +1178,7 @@ def validate_function_calls(expression):
                     if quote:
                         if escaped:
                             escaped = False
-                        elif current == "\\\\":
+                        elif current == "\\":
                             escaped = True
                         elif current == quote:
                             quote = None
