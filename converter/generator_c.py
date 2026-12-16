@@ -1281,6 +1281,7 @@ def _generate_c_without_functions(algorithm):
         "exit(" in line or "EXIT_FAILURE" in line
         for line in generated
     )
+    needs_concat_helper = any("concatener(" in line for line in generated)
 
     code = ["#include <stdio.h>"]
     if needs_string_header:
@@ -1288,6 +1289,18 @@ def _generate_c_without_functions(algorithm):
     if needs_stdlib_header:
         code.append("#include <stdlib.h>")
     code.append("")
+
+    if needs_concat_helper:
+        code.extend([
+            "static const char *concatener(const char *gauche, const char *droite) {",
+            "    static char buffers[4][512];",
+            "    static unsigned int prochain = 0;",
+            "    char *resultat = buffers[prochain++ % 4];",
+            '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
+            "    return resultat;",
+            "}",
+            "",
+        ])
 
     if needs_index_helper:
         code.extend([
