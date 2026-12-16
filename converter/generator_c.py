@@ -1291,15 +1291,77 @@ def validate_array_argument(routine_name, parameter_number, argument, expected, 
 
 
 def validate_scalar_argument(routine_name, parameter_number, argument, array_info):
-    """Empêche de transmettre un tableau entier à un paramètre scalaire."""
-    if array_info is None:
+    """Empêche de transmettre un tableau non indexé à un paramètre scalaire."""
+    if not array_info:
         return
-    actual_name = argument.strip()
-    if re.fullmatch(r"[A-Za-z_]\w*", actual_name) and actual_name in array_info:
-        raise ValueError(
-            f"Le paramètre {parameter_number} de {routine_name} attend une valeur simple, "
-            f"mais {actual_name} est un tableau. Transmets un élément avec un indice."
-        )
+
+    index = 0
+    length = len(argument)
+
+    while index < length:
+        char = argument[index]
+
+        if char in ('"', "'"):
+            quote = char
+            index += 1
+            escaped = False
+            while index < length:
+                current = argument[index]
+                if escaped:
+                    escaped = False
+                elif current == "\\":
+                    escaped = True
+                elif current == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        if char.isalpha() or char == "_":
+            start = index
+            index += 1
+            while index < length and (argument[index].isalnum() or argument[index] == "_"):
+                index += 1
+
+            name = argument[start:index]
+            cursor = index
+            while cursor < length and argument[cursor].isspace():
+                cursor += 1
+
+            # Les appels de fonctions sont validés séparément, argument par argument.
+            if cursor < length and argument[cursor] == "(":
+                depth = 1
+                cursor += 1
+                quote = None
+                escaped = False
+                while cursor < length and depth:
+                    current = argument[cursor]
+                    if quote:
+                        if escaped:
+                            escaped = False
+                        elif current == "\\":
+                            escaped = True
+                        elif current == quote:
+                            quote = None
+                    elif current in ('"', "'"):
+                        quote = current
+                    elif current == "(":
+                        depth += 1
+                    elif current == ")":
+                        depth -= 1
+                    cursor += 1
+                index = cursor
+                continue
+
+            # Un tableau indexé représente une valeur scalaire.
+            if name in array_info and not (cursor < length and argument[cursor] == "["):
+                raise ValueError(
+                    f"Le paramètre {parameter_number} de {routine_name} attend une valeur simple, "
+                    f"mais {name} est un tableau. Transmets un élément avec un indice."
+                )
+            continue
+
+        index += 1
 
 
 def validate_function_calls(expression, allow_procedures=False, array_info=None):
