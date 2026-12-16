@@ -409,6 +409,7 @@ def _generate_c_without_functions(algorithm):
         return expression
 
     def translate_full_expression(expression):
+        validate_function_calls(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
         return expression
@@ -1098,7 +1099,121 @@ def _generate_c_without_functions(algorithm):
 
 # Types et signatures connus pendant la génération du programme.
 _FUNCTION_RETURN_TYPES = {}
+_FUNCTION_PARAMETER_COUNTS = {}
 _PROCEDURE_NAMES = set()
+
+
+def validate_function_calls(expression):
+    """Vérifie que chaque appel de fonction existe et reçoit le bon nombre d'arguments."""
+    index = 0
+    length = len(expression)
+
+    while index < length:
+        char = expression[index]
+
+        # Ignore le contenu des chaînes et des caractères.
+        if char in ('"', "'"):
+            quote = char
+            index += 1
+            escaped = False
+            while index < length:
+                current = expression[index]
+                if escaped:
+                    escaped = False
+                elif current == "\\\\":
+                    escaped = True
+                elif current == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+
+        if char.isalpha() or char == "_":
+            start = index
+            index += 1
+            while index < length and (expression[index].isalnum() or expression[index] == "_"):
+                index += 1
+
+            name = expression[start:index]
+            opening = index
+            while opening < length and expression[opening].isspace():
+                opening += 1
+
+            if opening >= length or expression[opening] != "(":
+                continue
+
+            # Cherche la parenthèse fermante correspondante.
+            depth = 1
+            cursor = opening + 1
+            quote = None
+            escaped = False
+            while cursor < length and depth:
+                current = expression[cursor]
+                if quote:
+                    if escaped:
+                        escaped = False
+                    elif current == "\\\\":
+                        escaped = True
+                    elif current == quote:
+                        quote = None
+                elif current in ('"', "'"):
+                    quote = current
+                elif current == "(":
+                    depth += 1
+                elif current == ")":
+                    depth -= 1
+                cursor += 1
+
+            if depth != 0:
+                raise ValueError(f"Parenthèses non fermées dans l'appel de {name}.")
+
+            raw_arguments = expression[opening + 1:cursor - 1].strip()
+            arguments = []
+            if raw_arguments:
+                arg_start = 0
+                nested = 0
+                quote = None
+                escaped = False
+                for pos, current in enumerate(raw_arguments):
+                    if quote:
+                        if escaped:
+                            escaped = False
+                        elif current == "\\\\":
+                            escaped = True
+                        elif current == quote:
+                            quote = None
+                    elif current in ('"', "'"):
+                        quote = current
+                    elif current == "(":
+                        nested += 1
+                    elif current == ")":
+                        nested -= 1
+                    elif current == "," and nested == 0:
+                        arguments.append(raw_arguments[arg_start:pos].strip())
+                        arg_start = pos + 1
+                arguments.append(raw_arguments[arg_start:].strip())
+
+            if name not in _FUNCTION_PARAMETER_COUNTS:
+                if name in _PROCEDURE_NAMES:
+                    raise ValueError(f"La procédure {name} ne peut pas être utilisée comme une fonction.")
+                raise ValueError(f"Fonction inconnue : {name}.")
+
+            expected = _FUNCTION_PARAMETER_COUNTS[name]
+            actual = len(arguments)
+            if actual != expected:
+                raise ValueError(
+                    f"La fonction {name} attend {expected} paramètre(s), "
+                    f"mais {actual} argument(s) ont été fournis."
+                )
+
+            # Vérifie également les appels imbriqués dans les arguments.
+            for argument in arguments:
+                validate_function_calls(argument)
+
+            index = cursor
+            continue
+
+        index += 1
 
 
 def generate_c(algorithm):
@@ -1117,7 +1232,7 @@ def generate_c(algorithm):
     Les fonctions réutilisent le même analyseur que le programme principal,
     donc elles acceptent aussi Si, Selon, Pour, Tant que et Répéter.
     """
-    global _FUNCTION_RETURN_TYPES, _PROCEDURE_NAMES
+    global _FUNCTION_RETURN_TYPES, _FUNCTION_PARAMETER_COUNTS, _PROCEDURE_NAMES
 
     lines = algorithm.splitlines()
     routine_blocks = []
@@ -1209,6 +1324,7 @@ def generate_c(algorithm):
 
     if not routine_blocks:
         _FUNCTION_RETURN_TYPES = {}
+        _FUNCTION_PARAMETER_COUNTS = {}
         _PROCEDURE_NAMES = set()
         return _generate_c_without_functions(algorithm)
 
@@ -1222,6 +1338,10 @@ def generate_c(algorithm):
     _FUNCTION_RETURN_TYPES = {
         routine["name"]: ("void" if routine["is_procedure"] else type_names[routine["return_type"]][0])
         for routine in routine_blocks
+    }
+    _FUNCTION_PARAMETER_COUNTS = {
+        routine["name"]: len(routine["parameters"])
+        for routine in routine_blocks if not routine["is_procedure"]
     }
 
     generated_functions = []
