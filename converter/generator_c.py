@@ -64,31 +64,60 @@ def normalize_instruction(instruction):
 
 
 def translate_expression(expression):
-    """Traduit les opérateurs algorithmiques en opérateurs C."""
-    expression = re.sub(r"\bET\b", "&&", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bOU\b", "||", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bNON\b", "!", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bVRAI\b", "1", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bFAUX\b", "0", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bDIV\b", "/", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bMOD\b", "%", expression, flags=re.IGNORECASE)
+    """Traduit les opérateurs C sans modifier le contenu des chaînes."""
+    def translate_code(segment):
+        replacements = (
+            (r"\bET\b", "&&"),
+            (r"\bOU\b", "||"),
+            (r"\bNON\b", "!"),
+            (r"\bVRAI\b", "1"),
+            (r"\bFAUX\b", "0"),
+            (r"\bDIV\b", "/"),
+            (r"\bMOD\b", "%"),
+            (r"\bLongueur\s*\(", "strlen("),
+            (r"\bComparer\s*\(", "strcmp("),
+            (r"\bConcatener\s*\(", "concatener("),
+            (r"\bAbs\s*\(", "fabs("),
+            (r"\bRacine\s*\(", "sqrt("),
+            (r"\bArrondir\s*\(", "algo_arrondir("),
+            (r"\bEntier\s*\(", "algo_entier("),
+            (r"\bR[eé]el\s*\(", "algo_reel("),
+        )
+        for pattern, replacement in replacements:
+            segment = re.sub(pattern, replacement, segment, flags=re.IGNORECASE)
+        segment = re.sub(r"<>", "!=", segment)
+        segment = re.sub(r"(?<![<>=!])=(?!=)", "==", segment)
+        return segment
 
-    # Fonctions natives de manipulation des chaînes.
-    expression = re.sub(r"\bLongueur\s*\(", "strlen(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bComparer\s*\(", "strcmp(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bConcatener\s*\(", "concatener(", expression, flags=re.IGNORECASE)
+    result = []
+    start = 0
+    index = 0
+    quote = None
+    escaped = False
 
-    # Fonctions natives numériques.
-    expression = re.sub(r"\bAbs\s*\(", "fabs(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bRacine\s*\(", "sqrt(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bArrondir\s*\(", "algo_arrondir(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bEntier\s*\(", "algo_entier(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bR[eé]el\s*\(", "algo_reel(", expression, flags=re.IGNORECASE)
+    while index < len(expression):
+        char = expression[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                result.append(expression[start:index + 1])
+                start = index + 1
+                quote = None
+        elif char in ('"', "'"):
+            result.append(translate_code(expression[start:index]))
+            start = index
+            quote = char
+        index += 1
 
-    expression = re.sub(r"<>", "!=", expression)
-    expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
+    if quote:
+        result.append(expression[start:])
+    else:
+        result.append(translate_code(expression[start:]))
 
-    return expression
+    return "".join(result)
 
 
 def escape_c_string(value):
@@ -170,6 +199,8 @@ def _generate_c_without_functions(algorithm):
     in_constants = False
     in_variables = False
     in_begin = False
+    found_begin = False
+    found_fin = False
 
     # Lecture des différentes parties de l'algorithme.
     for line in lines:
@@ -177,6 +208,11 @@ def _generate_c_without_functions(algorithm):
             continue
 
         lower = line.lower()
+
+        if found_fin:
+            if line.startswith("//"):
+                continue
+            raise ValueError(f"Instruction après Fin : {line}")
 
         if lower.startswith("constantes"):
             in_constants = True
@@ -197,12 +233,18 @@ def _generate_c_without_functions(algorithm):
             continue
 
         if lower == "début":
+            if found_begin:
+                raise ValueError("Début principal déclaré plusieurs fois.")
+            found_begin = True
             in_constants = False
             in_variables = False
             in_begin = True
             continue
 
         if lower == "fin":
+            if not found_begin:
+                raise ValueError("Début manquant avant Fin.")
+            found_fin = True
             in_constants = False
             in_variables = False
             in_begin = False
@@ -214,6 +256,11 @@ def _generate_c_without_functions(algorithm):
             variables.append(line)
         elif in_begin:
             instructions.append(line)
+
+    if not found_begin:
+        raise ValueError("Début principal manquant.")
+    if not found_fin:
+        raise ValueError("Fin principal manquant.")
 
     # CONSTANTES
     constant_types = {}
@@ -1036,52 +1083,41 @@ def _generate_c_without_functions(algorithm):
                     target = variable
 
                 if c_type == "bool":
-                    output.append(
-                        f"{indent}if (scanf(\"%d\", &{target}) != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}    printf("Entree invalide.\\n");'
-                    )
-                    output.append(
-                        f"{indent}    return 1;"
-                    )
+                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree booleenne invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
                     output.append(f"{indent}}}")
-
-                    output.append(
-                        f"{indent}while ({target} != 0 && {target} != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}    printf("Valeur invalide. Saisissez 0 ou 1 : ");'
-                    )
-                    output.append(
-                        f"{indent}    if (scanf(\"%d\", &{target}) != 1) {{"
-                    )
-                    output.append(
-                        f'{indent}        printf("Entree invalide.\\n");'
-                    )
-                    output.append(
-                        f"{indent}        return 1;"
-                    )
+                    output.append(f"{indent}while ({target} != 0 && {target} != 1) {{")
+                    output.append(f'{indent}    fprintf(stderr, "Saisir 0 ou 1 pour un booleen.\\n");')
+                    output.append(f'{indent}    if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}        fprintf(stderr, "Entree booleenne invalide.\\n");')
+                    output.append(f"{indent}        exit(EXIT_FAILURE);")
                     output.append(f"{indent}    }}")
                     output.append(f"{indent}}}")
-
                     input_state["pending_newline"] = True
 
                 elif c_type == "int":
-                    output.append(f'{indent}scanf("%d", &{target});')
+                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree entiere invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "float":
-                    output.append(f'{indent}scanf("%f", &{target});')
+                    output.append(f'{indent}if (scanf("%f", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree reelle invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "char":
-                    output.append(f'{indent}scanf(" %c", &{target});')
+                    output.append(f'{indent}if (scanf(" %c", &{target}) != 1) {{')
+                    output.append(f'{indent}    fprintf(stderr, "Entree caractere invalide.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = True
 
                 elif c_type == "string":
-                    # Nettoyer le retour à la ligne laissé par scanf,
-                    # uniquement si une lecture précédente l'a laissé.
                     if input_state["pending_newline"]:
                         output.append(f"{indent}{{")
                         output.append(f"{indent}    int caractere;")
@@ -1091,13 +1127,18 @@ def _generate_c_without_functions(algorithm):
                         )
                         output.append(f"{indent}}}")
 
+                    output.append(f"{indent}if (fgets({target}, {STRING_SIZE}, stdin) == NULL) {{")
+                    output.append(f'{indent}    fprintf(stderr, "Lecture de chaine impossible.\\n");')
+                    output.append(f"{indent}    exit(EXIT_FAILURE);")
+                    output.append(f"{indent}}}")
+                    output.append(f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';')
+                    output.append(f"{indent}if (strchr({target}, '\\n') == NULL) {{")
+                    output.append(f"{indent}    int caractere;")
                     output.append(
-                        f"{indent}fgets({target}, {STRING_SIZE}, stdin);"
+                        f"{indent}    while ((caractere = getchar()) != '\\n' "
+                        f"&& caractere != EOF) {{}}"
                     )
-                    output.append(
-                        f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';'
-                    )
-
+                    output.append(f"{indent}}}")
                     input_state["pending_newline"] = False
 
                 index += 1
@@ -1199,7 +1240,7 @@ def _generate_c_without_functions(algorithm):
                         and variable_types[raw_right] == "string"
                     ):
                         output.append(
-                            f"{indent}strcpy({translated_left}, {raw_right});"
+                            f'{indent}snprintf({translated_left}, {STRING_SIZE}, "%s", {raw_right});'
                         )
 
                     elif (
@@ -1207,7 +1248,7 @@ def _generate_c_without_functions(algorithm):
                         and constant_types[raw_right] == "string"
                     ):
                         output.append(
-                            f"{indent}strcpy({translated_left}, {raw_right});"
+                            f'{indent}snprintf({translated_left}, {STRING_SIZE}, "%s", {raw_right});'
                         )
 
                     elif re.fullmatch(
