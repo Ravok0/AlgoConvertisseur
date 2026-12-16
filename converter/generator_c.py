@@ -1331,7 +1331,7 @@ def _generate_c_without_functions(algorithm):
     needs_string_header = any(
         function in line
         for line in generated
-        for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+        for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
     )
     needs_stdlib_header = needs_index_helper or any(
         "exit(" in line or "EXIT_FAILURE" in line
@@ -2114,7 +2114,7 @@ def generate_c(algorithm):
     needs_string_header = any(
         function in line
         for line in all_generated
-        for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+        for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
     )
     needs_concat_helper = any("concatener(" in line for line in all_generated)
     needs_numeric_helpers = any(
