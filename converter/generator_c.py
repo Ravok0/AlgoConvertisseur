@@ -792,7 +792,7 @@ def _generate_c_without_functions(algorithm):
                     output.append(f"{indent}int {step_name} = {step};")
                     output.append(
                         f'{indent}if ({step_name} == 0) {{ '
-                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\\\n"); '
+                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\n"); '
                         "exit(EXIT_FAILURE); }"
                     )
                     output.append(
