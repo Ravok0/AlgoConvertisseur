@@ -78,6 +78,13 @@ def translate_expression(expression):
     expression = re.sub(r"\bComparer\s*\(", "strcmp(", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bConcatener\s*\(", "concatener(", expression, flags=re.IGNORECASE)
 
+    # Fonctions natives numériques.
+    expression = re.sub(r"\bAbs\s*\(", "fabs(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bRacine\s*\(", "sqrt(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bArrondir\s*\(", "algo_arrondir(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bEntier\s*\(", "algo_entier(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bReel\s*\(", "algo_reel(", expression, flags=re.IGNORECASE)
+
     expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
 
     return expression
@@ -556,10 +563,13 @@ def _generate_c_without_functions(algorithm):
         function_call = re.fullmatch(r"([A-Za-z_]\w*)\s*\(.*\)", value)
         if function_call:
             function_name = function_call.group(1)
-            if function_name.lower() in ("longueur", "comparer"):
-                return "int"
-            if function_name.lower() == "concatener":
-                return "string"
+            builtin_return_types = {
+                "longueur": "int", "comparer": "int", "concatener": "string",
+                "abs": "float", "racine": "float", "arrondir": "int",
+                "entier": "int", "reel": "float",
+            }
+            if function_name.lower() in builtin_return_types:
+                return builtin_return_types[function_name.lower()]
             return _FUNCTION_RETURN_TYPES.get(function_name)
 
         # Inférence du type d'une expression composée (ex. n * i ou x + 2).
@@ -596,7 +606,11 @@ def _generate_c_without_functions(algorithm):
                 position += 1
 
             if position < len(cleaned) and cleaned[position] == "(":
-                builtin_types = {"longueur": "int", "comparer": "int", "concatener": "string"}
+                builtin_types = {
+                    "longueur": "int", "comparer": "int", "concatener": "string",
+                    "abs": "float", "racine": "float", "arrondir": "int",
+                    "entier": "int", "reel": "float",
+                }
                 inferred = builtin_types.get(name.lower(), _FUNCTION_RETURN_TYPES.get(name))
             elif position < len(cleaned) and cleaned[position] == "[":
                 inferred = array_info.get(name, {}).get("type")
@@ -1282,12 +1296,24 @@ def _generate_c_without_functions(algorithm):
         for line in generated
     )
     needs_concat_helper = any("concatener(" in line for line in generated)
+    needs_numeric_helpers = any(
+        function in line
+        for line in generated
+        for function in ("algo_arrondir(", "algo_entier(", "algo_reel(")
+    )
+    needs_math_header = any(
+        function in line
+        for line in generated
+        for function in ("fabs(", "sqrt(", "algo_arrondir(")
+    )
 
     code = ["#include <stdio.h>"]
     if needs_string_header:
         code.append("#include <string.h>")
     if needs_stdlib_header:
         code.append("#include <stdlib.h>")
+    if needs_math_header:
+        code.append("#include <math.h>")
     code.append("")
 
     if needs_concat_helper:
@@ -1298,6 +1324,20 @@ def _generate_c_without_functions(algorithm):
             "    char *resultat = buffers[prochain++ % 4];",
             '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
             "    return resultat;",
+            "}",
+            "",
+        ])
+
+    if needs_numeric_helpers:
+        code.extend([
+            "static int algo_arrondir(double valeur) {",
+            "    return (int)round(valeur);",
+            "}",
+            "static int algo_entier(double valeur) {",
+            "    return (int)valeur;",
+            "}",
+            "static float algo_reel(double valeur) {",
+            "    return (float)valeur;",
             "}",
             "",
         ])
@@ -1551,7 +1591,10 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
                     raise ValueError("Crochets non fermés dans les arguments d'une fonction.")
                 arguments.append(raw_arguments[arg_start:].strip())
 
-            builtin_arities = {"longueur": 1, "comparer": 2, "concatener": 2}
+            builtin_arities = {
+                "longueur": 1, "comparer": 2, "concatener": 2,
+                "abs": 1, "racine": 1, "arrondir": 1, "entier": 1, "reel": 1,
+            }
             if name.lower() in builtin_arities:
                 expected = builtin_arities[name.lower()]
                 if len(arguments) != expected:
@@ -2026,6 +2069,16 @@ def generate_c(algorithm):
         for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
     )
     needs_concat_helper = any("concatener(" in line for line in all_generated)
+    needs_numeric_helpers = any(
+        function in line
+        for line in all_generated
+        for function in ("algo_arrondir(", "algo_entier(", "algo_reel(")
+    )
+    needs_math_header = any(
+        function in line
+        for line in all_generated
+        for function in ("fabs(", "sqrt(", "algo_arrondir(")
+    )
     needs_stdlib_header = needs_index_helper or any(
         "exit(" in line or "EXIT_FAILURE" in line
         for line in all_generated
@@ -2036,6 +2089,8 @@ def generate_c(algorithm):
         final_code.append("#include <string.h>")
     if needs_stdlib_header:
         final_code.append("#include <stdlib.h>")
+    if needs_math_header:
+        final_code.append("#include <math.h>")
     final_code.append("")
 
     if needs_concat_helper:
@@ -2046,6 +2101,20 @@ def generate_c(algorithm):
             "    char *resultat = buffers[prochain++ % 4];",
             '    snprintf(resultat, sizeof(buffers[0]), "%s%s", gauche, droite);',
             "    return resultat;",
+            "}",
+            "",
+        ])
+
+    if needs_numeric_helpers:
+        final_code.extend([
+            "static int algo_arrondir(double valeur) {",
+            "    return (int)round(valeur);",
+            "}",
+            "static int algo_entier(double valeur) {",
+            "    return (int)valeur;",
+            "}",
+            "static float algo_reel(double valeur) {",
+            "    return (float)valeur;",
             "}",
             "",
         ])
