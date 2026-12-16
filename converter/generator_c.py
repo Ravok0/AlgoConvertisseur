@@ -451,7 +451,7 @@ def _generate_c_without_functions(algorithm):
             "ET", "OU", "NON", "VRAI", "FAUX", "DIV", "MOD",
         }
 
-        for match in re.finditer(r"\\b[A-Za-z_]\\w*\\b", source):
+        for match in re.finditer(r"\b[A-Za-z_]\w*\b", source):
             name = match.group(0)
             if name.upper() in ignored:
                 continue
