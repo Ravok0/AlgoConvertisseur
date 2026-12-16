@@ -169,12 +169,18 @@ def _generate_c_without_functions(algorithm):
             in_constants = True
             in_variables = False
             in_begin = False
+            remainder = line[len("constantes"):].strip()
+            if remainder:
+                constants.append(remainder)
             continue
 
         if lower.startswith("variables"):
             in_constants = False
             in_variables = True
             in_begin = False
+            remainder = line[len("variables"):].strip()
+            if remainder:
+                variables.append(remainder)
             continue
 
         if lower == "début":
