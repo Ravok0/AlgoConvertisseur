@@ -1034,6 +1034,27 @@ def _generate_c_without_functions(algorithm):
                 index += 1
                 continue
 
+            # APPEL DE PROCEDURE : une instruction autonome Nom(arguments).
+            procedure_call = re.fullmatch(
+                r"([A-Za-z_]\\w*)\\s*\\((.*)\\)\\s*;?",
+                instruction
+            )
+
+            if procedure_call:
+                procedure_name, raw_arguments = procedure_call.groups()
+
+                if procedure_name not in _PROCEDURE_NAMES:
+                    raise ValueError(
+                        f"Fonction ou procédure inconnue dans cette instruction : {procedure_name}"
+                    )
+
+                translated_call = translate_full_expression(
+                    f"{procedure_name}({raw_arguments})"
+                )
+                output.append(f"{indent}{translated_call};")
+                index += 1
+                continue
+
             raise ValueError(
                 f"Instruction non reconnue : {instruction}"
             )
