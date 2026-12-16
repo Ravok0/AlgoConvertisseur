@@ -369,8 +369,44 @@ def _generate_c_without_functions(algorithm):
                 declarations.append(f"    {real_c_type} {name};")
 
     # OUTILS POUR LES TABLEAUX
+    def split_array_indices(index):
+        """Sépare les indices sans couper les virgules dans les appels imbriqués."""
+        parts = []
+        start = 0
+        depth = 0
+        quote = None
+        escaped = False
+
+        for position, char in enumerate(index):
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                continue
+
+            if char in ('"', "'"):
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError(f"Expression d'indice invalide : {index}")
+            elif char == "," and depth == 0:
+                parts.append(index[start:position].strip())
+                start = position + 1
+
+        if quote or depth != 0:
+            raise ValueError(f"Expression d'indice invalide : {index}")
+
+        parts.append(index[start:].strip())
+        return parts
+
     def build_array_index(name, index, info):
-        raw_indices = [part.strip() for part in index.split(",")]
+        raw_indices = split_array_indices(index)
         dimensions = info["dimensions"]
 
         if len(raw_indices) != len(dimensions):
