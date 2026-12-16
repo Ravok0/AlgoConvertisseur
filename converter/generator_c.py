@@ -533,7 +533,7 @@ def _generate_c_without_functions(algorithm):
                 raise ValueError(f"Variable inconnue : {name}")
 
     def translate_full_expression(expression, allow_procedures=False):
-        validate_function_calls(expression, allow_procedures=allow_procedures)
+        validate_function_calls(expression, allow_procedures=allow_procedures, array_info=array_info)
         validate_expression_variables(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
@@ -1254,9 +1254,43 @@ _FUNCTION_RETURN_TYPES = {}
 _FUNCTION_PARAMETER_COUNTS = {}
 _PROCEDURE_PARAMETER_COUNTS = {}
 _PROCEDURE_NAMES = set()
+_ROUTINE_PARAMETER_SPECS = {}
 
 
-def validate_function_calls(expression, allow_procedures=False):
+def validate_array_argument(routine_name, parameter_number, argument, expected, array_info):
+    """Vérifie qu'un argument tableau correspond au type et aux bornes attendus."""
+    if array_info is None:
+        return
+    actual_name = argument.strip()
+    if not re.fullmatch(r"[A-Za-z_]\\w*", actual_name):
+        raise ValueError(
+            f"Le paramètre {parameter_number} de {routine_name} attend un tableau "
+            "transmis par son nom, sans indice."
+        )
+    actual = array_info.get(actual_name)
+    if actual is None:
+        raise ValueError(
+            f"Le paramètre {parameter_number} de {routine_name} attend un tableau, "
+            f"mais {actual_name} n'est pas un tableau déclaré."
+        )
+    _, expected_type, expected_dimensions = expected
+    actual_dimensions = actual["dimensions"]
+    if actual["type"] != expected_type:
+        raise ValueError(
+            f"Type incompatible pour le tableau {actual_name} transmis à {routine_name}."
+        )
+    if len(actual_dimensions) != len(expected_dimensions):
+        raise ValueError(
+            f"Nombre de dimensions incompatible pour le tableau {actual_name} "
+            f"transmis à {routine_name}."
+        )
+    if actual_dimensions != expected_dimensions:
+        raise ValueError(
+            f"Bornes incompatibles pour le tableau {actual_name} transmis à {routine_name}."
+        )
+
+
+def validate_function_calls(expression, allow_procedures=False, array_info=None):
     """Vérifie les appels, leurs parenthèses et le nombre d'arguments."""
     index = 0
     length = len(expression)
@@ -1364,8 +1398,11 @@ def validate_function_calls(expression, allow_procedures=False):
                             f"La procédure {name} attend {expected} paramètre(s), "
                             f"mais {actual} argument(s) ont été fournis."
                         )
-                    for argument in arguments:
-                        validate_function_calls(argument)
+                    specs = _ROUTINE_PARAMETER_SPECS.get(name, [])
+                    for position, argument in enumerate(arguments):
+                        validate_function_calls(argument, array_info=array_info)
+                        if position < len(specs) and specs[position][0] == "array":
+                            validate_array_argument(name, position + 1, argument, specs[position], array_info)
                     index = cursor
                     continue
                 if name in _PROCEDURE_NAMES:
@@ -1381,8 +1418,11 @@ def validate_function_calls(expression, allow_procedures=False):
                 )
 
             # Vérifie également les appels imbriqués dans les arguments.
-            for argument in arguments:
-                validate_function_calls(argument)
+            specs = _ROUTINE_PARAMETER_SPECS.get(name, [])
+            for position, argument in enumerate(arguments):
+                validate_function_calls(argument, array_info=array_info)
+                if position < len(specs) and specs[position][0] == "array":
+                    validate_array_argument(name, position + 1, argument, specs[position], array_info)
 
             index = cursor
             continue
@@ -1408,6 +1448,7 @@ def generate_c(algorithm):
     """
     global _FUNCTION_RETURN_TYPES, _FUNCTION_PARAMETER_COUNTS
     global _PROCEDURE_PARAMETER_COUNTS, _PROCEDURE_NAMES
+    global _ROUTINE_PARAMETER_SPECS
 
     lines = algorithm.splitlines()
     routine_blocks = []
@@ -1558,6 +1599,7 @@ def generate_c(algorithm):
         _FUNCTION_PARAMETER_COUNTS = {}
         _PROCEDURE_PARAMETER_COUNTS = {}
         _PROCEDURE_NAMES = set()
+        _ROUTINE_PARAMETER_SPECS = {}
         return _generate_c_without_functions(algorithm)
 
     routine_names = [routine["name"] for routine in routine_blocks]
@@ -1579,6 +1621,18 @@ def generate_c(algorithm):
         routine["name"]: len(routine["parameters"])
         for routine in routine_blocks if routine["is_procedure"]
     }
+
+    _ROUTINE_PARAMETER_SPECS = {}
+    for routine in routine_blocks:
+        specifications = []
+        for parameter_name, parameter_type in routine["parameters"]:
+            array_parameter = parse_array_parameter_type(parameter_type)
+            if array_parameter:
+                element_type, dimensions = array_parameter
+                specifications.append(("array", element_type, dimensions))
+            else:
+                specifications.append(("scalar", type_names[parameter_type][0], None))
+        _ROUTINE_PARAMETER_SPECS[routine["name"]] = specifications
 
     generated_functions = []
 
