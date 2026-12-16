@@ -787,7 +787,7 @@ def _generate_c_without_functions(algorithm):
                     )
                 else:
                     step_name = f"__pas_pour_{index}"
-                    while step_name in variable_types:
+                    while step_name in variable_types or step_name in constant_types:
                         step_name += "_"
                     output.append(f"{indent}int {step_name} = {step};")
                     output.append(
