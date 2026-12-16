@@ -965,12 +965,6 @@ def _generate_c_without_functions(algorithm):
                     c_type = variable_types[variable]
                     target = variable
 
-                prompt = escape_c_string(
-                    f"Entrez la valeur de {variable} : "
-                )
-
-                output.append(f'{indent}printf("{prompt}");')
-
                 if c_type == "bool":
                     output.append(
                         f"{indent}if (scanf(\"%d\", &{target}) != 1) {{"
@@ -1218,21 +1212,37 @@ def _generate_c_without_functions(algorithm):
         raise ValueError(f"Bloc incomplet : {stop}")
 
     # PROGRAMME C FINAL
-    code = [
-        "#include <stdio.h>",
-        "#include <string.h>",
-        "#include <stdlib.h>",
-        "",
-        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-        "    if (indice < minimum || indice > maximum) {",
-        '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-        "        exit(EXIT_FAILURE);",
-        "    }",
-        "    return indice;",
-        "}",
-        "",
-        "int main() {"
-    ]
+    needs_index_helper = any("verifier_indice(" in line for line in generated)
+    needs_string_header = any(
+        function in line
+        for line in generated
+        for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+    )
+    needs_stdlib_header = needs_index_helper or any(
+        "exit(" in line or "EXIT_FAILURE" in line
+        for line in generated
+    )
+
+    code = ["#include <stdio.h>"]
+    if needs_string_header:
+        code.append("#include <string.h>")
+    if needs_stdlib_header:
+        code.append("#include <stdlib.h>")
+    code.append("")
+
+    if needs_index_helper:
+        code.extend([
+            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+            "    if (indice < minimum || indice > maximum) {",
+            '        fprintf(stderr, \\"Indice hors limites pour le tableau %s : %d (limites %d..%d)\\\\n\\", tableau, indice, minimum, maximum);',
+            "        exit(EXIT_FAILURE);",
+            "    }",
+            "    return indice;",
+            "}",
+            "",
+        ])
+
+    code.append("int main() {")
 
     code.extend(constant_declarations)
 
@@ -1863,20 +1873,44 @@ def generate_c(algorithm):
     main_code = _generate_c_without_functions(main_algorithm)
     main_lines_c = main_code.splitlines()
 
-    final_code = [
-        "#include <stdio.h>",
-        "#include <string.h>",
-        "#include <stdlib.h>",
-        "",
-        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-        "    if (indice < minimum || indice > maximum) {",
-        '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-        "        exit(EXIT_FAILURE);",
-        "    }",
-        "    return indice;",
-        "}",
-        "",
-    ]
+    # Le corps principal commence à int main(); on exclut les includes
+    # et l'assistant éventuellement générés dans main_code.
+    try:
+        main_start = main_lines_c.index("int main() {")
+    except ValueError:
+        raise ValueError("Impossible de retrouver le programme principal généré.")
+
+    main_body = main_lines_c[main_start:]
+    all_generated = generated_functions + main_body
+    needs_index_helper = any("verifier_indice(" in line for line in all_generated)
+    needs_string_header = any(
+        function in line
+        for line in all_generated
+        for function in ("strcspn(", "strcpy(", "strcmp(", "strlen(", "strcat(")
+    )
+    needs_stdlib_header = needs_index_helper or any(
+        "exit(" in line or "EXIT_FAILURE" in line
+        for line in all_generated
+    )
+
+    final_code = ["#include <stdio.h>"]
+    if needs_string_header:
+        final_code.append("#include <string.h>")
+    if needs_stdlib_header:
+        final_code.append("#include <stdlib.h>")
+    final_code.append("")
+
+    if needs_index_helper:
+        final_code.extend([
+            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+            "    if (indice < minimum || indice > maximum) {",
+            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
+            "        exit(EXIT_FAILURE);",
+            "    }",
+            "    return indice;",
+            "}",
+            "",
+        ])
 
     # Prototypes : permettent d'appeler une fonction définie plus bas.
     for function in routine_blocks:
@@ -1897,14 +1931,5 @@ def generate_c(algorithm):
 
     final_code.extend(generated_functions)
 
-    # Le programme principal généré contient aussi ses propres includes
-    # et son assistant verifier_indice. On ne reprend que main() ici,
-    # car les includes et l'assistant sont déjà ajoutés une seule fois
-    # au début de final_code.
-    try:
-        main_start = main_lines_c.index("int main() {")
-    except ValueError:
-        raise ValueError("Impossible de retrouver le programme principal généré.")
-
-    final_code.extend(main_lines_c[main_start:])
+    final_code.extend(main_body)
     return "\n".join(final_code)
