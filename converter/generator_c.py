@@ -1262,7 +1262,7 @@ def validate_array_argument(routine_name, parameter_number, argument, expected, 
     if array_info is None:
         return
     actual_name = argument.strip()
-    if not re.fullmatch(r"[A-Za-z_]\\w*", actual_name):
+    if not re.fullmatch(r"[A-Za-z_]\w*", actual_name):
         raise ValueError(
             f"Le paramètre {parameter_number} de {routine_name} attend un tableau "
             "transmis par son nom, sans indice."
