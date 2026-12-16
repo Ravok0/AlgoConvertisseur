@@ -392,6 +392,20 @@ def _generate_c_without_functions(algorithm):
                         f"Indice manquant pour le tableau {name}"
                     )
 
+                # Vérifie les indices numériques connus avant la génération C.
+                if re.fullmatch(r"-?\d+\.\d+", index):
+                    raise ValueError(
+                        f"Indice non entier pour le tableau {name} : {index}"
+                    )
+
+                if re.fullmatch(r"-?\d+", index):
+                    numeric_index = int(index)
+                    if numeric_index < info["lower"] or numeric_index > info["upper"]:
+                        raise ValueError(
+                            f"Indice hors limites pour le tableau {name} : "
+                            f"{numeric_index} (limites {info['lower']}..{info['upper']})"
+                        )
+
                 translated_index = translate_expression(index)
                 offset = info["lower"]
 
@@ -408,8 +422,60 @@ def _generate_c_without_functions(algorithm):
 
         return expression
 
+    def validate_expression_variables(expression):
+        """Refuse les variables non déclarées dans une expression."""
+        cleaned = []
+        index = 0
+        quote = None
+        escaped = False
+
+        while index < len(expression):
+            char = expression[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                cleaned.append(" ")
+            elif char in ('"', "'"):
+                quote = char
+                cleaned.append(" ")
+            else:
+                cleaned.append(char)
+            index += 1
+
+        source = "".join(cleaned)
+        ignored = {
+            "ET", "OU", "NON", "VRAI", "FAUX", "DIV", "MOD",
+        }
+
+        for match in re.finditer(r"\\b[A-Za-z_]\\w*\\b", source):
+            name = match.group(0)
+            if name.upper() in ignored:
+                continue
+
+            position = match.end()
+            while position < len(source) and source[position].isspace():
+                position += 1
+
+            # Les noms de fonctions sont contrôlés par validate_function_calls.
+            if position < len(source) and source[position] == "(":
+                continue
+
+            # Un identifiant suivi de [ est un accès à un tableau.
+            if position < len(source) and source[position] == "[":
+                if name not in array_info:
+                    raise ValueError(f"Tableau inconnu : {name}")
+                continue
+
+            if name not in variable_types and name not in constant_types:
+                raise ValueError(f"Variable inconnue : {name}")
+
     def translate_full_expression(expression):
         validate_function_calls(expression)
+        validate_expression_variables(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
         return expression
