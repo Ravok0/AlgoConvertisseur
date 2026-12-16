@@ -280,9 +280,7 @@ def _generate_c_without_functions(algorithm):
         var_type = var_type.strip().lower()
 
         array_match = re.fullmatch(
-            r"tableau\s*\[\s*(-?\d+)\s*\.\.\s*(-?\d+)"
-            r"(?:\s*,\s*(-?\d+)\s*\.\.\s*(-?\d+))?\s*\]"
-            r"\s+d['’]?"
+            r"tableau\s*\[(.*?)\]\s+d['’]?"
             r"(entiers?|réels?|reels?|booléens?|booleens?|caractères?|caracteres?)",
             var_type,
             flags=re.IGNORECASE
@@ -291,10 +289,28 @@ def _generate_c_without_functions(algorithm):
         names_list = [name.strip() for name in names.split(",")]
 
         if array_match:
-            first, second, third, fourth, array_type = array_match.groups()
-            dimensions = [(int(first), int(second))]
-            if third is not None:
-                dimensions.append((int(third), int(fourth)))
+            bounds_text, array_type = array_match.groups()
+            dimension_parts = bounds_text.split(",")
+
+            if not 1 <= len(dimension_parts) <= 3:
+                raise ValueError(
+                    "Un tableau doit avoir entre une et trois dimensions : "
+                    f"{variable}"
+                )
+
+            dimensions = []
+            for dimension_part in dimension_parts:
+                bounds_match = re.fullmatch(
+                    r"\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*",
+                    dimension_part
+                )
+                if not bounds_match:
+                    raise ValueError(
+                        f"Déclaration de tableau invalide : {variable}"
+                    )
+                dimensions.append(
+                    (int(bounds_match.group(1)), int(bounds_match.group(2)))
+                )
 
             for lower_bound, upper_bound in dimensions:
                 if upper_bound < lower_bound:
