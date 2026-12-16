@@ -355,6 +355,43 @@ def _generate_c_without_functions(algorithm):
                 declarations.append(f"    {real_c_type} {name};")
 
     # OUTILS POUR LES TABLEAUX
+    def build_array_index(name, index, info):
+        index = index.strip()
+
+        if not index:
+            raise ValueError(f"Indice manquant pour le tableau {name}")
+
+        # Les indices numériques connus sont vérifiés dès la traduction.
+        if re.fullmatch(r"-?\d+\.\d+", index):
+            raise ValueError(
+                f"Indice non entier pour le tableau {name} : {index}"
+            )
+
+        if re.fullmatch(r"-?\d+", index):
+            numeric_index = int(index)
+            if numeric_index < info["lower"] or numeric_index > info["upper"]:
+                raise ValueError(
+                    f"Indice hors limites pour le tableau {name} : "
+                    f"{numeric_index} (limites {info['lower']}..{info['upper']})"
+                )
+            translated_index = index
+        else:
+            # Un indice dynamique doit être entier.
+            if index in variable_types and variable_types[index] not in ("int", "bool"):
+                raise ValueError(
+                    f"Indice non entier pour le tableau {name} : {index}"
+                )
+            translated_index = (
+                f'verifier_indice(({translate_expression(index)}), '
+                f'{info["lower"]}, {info["upper"]}, "{name}")'
+            )
+
+        offset = info["lower"]
+        if offset == 0:
+            return f"({translated_index})"
+
+        return f"({translated_index} - ({offset}))"
+
     def get_array_element(expression):
         match = re.fullmatch(
             r"([A-Za-z_]\w*)\s*\[\s*(.+?)\s*\]",
@@ -370,14 +407,7 @@ def _generate_c_without_functions(algorithm):
             raise ValueError(f"Tableau inconnu : {name}")
 
         info = array_info[name]
-        translated_index = translate_expression(index)
-        offset = info["lower"]
-
-        if offset == 0:
-            c_index = f"({translated_index})"
-        else:
-            c_index = f"({translated_index} - ({offset}))"
-
+        c_index = build_array_index(name, index, info)
         return name, c_index, info["type"]
 
     def translate_array_indices(expression):
@@ -386,33 +416,8 @@ def _generate_c_without_functions(algorithm):
 
             def replace_index(match):
                 index = match.group(1).strip()
-
-                if not index:
-                    raise ValueError(
-                        f"Indice manquant pour le tableau {name}"
-                    )
-
-                # Vérifie les indices numériques connus avant la génération C.
-                if re.fullmatch(r"-?\d+\.\d+", index):
-                    raise ValueError(
-                        f"Indice non entier pour le tableau {name} : {index}"
-                    )
-
-                if re.fullmatch(r"-?\d+", index):
-                    numeric_index = int(index)
-                    if numeric_index < info["lower"] or numeric_index > info["upper"]:
-                        raise ValueError(
-                            f"Indice hors limites pour le tableau {name} : "
-                            f"{numeric_index} (limites {info['lower']}..{info['upper']})"
-                        )
-
-                translated_index = translate_expression(index)
-                offset = info["lower"]
-
-                if offset == 0:
-                    return f"{name}[({translated_index})]"
-
-                return f"{name}[({translated_index} - ({offset}))]"
+                c_index = build_array_index(name, index, info)
+                return f"{name}[{c_index}]"
 
             expression = re.sub(
                 pattern,
@@ -1138,6 +1143,15 @@ def _generate_c_without_functions(algorithm):
     code = [
         "#include <stdio.h>",
         "#include <string.h>",
+        "#include <stdlib.h>",
+        "",
+        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+        "    if (indice < minimum || indice > maximum) {",
+        '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
+        "        exit(EXIT_FAILURE);",
+        "    }",
+        "    return indice;",
+        "}",
         "",
         "int main() {"
     ]
@@ -1541,6 +1555,9 @@ def generate_c(algorithm):
     final_code = [
         "#include <stdio.h>",
         "#include <string.h>",
+        "#include <stdlib.h>",
+        "",
+        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau);",
         "",
     ]
 
