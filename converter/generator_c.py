@@ -330,7 +330,7 @@ def _generate_c_without_functions(algorithm):
         # On conserve le regroupement de l'algorithme :
         # "Variables n, i : entier" devient "int n, i;" en C.
         for name in names_list:
-            if not re.fullmatch(r"[A-Za-z_]\\w*", name):
+            if not re.fullmatch(r"[A-Za-z_]\w*", name):
                 raise ValueError(f"Nom invalide : {name}")
 
             if name in variable_types or name in constant_types:
