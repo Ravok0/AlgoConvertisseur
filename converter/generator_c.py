@@ -1235,6 +1235,7 @@ def _generate_c_without_functions(algorithm):
 # Types et signatures connus pendant la génération du programme.
 _FUNCTION_RETURN_TYPES = {}
 _FUNCTION_PARAMETER_COUNTS = {}
+_PROCEDURE_PARAMETER_COUNTS = {}
 _PROCEDURE_NAMES = set()
 
 
@@ -1339,6 +1340,13 @@ def validate_function_calls(expression, allow_procedures=False):
 
             if name not in _FUNCTION_PARAMETER_COUNTS:
                 if name in _PROCEDURE_NAMES and allow_procedures:
+                    expected = _PROCEDURE_PARAMETER_COUNTS.get(name, 0)
+                    actual = len(arguments)
+                    if actual != expected:
+                        raise ValueError(
+                            f"La procédure {name} attend {expected} paramètre(s), "
+                            f"mais {actual} argument(s) ont été fournis."
+                        )
                     for argument in arguments:
                         validate_function_calls(argument)
                     index = cursor
@@ -1381,7 +1389,8 @@ def generate_c(algorithm):
     Les fonctions réutilisent le même analyseur que le programme principal,
     donc elles acceptent aussi Si, Selon, Pour, Tant que et Répéter.
     """
-    global _FUNCTION_RETURN_TYPES, _FUNCTION_PARAMETER_COUNTS, _PROCEDURE_NAMES
+    global _FUNCTION_RETURN_TYPES, _FUNCTION_PARAMETER_COUNTS
+    global _PROCEDURE_PARAMETER_COUNTS, _PROCEDURE_NAMES
 
     lines = algorithm.splitlines()
     routine_blocks = []
@@ -1530,6 +1539,7 @@ def generate_c(algorithm):
     if not routine_blocks:
         _FUNCTION_RETURN_TYPES = {}
         _FUNCTION_PARAMETER_COUNTS = {}
+        _PROCEDURE_PARAMETER_COUNTS = {}
         _PROCEDURE_NAMES = set()
         return _generate_c_without_functions(algorithm)
 
@@ -1547,6 +1557,10 @@ def generate_c(algorithm):
     _FUNCTION_PARAMETER_COUNTS = {
         routine["name"]: len(routine["parameters"])
         for routine in routine_blocks if not routine["is_procedure"]
+    }
+    _PROCEDURE_PARAMETER_COUNTS = {
+        routine["name"]: len(routine["parameters"])
+        for routine in routine_blocks if routine["is_procedure"]
     }
 
     generated_functions = []
