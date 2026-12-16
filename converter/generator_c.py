@@ -1557,7 +1557,13 @@ def generate_c(algorithm):
         "#include <string.h>",
         "#include <stdlib.h>",
         "",
-        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau);",
+        "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
+        "    if (indice < minimum || indice > maximum) {",
+        '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
+        "        exit(EXIT_FAILURE);",
+        "    }",
+        "    return indice;",
+        "}",
         "",
     ]
 
