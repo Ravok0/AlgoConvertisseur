@@ -1290,6 +1290,18 @@ def validate_array_argument(routine_name, parameter_number, argument, expected, 
         )
 
 
+def validate_scalar_argument(routine_name, parameter_number, argument, array_info):
+    """Empêche de transmettre un tableau entier à un paramètre scalaire."""
+    if array_info is None:
+        return
+    actual_name = argument.strip()
+    if re.fullmatch(r"[A-Za-z_]\w*", actual_name) and actual_name in array_info:
+        raise ValueError(
+            f"Le paramètre {parameter_number} de {routine_name} attend une valeur simple, "
+            f"mais {actual_name} est un tableau. Transmets un élément avec un indice."
+        )
+
+
 def validate_function_calls(expression, allow_procedures=False, array_info=None):
     """Vérifie les appels, leurs parenthèses et le nombre d'arguments."""
     index = 0
@@ -1403,6 +1415,8 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
                         validate_function_calls(argument, array_info=array_info)
                         if position < len(specs) and specs[position][0] == "array":
                             validate_array_argument(name, position + 1, argument, specs[position], array_info)
+                        else:
+                            validate_scalar_argument(name, position + 1, argument, array_info)
                     index = cursor
                     continue
                 if name in _PROCEDURE_NAMES:
@@ -1423,6 +1437,8 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
                 validate_function_calls(argument, array_info=array_info)
                 if position < len(specs) and specs[position][0] == "array":
                     validate_array_argument(name, position + 1, argument, specs[position], array_info)
+                else:
+                    validate_scalar_argument(name, position + 1, argument, array_info)
 
             index = cursor
             continue
