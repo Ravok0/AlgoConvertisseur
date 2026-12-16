@@ -1036,7 +1036,7 @@ def _generate_c_without_functions(algorithm):
 
             # APPEL DE PROCEDURE : une instruction autonome Nom(arguments).
             procedure_call = re.fullmatch(
-                r"([A-Za-z_]\\w*)\\s*\\((.*)\\)\\s*;?",
+                r"([A-Za-z_]\w*)\s*\((.*)\)\s*;?",
                 instruction
             )
 
