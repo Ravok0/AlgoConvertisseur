@@ -919,7 +919,7 @@ def _generate_c_without_functions(algorithm):
                         "exit(EXIT_FAILURE); }"
                     )
                     output.append(
-                        f"{indent}for (; "
+                        f"{indent}for ({variable} = {start}; "
                         f"({step_name} > 0 ? {variable} <= {end} : "
                         f"{variable} >= {end}); "
                         f"{variable} += {step_name}) {{"
