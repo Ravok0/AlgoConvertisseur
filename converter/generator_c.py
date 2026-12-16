@@ -342,7 +342,18 @@ def _generate_c_without_functions(algorithm):
 
             variable_types[name] = c_type
 
-        if c_type == "string":
+        if array_match:
+            real_c_type = "int" if c_type == "bool" else c_type
+            c_dimensions = "".join(f"[{size}]" for size in sizes)
+            for name in names_list:
+                array_info[name] = {
+                    "dimensions": dimensions,
+                    "type": c_type,
+                }
+                declarations.append(
+                    f"    {real_c_type} {name}{c_dimensions};"
+                )
+        elif c_type == "string":
             for name in names_list:
                 declarations.append(
                     f"    char {name}[{STRING_SIZE}];"
@@ -1099,7 +1110,8 @@ def _generate_c_without_functions(algorithm):
                         if c_type in ("int", "bool"):
                             fmt = "%d"
                         elif c_type == "float":
-                            fmt = "%f"
+                            # %g évite les zéros décimaux inutiles (5.5 au lieu de 5.500000).
+                            fmt = "%g"
                         elif c_type == "char":
                             fmt = "%c"
                         else:
