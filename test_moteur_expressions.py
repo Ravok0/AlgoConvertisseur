@@ -106,8 +106,8 @@ Fin
         print("ECHEC : n + 2 devrait être affiché comme un entier.")
         print(typed_c)
         return 1
-    if 'printf("%f\\n", x + n);' not in typed_c:
-        print("ECHEC : x + n devrait être affiché comme un réel.")
+    if 'printf("%g\\n", x + n);' not in typed_c:
+        print("ECHEC : x + n devrait être affiché comme un réel avec un format compact.")
         print(typed_c)
         return 1
 
