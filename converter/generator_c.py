@@ -1896,5 +1896,15 @@ def generate_c(algorithm):
         final_code.append("")
 
     final_code.extend(generated_functions)
-    final_code.extend(main_lines_c[2:])
+
+    # Le programme principal généré contient aussi ses propres includes
+    # et son assistant verifier_indice. On ne reprend que main() ici,
+    # car les includes et l'assistant sont déjà ajoutés une seule fois
+    # au début de final_code.
+    try:
+        main_start = main_lines_c.index("int main() {")
+    except ValueError:
+        raise ValueError("Impossible de retrouver le programme principal généré.")
+
+    final_code.extend(main_lines_c[main_start:])
     return "\n".join(final_code)
