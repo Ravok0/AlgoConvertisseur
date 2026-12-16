@@ -22,6 +22,8 @@ Début
     Écrire(resultat)
     valeur ← Reel(5)
     Écrire(valeur)
+    valeur ← Réel(6)
+    Écrire(valeur)
     Écrire(Abs(-3.5))
     Écrire(Racine(Arrondir(4.1)))
 Fin
@@ -88,6 +90,7 @@ def main():
             "5",
             "-4",
             "5.000000",
+            "6.000000",
             "3.500000",
             "2.000000",
         ]
@@ -96,6 +99,61 @@ def main():
             print(f"ECHEC : sortie incorrecte. Attendu : {expected}, obtenu : {actual}")
             return 1
         print("[OK] Compilation C et exécution : résultats corrects.")
+
+    routine_algorithm = """
+Fonction Calculer(x : réel) : réel
+Début
+    Retourner Racine(Arrondir(x))
+Fin Fonction
+
+Algorithme TestAvecFonction
+Variables
+    resultat : reel
+Début
+    resultat ← Calculer(4.1)
+    Écrire(resultat)
+Fin
+"""
+    try:
+        routine_generated = generate_c(routine_algorithm)
+    except Exception as error:
+        print(f"ECHEC : traduction avec fonction utilisateur impossible : {error}")
+        return 1
+
+    if "static int algo_arrondir" not in routine_generated:
+        print("ECHEC : les assistants numériques manquent avec une fonction utilisateur.")
+        print(routine_generated)
+        return 1
+
+    if gcc is not None:
+        routine_file = Path("programme_test_operations_numeriques_fonction.c")
+        routine_file.write_text(routine_generated, encoding="utf-8")
+        routine_executable = Path(
+            "programme_test_operations_numeriques_fonction.exe"
+            if sys.platform == "win32"
+            else "programme_test_operations_numeriques_fonction"
+        )
+        compiled = subprocess.run(
+            [gcc, str(routine_file), "-o", str(routine_executable)],
+            capture_output=True,
+            text=True,
+        )
+        if compiled.returncode:
+            print("ECHEC : compilation C avec fonction utilisateur impossible.")
+            print(compiled.stderr)
+            print(routine_generated)
+            return 1
+        executed = subprocess.run(
+            [str(routine_executable.resolve())],
+            capture_output=True,
+            text=True,
+        )
+        if executed.returncode or executed.stdout.splitlines() != ["2.000000"]:
+            print("ECHEC : résultat incorrect avec fonction utilisateur.")
+            print(executed.stdout)
+            print(executed.stderr)
+            return 1
+    print("[OK] Les opérations numériques fonctionnent aussi dans une fonction utilisateur.")
 
     invalid = [
         ("Abs sans paramètre", 'Algorithme Test\nDébut\nÉcrire(Abs())\nFin'),
