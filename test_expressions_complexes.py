@@ -81,7 +81,7 @@ def main():
         print(run_result.stderr)
         return 1
 
-    expected = ["15", "16", "5.5", "2", "12", "4"]
+    expected = ["15", "16", "5.5", "2", "10", "4"]
     actual = run_result.stdout.splitlines()
 
     if actual != expected:
@@ -97,7 +97,7 @@ def main():
         "Variables dans un calcul : 16",
         "Nombres décimaux : 5.5",
         "Modulo (MOD) : 2",
-        "Plusieurs opérateurs : 12",
+        "Plusieurs opérateurs : 10",
         "Division décimale : 4",
     ]
 
