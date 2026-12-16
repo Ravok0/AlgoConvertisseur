@@ -29,6 +29,7 @@ TESTS = [
     "test_operations_chaines.py",
     "test_operations_numeriques.py",
     "test_logique_comparaisons_selon.py",
+    "test_audit_global.py",
 ]
 
 
