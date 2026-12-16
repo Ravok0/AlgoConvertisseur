@@ -78,7 +78,7 @@ Fin
             raise AssertionError(f"Sortie Lire/Ecrire incorrecte : {executed.stdout!r}")
         print("[OK] Lire/Ecrire gère une phrase contenant des espaces.")
 
-        invalid_run, _ = compile_and_run(io_source, "audit_entree_invalide", "pas-un-entier\\n")
+        invalid_run, _ = compile_and_run(io_source, "audit_entree_invalide", "pas-un-entier\n")
         if invalid_run.returncode == 0 or "Entree entiere invalide" not in invalid_run.stderr:
             raise AssertionError("Une saisie entière invalide n'a pas été arrêtée proprement.")
         print("[OK] Une saisie numérique invalide est détectée.")
@@ -99,7 +99,7 @@ Fin
 """
     if shutil.which("gcc"):
         procedure_run, procedure_c = compile_and_run(
-            procedure_source, "audit_lire_procedure", "invalide\\n"
+            procedure_source, "audit_lire_procedure", "invalide\n"
         )
         if "return 1;" in procedure_c or procedure_run.returncode == 0:
             raise AssertionError("Lire dans une procédure doit utiliser une sortie sûre, pas return 1.")
