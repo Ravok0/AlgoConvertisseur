@@ -1096,8 +1096,9 @@ def _generate_c_without_functions(algorithm):
     return "\n".join(code)
 
 
-# Types de retour connus pendant la génération du programme principal.
+# Types et signatures connus pendant la génération du programme.
 _FUNCTION_RETURN_TYPES = {}
+_PROCEDURE_NAMES = set()
 
 
 def generate_c(algorithm):
@@ -1116,16 +1117,20 @@ def generate_c(algorithm):
     Les fonctions réutilisent le même analyseur que le programme principal,
     donc elles acceptent aussi Si, Selon, Pour, Tant que et Répéter.
     """
-    global _FUNCTION_RETURN_TYPES
+    global _FUNCTION_RETURN_TYPES, _PROCEDURE_NAMES
 
     lines = algorithm.splitlines()
-    function_blocks = []
+    routine_blocks = []
     main_lines = []
     i = 0
 
     function_header = re.compile(
         r"Fonction\s+([A-Za-z_]\w*)\s*\((.*?)\)\s*:\s*"
         r"(entier|réel|reel|booléen|booleen|caractère|caractere|chaîne|chaine)",
+        re.IGNORECASE
+    )
+    procedure_header = re.compile(
+        r"Procédure\s+([A-Za-z_]\w*)\s*\((.*?)\)\s*",
         re.IGNORECASE
     )
 
@@ -1144,13 +1149,22 @@ def generate_c(algorithm):
     while i < len(lines):
         stripped = lines[i].strip()
         match = function_header.fullmatch(stripped)
+        procedure_match = procedure_header.fullmatch(stripped)
 
-        if not match:
+        if not match and not procedure_match:
             main_lines.append(lines[i])
             i += 1
             continue
 
-        name, raw_parameters, raw_return_type = match.groups()
+        is_procedure = procedure_match is not None
+        if is_procedure:
+            name, raw_parameters = procedure_match.groups()
+            raw_return_type = "void"
+            end_pattern = r"Fin\s+Procédure"
+        else:
+            name, raw_parameters, raw_return_type = match.groups()
+            end_pattern = r"Fin\s+Fonction"
+
         parameters = []
 
         if raw_parameters.strip():
@@ -1174,7 +1188,7 @@ def generate_c(algorithm):
 
         while i < len(lines):
             current = lines[i].strip()
-            if re.fullmatch(r"Fin\s+Fonction", current, re.IGNORECASE):
+            if re.fullmatch(end_pattern, current, re.IGNORECASE):
                 found_end = True
                 i += 1
                 break
@@ -1182,36 +1196,48 @@ def generate_c(algorithm):
             i += 1
 
         if not found_end:
-            raise ValueError(f"Fin Fonction manquant pour {name}.")
+            ending = "Procédure" if is_procedure else "Fonction"
+            raise ValueError(f"Fin {ending} manquant pour {name}.")
 
-        function_blocks.append({
+        routine_blocks.append({
             "name": name,
             "parameters": parameters,
             "return_type": raw_return_type.lower(),
             "body": body_lines,
+            "is_procedure": is_procedure,
         })
 
-    if not function_blocks:
+    if not routine_blocks:
+        _FUNCTION_RETURN_TYPES = {}
+        _PROCEDURE_NAMES = set()
         return _generate_c_without_functions(algorithm)
 
-    function_names = [function["name"] for function in function_blocks]
-    if len(function_names) != len(set(function_names)):
-        raise ValueError("Deux fonctions portent le même nom.")
+    routine_names = [routine["name"] for routine in routine_blocks]
+    if len(routine_names) != len(set(routine_names)):
+        raise ValueError("Deux fonctions ou procédures portent le même nom.")
 
+    _PROCEDURE_NAMES = {
+        routine["name"] for routine in routine_blocks if routine["is_procedure"]
+    }
     _FUNCTION_RETURN_TYPES = {
-        function["name"]: type_names[function["return_type"]][0]
-        for function in function_blocks
+        routine["name"]: ("void" if routine["is_procedure"] else type_names[routine["return_type"]][0])
+        for routine in routine_blocks
     }
 
     generated_functions = []
 
-    for function in function_blocks:
+    for function in routine_blocks:
         name = function["name"]
         parameters = function["parameters"]
         return_type = function["return_type"]
-        c_return_type = type_names[return_type][0]
+        c_return_type = "void" if function["is_procedure"] else type_names[return_type][0]
 
         parameter_names = [param[0] for param in parameters]
+        if function["is_procedure"] and any(
+            re.fullmatch(r"Retourner(?:\s+.+)?", line.strip(), re.IGNORECASE)
+            for line in function["body"]
+        ):
+            raise ValueError(f"La procédure {name} ne peut pas utiliser Retourner.")
         if any(param_type in ("chaîne", "chaine") for _, param_type in parameters):
             raise ValueError(
                 f"La fonction {name} utilise un paramètre chaîne. "
@@ -1333,9 +1359,9 @@ def generate_c(algorithm):
     ]
 
     # Prototypes : permettent d'appeler une fonction définie plus bas.
-    for function in function_blocks:
+    for function in routine_blocks:
         name = function["name"]
-        c_return_type = type_names[function["return_type"]][0]
+        c_return_type = "void" if function["is_procedure"] else type_names[function["return_type"]][0]
         params = [
             f"{type_names[param_type][0]} {param_name}"
             for param_name, param_type in function["parameters"]
@@ -1346,7 +1372,7 @@ def generate_c(algorithm):
             + ");"
         )
 
-    if function_blocks:
+    if routine_blocks:
         final_code.append("")
 
     final_code.extend(generated_functions)
