@@ -326,6 +326,10 @@ def _generate_c_without_functions(algorithm):
 
             sizes = [upper - lower + 1 for lower, upper in dimensions]
             c_type = array_type_mapping[array_type.lower()]
+        else:
+            if var_type not in type_mapping:
+                raise ValueError(f"Type de variable inconnu : {var_type}")
+            c_type = type_mapping[var_type]
 
         # On conserve le regroupement de l'algorithme :
         # "Variables n, i : entier" devient "int n, i;" en C.
