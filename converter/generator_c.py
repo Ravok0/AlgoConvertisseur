@@ -541,6 +541,60 @@ def _generate_c_without_functions(algorithm):
         if function_call:
             return _FUNCTION_RETURN_TYPES.get(function_call.group(1))
 
+        # Inférence du type d'une expression composée (ex. n * i ou x + 2).
+        # Les chaînes et caractères sont ignorés pendant l'analyse.
+        cleaned = re.sub(
+            r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+            " ",
+            value
+        )
+
+        if re.search(r"(?:<=|>=|==|!=|<|>|&&|\|\|)", cleaned):
+            return "int"
+
+        # On conserve le traitement générique actuel pour la division.
+        if "/" in cleaned or re.search(r"\bDIV\b", cleaned, re.IGNORECASE):
+            return None
+
+        if re.search(r"(?<![A-Za-z_])(?:\d+\.\d*|\.\d+)(?:[Ee][+-]?\d+)?", cleaned) or re.search(
+            r"(?<![A-Za-z_])\d+[Ee][+-]?\d+",
+            cleaned
+        ):
+            return "float"
+
+        inferred_types = []
+        ignored_words = {"ET", "OU", "NON", "VRAI", "FAUX", "MOD"}
+
+        for token in re.finditer(r"\b[A-Za-z_]\w*\b", cleaned):
+            name = token.group(0)
+            if name.upper() in ignored_words:
+                continue
+
+            position = token.end()
+            while position < len(cleaned) and cleaned[position].isspace():
+                position += 1
+
+            if position < len(cleaned) and cleaned[position] == "(":
+                inferred = _FUNCTION_RETURN_TYPES.get(name)
+            elif position < len(cleaned) and cleaned[position] == "[":
+                inferred = array_info.get(name, {}).get("type")
+            else:
+                inferred = variable_types.get(name, constant_types.get(name))
+
+            if inferred is None:
+                return None
+            inferred_types.append(inferred)
+
+        if not inferred_types:
+            return "int" if re.fullmatch(r"[\d\s()+*%-]+", cleaned) else None
+
+        if "float" in inferred_types:
+            return "float"
+        if all(item in ("int", "bool") for item in inferred_types):
+            return "int"
+        if len(inferred_types) == 1 and inferred_types[0] in ("char", "string"):
+            return inferred_types[0]
+
         return None
 
     # État de lecture : scanf laisse généralement le retour à la ligne
