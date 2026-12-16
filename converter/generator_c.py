@@ -1652,8 +1652,8 @@ def generate_c(algorithm):
             if array_parameter:
                 c_type, dimensions = array_parameter
                 sizes = [upper - lower + 1 for lower, upper in dimensions]
-                c_dimensions = "".join(f"[{size}]" for size in sizes[1:])
-                return f"{c_type} {parameter_name}[{c_dimensions[1:] if c_dimensions else ''}]" if c_dimensions else f"{c_type} {parameter_name}[]"
+                inner_dimensions = "".join(f"[{size}]" for size in sizes[1:])
+                return f"{c_type} {parameter_name}{inner_dimensions or '[]'}"
             return f"{type_names[parameter_type][0]} {parameter_name}"
 
         signature_parameters = [
