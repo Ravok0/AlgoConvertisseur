@@ -83,7 +83,7 @@ def translate_expression(expression):
     expression = re.sub(r"\bRacine\s*\(", "sqrt(", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bArrondir\s*\(", "algo_arrondir(", expression, flags=re.IGNORECASE)
     expression = re.sub(r"\bEntier\s*\(", "algo_entier(", expression, flags=re.IGNORECASE)
-    expression = re.sub(r"\bReel\s*\(", "algo_reel(", expression, flags=re.IGNORECASE)
+    expression = re.sub(r"\bR[eé]el\s*\(", "algo_reel(", expression, flags=re.IGNORECASE)
 
     expression = re.sub(r"(?<![<>=!])=(?!=)", "==", expression)
 
@@ -566,7 +566,7 @@ def _generate_c_without_functions(algorithm):
             builtin_return_types = {
                 "longueur": "int", "comparer": "int", "concatener": "string",
                 "abs": "float", "racine": "float", "arrondir": "int",
-                "entier": "int", "reel": "float",
+                "entier": "int", "reel": "float", "réel": "float",
             }
             if function_name.lower() in builtin_return_types:
                 return builtin_return_types[function_name.lower()]
@@ -609,7 +609,7 @@ def _generate_c_without_functions(algorithm):
                 builtin_types = {
                     "longueur": "int", "comparer": "int", "concatener": "string",
                     "abs": "float", "racine": "float", "arrondir": "int",
-                    "entier": "int", "reel": "float",
+                    "entier": "int", "reel": "float", "réel": "float",
                 }
                 inferred = builtin_types.get(name.lower(), _FUNCTION_RETURN_TYPES.get(name))
             elif position < len(cleaned) and cleaned[position] == "[":
@@ -1593,7 +1593,7 @@ def validate_function_calls(expression, allow_procedures=False, array_info=None)
 
             builtin_arities = {
                 "longueur": 1, "comparer": 2, "concatener": 2,
-                "abs": 1, "racine": 1, "arrondir": 1, "entier": 1, "reel": 1,
+                "abs": 1, "racine": 1, "arrondir": 1, "entier": 1, "reel": 1, "réel": 1,
             }
             if name.lower() in builtin_arities:
                 expected = builtin_arities[name.lower()]
