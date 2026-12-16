@@ -532,8 +532,8 @@ def _generate_c_without_functions(algorithm):
             if name not in variable_types and name not in constant_types:
                 raise ValueError(f"Variable inconnue : {name}")
 
-    def translate_full_expression(expression):
-        validate_function_calls(expression)
+    def translate_full_expression(expression, allow_procedures=False):
+        validate_function_calls(expression, allow_procedures=allow_procedures)
         validate_expression_variables(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
@@ -1175,7 +1175,8 @@ def _generate_c_without_functions(algorithm):
                     )
 
                 translated_call = translate_full_expression(
-                    f"{procedure_name}({raw_arguments})"
+                    f"{procedure_name}({raw_arguments})",
+                    allow_procedures=True
                 )
                 output.append(f"{indent}{translated_call};")
                 index += 1
@@ -1237,8 +1238,8 @@ _FUNCTION_PARAMETER_COUNTS = {}
 _PROCEDURE_NAMES = set()
 
 
-def validate_function_calls(expression):
-    """Vérifie que chaque appel de fonction existe et reçoit le bon nombre d'arguments."""
+def validate_function_calls(expression, allow_procedures=False):
+    """Vérifie les appels, leurs parenthèses et le nombre d'arguments."""
     index = 0
     length = len(expression)
 
@@ -1306,6 +1307,7 @@ def validate_function_calls(expression):
             if raw_arguments:
                 arg_start = 0
                 nested = 0
+                bracket_depth = 0
                 quote = None
                 escaped = False
                 for pos, current in enumerate(raw_arguments):
@@ -1322,12 +1324,25 @@ def validate_function_calls(expression):
                         nested += 1
                     elif current == ")":
                         nested -= 1
-                    elif current == "," and nested == 0:
+                    elif current == "[":
+                        bracket_depth += 1
+                    elif current == "]":
+                        bracket_depth -= 1
+                        if bracket_depth < 0:
+                            raise ValueError("Crochets invalides dans les arguments d'une fonction.")
+                    elif current == "," and nested == 0 and bracket_depth == 0:
                         arguments.append(raw_arguments[arg_start:pos].strip())
                         arg_start = pos + 1
+                if bracket_depth != 0:
+                    raise ValueError("Crochets non fermés dans les arguments d'une fonction.")
                 arguments.append(raw_arguments[arg_start:].strip())
 
             if name not in _FUNCTION_PARAMETER_COUNTS:
+                if name in _PROCEDURE_NAMES and allow_procedures:
+                    for argument in arguments:
+                        validate_function_calls(argument)
+                    index = cursor
+                    continue
                 if name in _PROCEDURE_NAMES:
                     raise ValueError(f"La procédure {name} ne peut pas être utilisée comme une fonction.")
                 raise ValueError(f"Fonction inconnue : {name}.")
