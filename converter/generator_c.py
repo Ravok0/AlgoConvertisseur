@@ -1395,6 +1395,58 @@ def generate_c(algorithm):
         "chaine": ("const char *", "chaîne"),
     }
 
+    def split_routine_parameters(raw):
+        """Sépare les paramètres sans couper les virgules des dimensions."""
+        parts = []
+        start = 0
+        bracket_depth = 0
+        for position, char in enumerate(raw):
+            if char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+                if bracket_depth < 0:
+                    raise ValueError("Crochets invalides dans les paramètres.")
+            elif char == "," and bracket_depth == 0:
+                parts.append(raw[start:position].strip())
+                start = position + 1
+        if bracket_depth != 0:
+            raise ValueError("Crochets non fermés dans les paramètres.")
+        parts.append(raw[start:].strip())
+        return parts
+
+    def parse_array_parameter_type(parameter_type):
+        match = re.fullmatch(
+            r"tableau\s*\[(.*?)\]\s+d['’]?"
+            r"(entiers?|réels?|reels?|booléens?|booleens?|caractères?|caracteres?)",
+            parameter_type.strip(),
+            re.IGNORECASE
+        )
+        if not match:
+            return None
+        bounds_text, element_type = match.groups()
+        type_mapping = {
+            "entier": "int", "entiers": "int",
+            "réel": "float", "réels": "float",
+            "reel": "float", "reels": "float",
+            "booléen": "int", "booléens": "int",
+            "booleen": "int", "booleens": "int",
+            "caractère": "char", "caractères": "char",
+            "caractere": "char", "caracteres": "char",
+        }
+        dimensions = []
+        for part in bounds_text.split(","):
+            bounds = re.fullmatch(r"\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*", part)
+            if not bounds:
+                raise ValueError(f"Dimensions de tableau invalides : {parameter_type}")
+            lower, upper = map(int, bounds.groups())
+            if upper < lower:
+                raise ValueError(f"Bornes de tableau invalides : {parameter_type}")
+            dimensions.append((lower, upper))
+        if not 1 <= len(dimensions) <= 3:
+            raise ValueError("Un paramètre tableau doit avoir entre une et trois dimensions.")
+        return type_mapping[element_type.lower()], dimensions
+
     while i < len(lines):
         stripped = lines[i].strip()
         match = function_header.fullmatch(stripped)
@@ -1417,10 +1469,9 @@ def generate_c(algorithm):
         parameters = []
 
         if raw_parameters.strip():
-            for item in raw_parameters.split(","):
+            for item in split_routine_parameters(raw_parameters):
                 parameter_match = re.fullmatch(
-                    r"\s*([A-Za-z_]\w*)\s*:\s*"
-                    r"(entier|réel|reel|booléen|booleen|caractère|caractere|chaîne|chaine)\s*",
+                    r"\s*([A-Za-z_]\w*)\s*:\s*(.+?)\s*",
                     item,
                     re.IGNORECASE
                 )
@@ -1429,7 +1480,12 @@ def generate_c(algorithm):
                         f"Paramètre invalide dans la fonction {name} : {item.strip()}"
                     )
                 parameter_name, parameter_type = parameter_match.groups()
-                parameters.append((parameter_name, parameter_type.lower()))
+                normalized_type = parameter_type.strip().lower()
+                if normalized_type not in type_names and parse_array_parameter_type(normalized_type) is None:
+                    raise ValueError(
+                        f"Type de paramètre invalide dans la fonction {name} : {normalized_type}"
+                    )
+                parameters.append((parameter_name, normalized_type))
 
         body_lines = []
         i += 1
@@ -1572,21 +1628,38 @@ def generate_c(algorithm):
         filtered_body = []
         for line in body:
             stripped = line.strip()
-            if any(
-                re.fullmatch(
+            is_parameter_declaration = False
+            for param_name, param_type in parameters:
+                array_parameter = parse_array_parameter_type(param_type)
+                if array_parameter:
+                    if re.fullmatch(
+                        rf"(?:int|float|char)\s+{re.escape(param_name)}(?:\[\d+\])+;",
+                        stripped
+                    ):
+                        is_parameter_declaration = True
+                        break
+                elif re.fullmatch(
                     rf"(?:int|float|char)\s+{re.escape(param_name)}\s*;",
                     stripped
-                )
-                for param_name, _ in parameters
-            ):
-                continue
-            filtered_body.append(line)
+                ):
+                    is_parameter_declaration = True
+                    break
+            if not is_parameter_declaration:
+                filtered_body.append(line)
 
+        def build_c_parameter(parameter_name, parameter_type):
+            array_parameter = parse_array_parameter_type(parameter_type)
+            if array_parameter:
+                c_type, dimensions = array_parameter
+                sizes = [upper - lower + 1 for lower, upper in dimensions]
+                c_dimensions = "".join(f"[{size}]" for size in sizes[1:])
+                return f"{c_type} {parameter_name}[{c_dimensions[1:] if c_dimensions else ''}]" if c_dimensions else f"{c_type} {parameter_name}[]"
+            return f"{type_names[parameter_type][0]} {parameter_name}"
 
-        signature_parameters = []
-        for parameter_name, parameter_type in parameters:
-            c_type = type_names[parameter_type][0]
-            signature_parameters.append(f"{c_type} {parameter_name}")
+        signature_parameters = [
+            build_c_parameter(parameter_name, parameter_type)
+            for parameter_name, parameter_type in parameters
+        ]
 
         signature = (
             f"{c_return_type} {name}("
@@ -1626,7 +1699,7 @@ def generate_c(algorithm):
         name = function["name"]
         c_return_type = "void" if function["is_procedure"] else type_names[function["return_type"]][0]
         params = [
-            f"{type_names[param_type][0]} {param_name}"
+            build_c_parameter(param_name, param_type)
             for param_name, param_type in function["parameters"]
         ]
         final_code.append(
