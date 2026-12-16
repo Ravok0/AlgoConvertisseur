@@ -400,7 +400,7 @@ def _generate_c_without_functions(algorithm):
 
     def get_array_element(expression):
         match = re.fullmatch(
-            r"([A-Za-z_]\\w*)\\s*\\[\\s*(.+?)\\s*\\]",
+            r"([A-Za-z_]\w*)\s*\[\s*(.+?)\s*\]",
             expression.strip()
         )
 
@@ -418,7 +418,7 @@ def _generate_c_without_functions(algorithm):
 
     def translate_array_indices(expression):
         for name, info in array_info.items():
-            pattern = rf"\\b{re.escape(name)}\\s*\\[\\s*(.*?)\\s*\\]"
+            pattern = rf"\b{re.escape(name)}\s*\[\s*(.*?)\s*\]"
 
             def replace_index(match):
                 indices = match.group(1).strip()
