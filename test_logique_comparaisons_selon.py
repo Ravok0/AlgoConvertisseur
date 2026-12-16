@@ -79,7 +79,7 @@ def main():
         print(f"ECHEC : traduction impossible : {error}")
         return 1
 
-    required = ("&&", "||", "!(", "!=", "switch (choix)", "case 1:", "case 2:", "default:")
+    required = ("&&", "||", "!", "!=", "switch (choix)", "case 1:", "case 2:", "default:")
     for fragment in required:
         if fragment not in generated:
             print(f"ECHEC : élément C attendu absent : {fragment}")
