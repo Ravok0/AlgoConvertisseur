@@ -786,25 +786,21 @@ def _generate_c_without_functions(algorithm):
                         f"{variable} {comparison} {end}; {increment}) {{"
                     )
                 else:
-                    if not re.fullmatch(r"[A-Za-z_]\\w*", step):
-                        step_name = f"__pas_pour_{index}"
-                        while step_name in variable_types:
-                            step_name += "_"
-                        output.append(
-                            f"{indent}for (int {step_name} = {step}; "
-                            f"{step_name} != 0 && "
-                            f"({step_name} > 0 ? {variable} <= {end} : "
-                            f"{variable} >= {end}); "
-                            f"{variable} += {step_name}) {{"
-                        )
-                    else:
-                        output.append(
-                            f"{indent}for (int __pas_pour_{index} = {step}; "
-                            f"__pas_pour_{index} != 0 && "
-                            f"(__pas_pour_{index} > 0 ? {variable} <= {end} : "
-                            f"{variable} >= {end}); "
-                            f"{variable} += __pas_pour_{index}) {{"
-                        )
+                    step_name = f"__pas_pour_{index}"
+                    while step_name in variable_types:
+                        step_name += "_"
+                    output.append(f"{indent}int {step_name} = {step};")
+                    output.append(
+                        f'{indent}if ({step_name} == 0) {{ '
+                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\\\n"); '
+                        "exit(EXIT_FAILURE); }"
+                    )
+                    output.append(
+                        f"{indent}for (; "
+                        f"({step_name} > 0 ? {variable} <= {end} : "
+                        f"{variable} >= {end}); "
+                        f"{variable} += {step_name}) {{"
+                    )
 
                 block, index, stop = parse_block(
                     index + 1,
