@@ -84,15 +84,17 @@ def main():
             print(executed.stderr)
             return 1
 
+        # Ecrire utilise volontairement le format %g pour les nombres :
+        # les zéros décimaux inutiles ne sont donc pas affichés.
         expected = [
-            "5.000000",
-            "5.000000",
+            "5",
+            "5",
             "5",
             "-4",
-            "5.000000",
-            "6.000000",
-            "3.500000",
-            "2.000000",
+            "5",
+            "6",
+            "3.5",
+            "2",
         ]
         actual = executed.stdout.splitlines()
         if actual != expected:
