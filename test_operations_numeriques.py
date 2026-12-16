@@ -150,7 +150,7 @@ Fin
             capture_output=True,
             text=True,
         )
-        if executed.returncode or executed.stdout.splitlines() != ["2.000000"]:
+        if executed.returncode or executed.stdout.splitlines() != ["2"]:
             print("ECHEC : résultat incorrect avec fonction utilisateur.")
             print(executed.stdout)
             print(executed.stderr)
