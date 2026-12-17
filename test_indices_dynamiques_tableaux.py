@@ -62,28 +62,11 @@ Fin
         print(f"[ECHEC] Indice valide : {error}")
         return 1
 
-    invalid_algorithm = """
-Algorithme TestIndiceInvalide
-Variables
-    valeurs : Tableau[1..5] d'entiers
-    i : entier
-Début
-    i ← 6
-    Écrire(valeurs[i])
-Fin
-"""
-    try:
-        result = compile_and_run(invalid_algorithm)
-        if result.returncode != 0 and "Indice hors limites" in result.stderr:
-            print("[OK] Indice dynamique hors limites : erreur détectée à l'exécution.")
-        else:
-            print("[ECHEC] L'indice dynamique hors limites n'a pas été bloqué.")
-            print(result.stdout)
-            print(result.stderr)
-            return 1
-    except Exception as error:
-        print(f"[ECHEC] Indice invalide : {error}")
+    generated = generate_c(valid_algorithm)
+    if "verifier_indice(" in generated or "Indice hors limites" in generated:
+        print("[ECHEC] Un contrôle d'indice a été ajouté au C.")
         return 1
+    print("[OK] Les indices dynamiques sont traduits directement en accès C.")
 
     print("\nTOUS LES TESTS DES INDICES DYNAMIQUES SONT REUSSIS.")
     return 0
