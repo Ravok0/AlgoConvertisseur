@@ -156,7 +156,7 @@ Fin
             capture_output=True,
             text=True,
         )
-        if comparison_run.returncode or comparison_run.stdout.splitlines() != ["oui é", "1"]:
+        if comparison_run.returncode or comparison_run.stdout.splitlines() != ["oui é", "1", "ordre"]:
             print("ECHEC : comparaison de chaînes ou accent incorrect.")
             print(comparison_run.stdout)
             print(comparison_run.stderr)
