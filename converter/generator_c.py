@@ -494,10 +494,7 @@ def _generate_c_without_functions(algorithm):
                     raise ValueError(
                         f"Indice non entier pour le tableau {name} : {raw_index}"
                     )
-                translated_index = (
-                    f'verifier_indice(({translate_expression(raw_index)}), '
-                    f'{lower_bound}, {upper_bound}, "{name}")'
-                )
+                translated_index = translate_expression(raw_index)
 
             offset = lower_bound
             if offset != 0:
@@ -914,11 +911,6 @@ def _generate_c_without_functions(algorithm):
                         step_name += "_"
                     output.append(f"{indent}int {step_name} = {step};")
                     output.append(
-                        f'{indent}if ({step_name} == 0) {{ '
-                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\n"); '
-                        "exit(EXIT_FAILURE); }"
-                    )
-                    output.append(
                         f"{indent}for ({variable} = {start}; "
                         f"({step_name} > 0 ? {variable} <= {end} : "
                         f"{variable} >= {end}); "
@@ -1083,38 +1075,19 @@ def _generate_c_without_functions(algorithm):
                     target = variable
 
                 if c_type == "bool":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
-                    output.append(f"{indent}while ({target} != 0 && {target} != 1) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Saisir 0 ou 1 pour un booleen.\\n");')
-                    output.append(f'{indent}    if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}        fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}        exit(EXIT_FAILURE);")
-                    output.append(f"{indent}    }}")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "int":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree entiere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "float":
-                    output.append(f'{indent}if (scanf("%f", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree reelle invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%f", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "char":
-                    output.append(f'{indent}if (scanf(" %c", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree caractere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf(" %c", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "string":
@@ -1127,10 +1100,7 @@ def _generate_c_without_functions(algorithm):
                         )
                         output.append(f"{indent}}}")
 
-                    output.append(f"{indent}if (fgets({target}, {STRING_SIZE}, stdin) == NULL) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Lecture de chaine impossible.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f"{indent}fgets({target}, {STRING_SIZE}, stdin);")
                     output.append(f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';')
                     output.append(f"{indent}if (strchr({target}, '\\n') == NULL) {{")
                     output.append(f"{indent}    int caractere;")
