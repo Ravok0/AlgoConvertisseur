@@ -29,6 +29,49 @@ main{width:min(1240px,92%);margin:25px auto 40px;min-height:calc(100vh - 140px)}
 .lesson-list{display:grid;grid-template-columns:230px 1fr;gap:20px}.lesson-nav{display:grid;align-content:start;gap:5px}.lesson-nav button{text-align:left;background:#f6f8fb;border:1px solid #e5e9f0;border-radius:5px;padding:9px 10px;font-size:11px;cursor:pointer;color:#344054}.lesson-nav button.active{border-color:#8aa7d9;color:var(--blue);background:#f1f5fc;font-weight:700}.lesson{display:none}.lesson.active{display:block}.lesson h2{margin-top:0}.lesson-visual{border:1px solid #e1e6ee;border-radius:6px;background:#fbfcfe;padding:12px;margin:12px 0}.lesson-visual strong{display:block;font-size:11px;margin-bottom:7px;color:#536176}.step-number{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#eaf0fa;color:#2457ad;font-weight:700;margin-right:6px}
 footer{border-top:1px solid var(--line);background:#fff;padding:15px max(calc((100% - 1240px)/2),4%);font-size:10px;color:#7b8492}#fileInput{display:none}.hidden{display:none!important}
 @media(max-width:760px){.topbar{padding:10px 4%;flex-wrap:wrap}.nav{height:36px;width:100%;justify-content:space-between;gap:8px}.nav button{font-size:10px}main{margin-top:18px}.intro{align-items:flex-start;flex-direction:column}.actions{width:100%;flex-wrap:wrap}.editor-grid{grid-template-columns:1fr}.editor{height:300px}.status-line{align-items:flex-start;flex-direction:column}.example-grid{grid-template-columns:1fr}.lesson-list{grid-template-columns:1fr}.lesson-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.content-page{padding:17px}}
+
+/* Refonte visuelle inspirée de la maquette AlgoVersC */
+:root{--blue:#174fc4;--ink:#20201e;--muted:#66645f;--line:#dedbd4;--paper:#f5f4f0;--green:#21804b;--red:#bd2d20}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--paper);color:var(--ink);font-size:15px}
+.topbar{min-height:64px;padding:0 max(calc((100% - 1460px)/2),4%);background:#fff}
+.brand{font-size:19px;gap:12px}.brand-mark{width:48px;height:36px;border-radius:6px;background:var(--blue);border:0;color:#fff;font-size:13px}
+.nav{height:64px;gap:26px}.nav button{font-size:14px;padding:0 4px;transition:color .18s ease,border-color .18s ease}
+main{width:min(1460px,92%);margin:30px auto 48px;min-height:calc(100vh - 160px)}
+.notice{font-size:13px;padding:12px 15px;margin-bottom:22px;line-height:1.65}
+.intro{margin-bottom:22px}h1{font-size:30px;line-height:1.25;margin-bottom:8px}.subtitle{font-size:16px}
+.btn{min-height:42px;padding:0 17px;border-radius:4px;font-size:14px;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,box-shadow .18s ease}
+.btn:hover{background:#eeeff2;transform:translateY(-1px);box-shadow:0 3px 8px rgba(20,35,60,.09)}
+.btn:active{transform:translateY(1px) scale(.98);box-shadow:none}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn.primary:hover{background:#123fa3;box-shadow:0 4px 10px rgba(23,79,196,.2)}
+.btn:focus-visible,.nav button:focus-visible{outline:3px solid rgba(23,79,196,.25);outline-offset:2px}
+.editor-grid{gap:18px}.pane{border-radius:7px;box-shadow:none;border-color:#dedbd4;transition:border-color .2s ease}
+.pane:focus-within{border-color:#a9bce6}
+.pane-head{height:52px;padding:0 15px;font-size:15px}.pane-head .btn{min-height:35px}
+.editor{height:500px}.gutter{width:44px;background:#f0eee8;font-size:14px;line-height:24px;padding-top:15px}
+.highlight,.editor-input,.code-output{font-size:14px;line-height:24px;padding:15px 16px}
+.status-line{font-size:14px;margin-top:15px;min-height:40px}.sample-row span{font-size:14px}.sample-row .btn{min-height:36px;font-size:13px}
+.error-panel{padding:22px}.error-title{font-size:19px}.error-description{font-size:15px;line-height:1.7}
+.content-page{background:transparent;border:0;border-radius:0;padding:0;font-size:16px;line-height:1.75}
+.content-page h1{font-size:30px}.content-page h2{font-size:23px;margin:28px 0 12px}.content-page h3{font-size:18px;margin:16px 0 8px}.content-page p{font-size:16px;color:#514f4a}
+.content-page pre{font-size:14px;line-height:1.7;padding:15px}
+.example-grid{gap:16px;margin-top:18px}.example-card{background:#fff;border:1px solid #dedbd4;border-radius:6px;padding:19px;transition:border-color .2s ease,box-shadow .2s ease}
+.example-card:hover{border-color:#c7c4bd;box-shadow:0 4px 14px rgba(35,32,24,.045)}
+.example-card h3{font-size:18px}.example-card p{font-size:15px}.example-card pre{font-size:13px;line-height:1.65;padding:13px}
+.card-actions .btn{font-size:13px}
+.field label{font-size:14px}.field input,.field textarea{font-size:15px;padding:12px}
+.small-note{font-size:13px}
+.lesson-list{grid-template-columns:270px 1fr;gap:24px}.lesson-nav button{font-size:14px;padding:11px 12px;transition:background .18s ease,border-color .18s ease}
+.lesson-visual{padding:16px}.lesson-visual strong{font-size:14px}.step-number{width:25px;height:25px}
+footer{padding:18px max(calc((100% - 1460px)/2),4%);font-size:12px}
+.page.active{animation:page-in .22s ease both}
+@keyframes page-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+#copy.copied{background:#e8f4ec;border-color:#a9d5b7;color:#17643a;animation:copy-pop .28s ease}
+@keyframes copy-pop{50%{transform:scale(1.04)}}
+.status.ok span:first-child{animation:status-pop .25s ease}
+@keyframes status-pop{50%{transform:scale(1.35)}}
+@media(max-width:760px){.topbar{padding:10px 4%}.brand{font-size:17px}.nav{height:42px;gap:8px}.nav button{font-size:12px}main{margin-top:20px}.intro{gap:14px}h1,.content-page h1{font-size:25px}.subtitle{font-size:14px}.btn{font-size:13px;min-height:39px}.editor{height:340px}.highlight,.editor-input,.code-output{font-size:13px;line-height:22px}.gutter{font-size:13px;line-height:22px}.content-page{font-size:15px}.content-page h2{font-size:21px}.content-page p{font-size:15px}.example-card{padding:15px}.lesson-list{grid-template-columns:1fr}.lesson-nav button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 </style></head><body>
 <header class="topbar"><div class="brand"><div class="brand-mark">A → C</div><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
 <main>
