@@ -134,6 +134,9 @@ footer{padding:18px max(calc((100% - 1460px)/2),4%);font-size:12px}
 #guideLightbox img{display:block!important;visibility:visible!important;opacity:1!important;max-width:calc(96vw - 24px)!important;max-height:calc(94vh - 24px)!important;width:auto!important;height:auto!important;object-fit:contain!important;border-radius:7px!important}
 #guideLightbox .guide-image-large{display:block!important;visibility:visible!important;opacity:1!important;width:auto!important;height:auto!important;max-width:calc(96vw - 48px)!important;max-height:calc(94vh - 48px)!important;object-fit:contain!important}
 #guideLightbox .guide-lightbox-close{position:absolute!important;right:18px!important;top:18px!important;z-index:2!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;border:1px solid #dfe6f1!important;border-radius:10px!important;background:#fff!important;color:#26364d!important;font-size:25px!important;cursor:pointer!important;box-shadow:0 3px 12px rgba(0,0,0,.2)!important}
+/* Corrige le dimensionnement intrinsèque des SVG dans la fenêtre plein écran */
+#guideLightbox .guide-lightbox-panel{width:min(1100px,96vw)!important;max-width:96vw!important}
+#guideLightbox img{width:100%!important;max-width:100%!important;height:auto!important}
 body.lightbox-open{overflow:hidden!important}
 @media(max-width:760px){#examples.content-page,#learn.content-page,#help.content-page{padding:16px;border-radius:12px}#translator .intro{padding:16px}#guideLightbox{padding:8px!important}#guideLightbox .guide-lightbox-panel{max-width:99vw!important;max-height:96vh!important;padding:6px!important}#guideLightbox img{max-width:calc(99vw - 12px)!important;max-height:calc(96vh - 12px)!important}#help .guide-shot-zoom{padding:8px 10px}}
 </style>
