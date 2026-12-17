@@ -252,7 +252,14 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 #builtInList .example-card pre,#customList .example-card pre{max-height:190px}
 @media(max-width:720px){.example-grid{grid-template-columns:1fr;gap:12px}.course-side{padding:22px 18px}.example-card{padding:17px!important}.content-page>h2{font-size:20px}}
 </style>
-<style id="guide-image-error-style">#guideLightbox .guide-image-error{margin:12px 18px;padding:14px;border-radius:9px;background:#fff1f0;color:#a12b25;font:14px Arial,sans-serif}#guideLightbox .guide-image-error[hidden]{display:none!important}</style></head><body>
+<style id="guide-image-error-style">#guideLightbox .guide-image-error{margin:12px 18px;padding:14px;border-radius:9px;background:#fff1f0;color:#a12b25;font:14px Arial,sans-serif}#guideLightbox .guide-image-error[hidden]{display:none!important}</style><style id="seo-copy-style">
+.seo-copy{margin:34px 0 0;max-width:100%;padding:22px 24px;border:1px solid #e2e6ed;border-radius:8px;background:#fff}
+.seo-copy h2{font-size:22px!important;margin:0 0 12px!important;color:#202a38}
+.seo-copy h3{font-size:17px!important;margin:20px 0 7px!important;color:#26364d}
+.seo-copy p,.seo-copy li{font-size:14px!important;line-height:1.75;color:#596273}
+.seo-copy ul{padding-left:22px;margin:8px 0 14px}
+@media(max-width:760px){.seo-copy{padding:17px;margin-top:24px}.seo-copy h2{font-size:19px!important}.seo-copy p,.seo-copy li{font-size:13px!important}}
+</style></head><body>
 <header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
 <main>
 <section id="translator" class="page active">
@@ -262,6 +269,20 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 <section class="pane"><div class="pane-head"><span>Algorithme</span><button class="btn" id="clear">Effacer</button></div><div class="editor"><div class="gutter" id="inputLines">1</div><div class="code-wrap"><pre class="highlight" id="inputHighlight" aria-hidden="true"></pre><textarea class="editor-input" id="algorithm" spellcheck="false" aria-label="Écris ton algorithme ici"></textarea></div></div></section>
 <section class="pane"><div class="pane-head"><span>Code C</span><button class="btn" id="copy">Copier</button></div><div class="editor"><div class="gutter" id="outputLines">1</div><div class="code-wrap"><pre class="code-output" id="output">// Le code C apparaîtra ici.</pre><div id="errorPanel" class="error-panel"><h3 class="error-title">Une erreur a été détectée</h3><p class="error-description" id="errorDescription"></p></div></div></div></section>
 </div><div class="status-line"><div id="status" class="status"><span>•</span><span>Prêt à traduire.</span></div><div class="sample-area"><div class="sample-row"><span>Essayer :</span><button class="btn" data-sample="parity">Pair ou impair</button><button class="btn" data-sample="sum">Somme</button><button class="btn" data-sample="table">Table de multiplication</button></div><div class="history-row"><span class="history-label">Historique :</span><div id="recentHistory" class="history-items"><span class="history-empty">Tes algorithmes traduits apparaîtront ici.</span></div><button class="history-clear" id="clearHistory" type="button">Effacer</button></div></div></div>
+<div class="content-page seo-copy">
+  <h2>Convertir un algorithme en langage C en ligne</h2>
+  <p>AlgoConvertisseur est un outil gratuit qui transforme un algorithme écrit en pseudo-code français en programme en langage C. Il aide les étudiants, les débutants et toute personne qui apprend l’algorithmique à passer des instructions comme les variables, les conditions et les boucles vers du code C plus facile à lire et à étudier.</p>
+  <h3>Comment utiliser ce convertisseur d’algorithmes ?</h3>
+  <p>Écris ou colle ton pseudo-code dans l’éditeur, lance la traduction, puis récupère le résultat en C. Tu peux aussi charger un fichier, essayer les exemples intégrés et copier le code généré pour continuer ton travail dans ton éditeur de programmation.</p>
+  <ul>
+    <li>Traduction du pseudo-code algorithmique vers le langage C.</li>
+    <li>Prise en charge de notions courantes : variables, opérations, conditions, boucles, tableaux, fonctions et procédures.</li>
+    <li>Exemples pratiques et leçons pour progresser en algorithmique et en programmation C.</li>
+  </ul>
+  <h3>Un outil pour apprendre, pas seulement pour traduire</h3>
+  <p>Le code généré est une aide pour comprendre le lien entre un algorithme et un programme en C. Relis toujours le résultat, teste-le et assure-toi de comprendre les instructions avant de l’utiliser.</p>
+  <p><strong>Langage disponible actuellement :</strong> C. La prise en charge d’autres langages de programmation et la conversion dans d’autres directions font partie des évolutions envisagées, mais ne sont pas encore proposées sur cette version.</p>
+</div>
 </section>
 <section id="examples" class="page content-page"><div class="section-head"><div><h1>Exemples d’algorithmes</h1><p>Des exemples prêts à charger pour comprendre et pratiquer.</p></div><button class="btn primary" id="newExample">Créer mon exemple</button></div>
 <div id="customEditor" class="example-card hidden"><h2>Mon exemple personnalisé</h2><div class="field"><label for="customName">Nom de l’exemple</label><input id="customName" maxlength="70" placeholder="Ex. Calcul de moyenne"></div><div class="field"><label for="customCode">Algorithme</label><textarea id="customCode" placeholder="Algorithme MonExemple&#10;Début&#10;    Ecrire(&quot;Bonjour&quot;)&#10;Fin"></textarea><div class="custom-preview-wrap"><span class="custom-preview-title">Aperçu avec coloration syntaxique</span><pre id="customPreview" class="syntax-preview"></pre></div></div><div class="card-actions"><button class="btn primary" id="saveExample">Enregistrer</button><button class="btn" id="cancelExample">Annuler</button></div><p class="small-note">Tes exemples sont enregistrés dans ce navigateur. Ils restent disponibles après avoir quitté le site, mais ne sont pas synchronisés entre appareils.</p></div>
