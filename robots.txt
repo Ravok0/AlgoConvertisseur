@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://algoconvertisseur.onrender.com/sitemap.xml
