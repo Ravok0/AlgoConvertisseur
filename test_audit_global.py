@@ -96,8 +96,8 @@ Fin
     if 'printf("Entrez un nombre : \\n");' in prompt_generated:
         raise AssertionError("Un saut de ligne est encore ajouté après l'invite.")
     if shutil.which("gcc"):
-        prompt_run, _ = compile_and_run(prompt_source, "audit_invite", "8\\n")
-        if prompt_run.returncode != 0 or prompt_run.stdout != "Entrez un nombre : 8\\n":
+        prompt_run, _ = compile_and_run(prompt_source, "audit_invite", "8\n")
+        if prompt_run.returncode != 0 or prompt_run.stdout != "Entrez un nombre : 8\n":
             raise AssertionError(f"Invite de saisie mal affichée : {prompt_run.stdout!r}")
         print("[OK] Les invites terminées par un espace restent sur la même ligne que la saisie.")
 
