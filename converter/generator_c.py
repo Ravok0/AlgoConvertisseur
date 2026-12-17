@@ -691,7 +691,7 @@ def _generate_c_without_functions(algorithm):
                 if quote:
                     if escaped:
                         escaped = False
-                    elif char == "\\\\":
+                    elif char == "\\":
                         escaped = True
                     elif char == quote:
                         quote = None
@@ -722,7 +722,7 @@ def _generate_c_without_functions(algorithm):
             if quote:
                 if escaped:
                     escaped = False
-                elif char == "\\\\":
+                elif char == "\\":
                     escaped = True
                 elif char == quote:
                     quote = None
@@ -746,7 +746,6 @@ def _generate_c_without_functions(algorithm):
                     None
                 )
                 if operator:
-                    # Ne pas confondre l'affectation/comparaison avec <=, >=, != ou ==.
                     if operator == "=" and (
                         (index > 0 and value[index - 1] in "<>=!")
                         or (index + 1 < len(value) and value[index + 1] == "=")
@@ -764,7 +763,7 @@ def _generate_c_without_functions(algorithm):
         if wrapped != expression:
             return f"({translate_string_comparisons(wrapped)})"
 
-        negated = re.fullmatch(r"(?i)(NON|!)\\s*\\((.*)\\)", expression)
+        negated = re.fullmatch(r"(?i)(NON|!)\s*\((.*)\)", expression)
         if negated:
             return f"!({translate_string_comparisons(negated.group(2))})"
 
@@ -798,13 +797,13 @@ def _generate_c_without_functions(algorithm):
     def reject_constant_division_by_zero(expression):
         """Refuse les dénominateurs littéraux nuls sans ajouter de garde au C généré."""
         code_only = re.sub(
-            r'"(?:\\\\.|[^"\\\\])*"|\\'(?:\\\\.|[^\\'\\\\])*\\'',
+            r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
             " ",
             expression
         )
         if re.search(
-            r"(?:/|\\bDIV\\b)\\s*\\(*\\s*0+(?:\\.0+)?\\s*\\)*"
-            r"(?=$|[+*/%<>=)&|\\-])",
+            r"(?:/|\bDIV\b)\s*\(*\s*0+(?:\.0+)?\s*\)*"
+            r"(?=$|[+*/%<>=)&|\-])",
             code_only,
             re.IGNORECASE
         ):
