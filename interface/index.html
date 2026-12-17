@@ -385,20 +385,18 @@ document.querySelectorAll(".lesson pre, .content-page pre").forEach(pre=>{const 
 const guideLightbox=document.getElementById("guideLightbox");
 const guideLightboxImage=guideLightbox.querySelector("img");
 function openGuideImage(img){
-  const source=img.currentSrc||img.src||img.getAttribute("src");
-  if(!source)return;
-  guideLightboxImage.src="";
-  guideLightboxImage.alt=img.alt||"Capture du tutoriel";
-  guideLightboxImage.style.display="block";
-  guideLightboxImage.onerror=()=>{
-    guideLightboxImage.style.display="none";
-    const error=guideLightbox.querySelector(".guide-image-error");
-    if(error)error.hidden=false;
-  };
+  const panel=guideLightbox.querySelector(".guide-lightbox-panel");
+  const old=panel.querySelector(".guide-image-large");
+  if(old)old.remove();
   const error=guideLightbox.querySelector(".guide-image-error");
   if(error)error.hidden=true;
-  guideLightboxImage.onload=()=>{guideLightboxImage.style.display="block"};
-  guideLightboxImage.src=source;
+  const large=img.cloneNode(true);
+  large.className="guide-image-large";
+  large.removeAttribute("style");
+  large.loading="eager";
+  large.decoding="sync";
+  large.style.cssText="display:block!important;visibility:visible!important;opacity:1!important;max-width:calc(96vw - 24px)!important;max-height:calc(94vh - 24px)!important;width:auto!important;height:auto!important;object-fit:contain!important;border-radius:7px!important";
+  panel.appendChild(large);
   guideLightbox.classList.add("open");
   guideLightbox.setAttribute("aria-hidden","false");
   document.body.classList.add("lightbox-open");
@@ -406,7 +404,8 @@ function openGuideImage(img){
 function closeGuideImage(){
   guideLightbox.classList.remove("open");
   guideLightbox.setAttribute("aria-hidden","true");
-  guideLightboxImage.removeAttribute("src");
+  const large=guideLightbox.querySelector(".guide-image-large");
+  if(large)large.remove();
   document.body.classList.remove("lightbox-open");
 }
 document.querySelectorAll("#help .guide-shot").forEach(img=>{
