@@ -17,6 +17,9 @@ STATIC_FILES = {
     "/": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
     "/index.html": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
     "/favicon.svg": (ROOT / "favicon.svg", "image/svg+xml"),
+    "/logo.svg": (ROOT / "logo.svg", "image/svg+xml"),
+    "/captures/traducteur.svg": (ROOT / "captures" / "traducteur.svg", "image/svg+xml"),
+    "/captures/exemples.svg": (ROOT / "captures" / "exemples.svg", "image/svg+xml"),
 }
 
 
