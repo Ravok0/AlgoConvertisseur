@@ -756,6 +756,46 @@ def _generate_c_without_functions(algorithm):
             index += 1
         return None
 
+    def split_top_level_logical(value):
+        depth = 0
+        bracket_depth = 0
+        quote = None
+        escaped = False
+        index = 0
+        while index < len(value):
+            char = value[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                index += 1
+                continue
+            if char in ('"', "'"):
+                quote = char
+                index += 1
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+            elif depth == 0 and bracket_depth == 0:
+                match = re.match(r"(?i)\s+(ET|OU)\s+", value[index:])
+                if match:
+                    return (
+                        value[:index].strip(),
+                        match.group(1).upper(),
+                        value[index + match.end():].strip()
+                    )
+            index += 1
+        return None
+
     def translate_string_comparisons(expression):
         """Utilise strcmp lorsque les deux opérandes comparées sont des chaînes."""
         expression = expression.strip()
@@ -766,6 +806,15 @@ def _generate_c_without_functions(algorithm):
         negated = re.fullmatch(r"(?i)(NON|!)\s*\((.*)\)", expression)
         if negated:
             return f"!({translate_string_comparisons(negated.group(2))})"
+
+        logical = split_top_level_logical(expression)
+        if logical:
+            left, operator, right = logical
+            c_operator = "&&" if operator == "ET" else "||"
+            return (
+                f"({translate_string_comparisons(left)}) {c_operator} "
+                f"({translate_string_comparisons(right)})"
+            )
 
         comparison = split_top_level_comparison(expression)
         if not comparison:
@@ -802,7 +851,7 @@ def _generate_c_without_functions(algorithm):
             expression
         )
         if re.search(
-            r"(?:/|\bDIV\b)\s*\(*\s*0+(?:\.0+)?\s*\)*"
+            r"(?:/|\bDIV\b)\s*\(*\s*[+-]?0+(?:\.0+)?\s*\)*"
             r"(?=$|[+*/%<>=)&|\-])",
             code_only,
             re.IGNORECASE
