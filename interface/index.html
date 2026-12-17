@@ -382,54 +382,32 @@ $("saveExample").addEventListener("click",()=>{const name=$("customName").value.
 document.querySelectorAll("[data-lesson]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-lesson]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".lesson").forEach(x=>x.classList.toggle("active",x.id==="lesson-"+b.dataset.lesson))}));
 document.querySelectorAll(".lesson pre, .content-page pre").forEach(pre=>{const language=pre.dataset.language==="c"||pre.classList.contains("c-code")?"c":"algo";pre.innerHTML=paint(pre.textContent,language)});
 
-/* Visualiseur plein écran : déplacer l'image déjà chargée, sans la dupliquer. */
+/* Visualiseur plein écran : utiliser une image indépendante pour préserver
+   l'image de la page et éviter les conflits de déplacement/CSS. */
 const guideLightbox=document.getElementById("guideLightbox");
 const guideLightboxPanel=guideLightbox.querySelector(".guide-lightbox-panel");
-const guideLightboxPlaceholder=guideLightboxPanel.querySelector("img");
-if(guideLightboxPlaceholder)guideLightboxPlaceholder.remove();
-let activeGuideImage=null;
-let guideImagePlaceholder=null;
-let guideImageOriginalParent=null;
-
-function openGuideImage(img){
-  if(activeGuideImage)closeGuideImage();
-
-  const error=guideLightbox.querySelector(".guide-image-error");
-  if(error)error.hidden=true;
-
-  guideImageOriginalParent=img.parentNode;
-  guideImagePlaceholder=document.createComment("image-guide-position");
-  guideImageOriginalParent.insertBefore(guideImagePlaceholder,img);
-
-  img.loading="eager";
-  img.classList.add("guide-image-large");
-  img.alt=img.alt||"Capture du tutoriel";
-  guideLightboxPanel.appendChild(img);
-  activeGuideImage=img;
-
-  guideLightbox.classList.add("open");
-  guideLightbox.setAttribute("aria-hidden","false");
-  document.body.classList.add("lightbox-open");
-
-  if(img.complete&&img.naturalWidth===0){
-    if(error)error.hidden=false;
-  }
-}
+const guideLightboxImage=guideLightboxPanel.querySelector("img");
+const guideLightboxError=guideLightboxPanel.querySelector(".guide-image-error");
 
 function closeGuideImage(){
   guideLightbox.classList.remove("open");
   guideLightbox.setAttribute("aria-hidden","true");
-
-  if(activeGuideImage&&guideImagePlaceholder&&guideImageOriginalParent){
-    activeGuideImage.classList.remove("guide-image-large");
-    guideImageOriginalParent.insertBefore(activeGuideImage,guideImagePlaceholder);
-    guideImagePlaceholder.remove();
-  }
-
-  activeGuideImage=null;
-  guideImagePlaceholder=null;
-  guideImageOriginalParent=null;
   document.body.classList.remove("lightbox-open");
+  guideLightboxImage.removeAttribute("src");
+  guideLightboxImage.alt="";
+  guideLightboxError.hidden=true;
+}
+
+function openGuideImage(source){
+  const imageUrl=source.currentSrc||source.src;
+  guideLightboxError.hidden=true;
+  guideLightboxImage.alt=source.alt||"Capture du tutoriel en plein écran";
+  guideLightboxImage.onload=()=>{guideLightboxError.hidden=true};
+  guideLightboxImage.onerror=()=>{guideLightboxError.hidden=false};
+  guideLightboxImage.src=imageUrl;
+  guideLightbox.classList.add("open");
+  guideLightbox.setAttribute("aria-hidden","false");
+  document.body.classList.add("lightbox-open");
 }
 
 document.querySelectorAll("#help .guide-shot").forEach(img=>{
