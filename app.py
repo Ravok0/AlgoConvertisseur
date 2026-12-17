@@ -123,7 +123,8 @@ def main():
     server = ThreadingHTTPServer((HOST, PORT), AlgoConverterHandler)
     print("=" * 56)
     print("AlgoConvertisseur - Traducteur d'algorithmes vers C")
-    print(f"Serveur prêt sur le port {PORT}")
+    print("Le site est prêt ! Ouvre cette adresse dans ton navigateur :")
+    print(f"http://127.0.0.1:{PORT}")
     print("Pour arrêter le serveur : Ctrl + C")
     print("=" * 56)
     try:
