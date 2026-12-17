@@ -93,63 +93,13 @@ Fin
 
     print("[OK] Remplissage et parcours avec trois boucles Pour.")
 
-    invalid_algorithms = [
-        (
-            "Premier indice hors limites",
-            """
-Algorithme TestIndice1
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 3
-    b ← 1
-    c ← 1
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-        (
-            "Deuxième indice hors limites",
-            """
-Algorithme TestIndice2
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 1
-    b ← 3
-    c ← 1
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-        (
-            "Troisième indice hors limites",
-            """
-Algorithme TestIndice3
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 1
-    b ← 1
-    c ← 3
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-    ]
-
-    try:
-        for title, invalid_algorithm in invalid_algorithms:
-            if not verifier_indice_invalide(title, invalid_algorithm):
-                return 1
-    except Exception as error:
-        print(f"[ECHEC] Vérification des limites : {error}")
+    generated = generate_c(algorithm)
+    if "verifier_indice(" in generated or "Indice hors limites" in generated:
+        print("[ECHEC] Un contrôle d'indice a été ajouté au C.")
         return 1
+    print("[OK] Les trois dimensions sont traduites sans vérification ajoutée.")
 
-    print("\\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT PRETS.")
+    print("\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT PRETS.")
     return 0
 
 
