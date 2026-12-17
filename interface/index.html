@@ -217,46 +217,43 @@ renderBuiltins();renderCustom();renderHistory();algorithm.value=samples.parity.c
 
 
 <style>
-/* Palette officielle : capture de référence du traducteur */
-:root{
-  --blue:#2457ad;
-  --ink:#202a38;
-  --muted:#667085;
-  --line:#e2e6ed;
-  --paper:#f5f7fb;
-  --green:#24734b;
-  --red:#b42318;
-}
-body{background:#f5f7fb;color:#202a38}
-.topbar{background:#fff;border-bottom:1px solid #e2e6ed}
-.nav button{color:#596273}
-.nav button.active{color:#2457ad;border-bottom-color:#2457ad}
-.notice{background:#fff;border-color:#e7eaf0;border-left-color:#9aa8bb;color:#687386}
-.pane{background:#fff;border-color:#e2e6ed;box-shadow:0 3px 12px rgba(22,34,54,.035)}
-.pane-head{background:#fff;border-bottom-color:#e2e6ed;color:#202a38}
-.editor{background:#fff}
-.gutter{background:#f1f3f7;color:#929baa}
-.highlight{background:#fff;color:#2457ad}
-.editor-input{caret-color:#2457ad}
-.editor-input::selection{background:rgba(65,125,220,.25)}
-.code-output{background:#fff;color:#26364d}
-.kw{color:#2457ad}.pp{color:#9a5b22}.type{color:#8a4da0}
-.str{color:#21804d}.num{color:#b36b22}.comment{color:#8b929d}.fn{color:#9a5b22}
+/* Palette exacte de la capture choisie */
+:root{--blue:#2457ad;--ink:#202a38;--muted:#667085;--line:#e2e6ed;--paper:#f5f7fb;--green:#24734b;--red:#b42318}
+html,body{background:#f5f7fb!important;color:#202a38!important}
+.topbar{background:#fff!important;border-bottom:1px solid #e2e6ed!important}
+.brand{color:#202a38}.brand-logo{background:#03091f;border-radius:9px}
+.nav button{color:#596273!important}.nav button.active{color:#2457ad!important;border-bottom-color:#2457ad!important}
+main{background:transparent}
+.notice{background:#fff!important;border:1px solid #e7eaf0!important;border-left:3px solid #9aa8bb!important;color:#687386!important}
+h1,.pane-head,.content-page h1,.content-page h2,.content-page h3{color:#202a38}
+.subtitle,.status,.sample-row span,.small-note{color:#667085}
+.editor-grid{gap:18px}
+.pane{background:#fff!important;border:1px solid #e2e6ed!important;box-shadow:0 3px 12px rgba(22,34,54,.035)!important}
+.pane-head{background:#fff!important;border-bottom:1px solid #e2e6ed!important}
+.editor{background:#fff!important}
+.gutter{background:#f1f3f7!important;color:#929baa!important}
+.code-wrap{background:#fff!important}
+.highlight{background:#fff!important;color:#2457ad}
+.editor-input{caret-color:#2457ad!important}
+.code-output{background:#fff!important;color:#26364d}
+.kw{color:#2457ad!important}.pp{color:#9a5b22!important}.type{color:#8a4da0!important}
+.str{color:#21804d!important}.num{color:#b36b22!important}.comment{color:#8b929d!important}.fn{color:#9a5b22!important}
 .btn{background:#fff;border-color:#ccd3df;color:#263244}
 .btn:hover{background:#f3f6fa}
-.btn.primary{background:#2457ad;border-color:#2457ad;color:#fff}
-.btn.primary:hover{background:#173e82}
-.content-page{background:#fff;color:#202a38}
-.example-card{background:#fff;border-color:#e2e6ed}
-.example-card pre,.content-page pre{background:#f5f7fa;border-color:#e8ebf0}
-.lesson-nav button{background:#f6f8fb;border-color:#e5e9f0;color:#344054}
-.lesson-nav button.active{background:#f1f5fc;border-color:#8aa7d9;color:#2457ad}
-.lesson-visual{background:#fbfcfe;border-color:#e1e6ee}
-.history-item{border-color:#d8dfeb;background:#fff;color:#24477f}
-.history-item:hover{background:#edf3ff;border-color:#9db7eb}
-.custom-preview-wrap{background:#f8f9fb;border-color:#e0e5ed}
-.custom-preview-title{background:#f0f3f8;border-color:#e0e5ed;color:#687386}
+.btn.primary{background:#2457ad!important;border-color:#2457ad!important;color:#fff!important}
+.btn.primary:hover{background:#173e82!important}
+.content-page{background:transparent!important;color:#202a38}
+.content-page p{color:#4f5969}
+.content-page pre,.example-card pre{background:#f5f7fa!important;border-color:#e8ebf0!important}
+.example-card{background:#fff!important;border-color:#e2e6ed!important}
+.lesson-nav button{background:#f6f8fb!important;border-color:#e5e9f0!important;color:#344054!important}
+.lesson-nav button.active{background:#f1f5fc!important;border-color:#8aa7d9!important;color:#2457ad!important}
+.lesson-visual{background:#fbfcfe!important;border-color:#e1e6ee!important}
+.history-item{border-color:#d8dfeb!important;background:#fff!important;color:#24477f!important}
+.history-item:hover{background:#edf3ff!important;border-color:#9db7eb!important}
+.custom-preview-wrap{background:#f8f9fb!important;border-color:#e0e5ed!important}
+.custom-preview-title{background:#f0f3f8!important;border-color:#e0e5ed!important;color:#687386!important}
 .syntax-preview{color:#2457ad}
-footer{background:#fff;border-top-color:#e2e6ed;color:#7b8492}
-@media(max-width:760px){body{background:#f5f7fb}}
+footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7b8492!important}
+@media(max-width:760px){html,body{background:#f5f7fb!important}}
 </style>
