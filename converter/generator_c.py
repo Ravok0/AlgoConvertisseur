@@ -1314,7 +1314,7 @@ def _generate_c_without_functions(algorithm):
                     message = escape_c_string(raw_message)
                     # Un texte qui se termine par un espace est traité comme
                     # une invite : il reste sur la même ligne que la saisie.
-                    line_ending = "" if raw_message.endswith((" ", "\\t")) else r"\\n"
+                    line_ending = "" if raw_message.endswith((" ", "\t")) else r"\n"
                     output.append(f'{indent}printf("{message}{line_ending}");')
 
                 elif (
