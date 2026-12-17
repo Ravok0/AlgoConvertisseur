@@ -85,7 +85,7 @@ Fin
     print("[OK] Comparaisons de chaînes et accents préservés.")
 
     for expression in ("5 / 0", "12 DIV 0", "5 / (0)"):
-        invalid_division = f"Algorithme DivisionZero\nDébut\nvaleur ← {expression}\nFin"
+        invalid_division = f"Algorithme DivisionZero\nVariables valeur : entier\nDébut\nvaleur ← {expression}\nFin"
         try:
             generate_c(invalid_division)
         except ValueError as error:
