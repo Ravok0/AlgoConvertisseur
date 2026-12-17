@@ -31,6 +31,7 @@ TESTS = [
     "test_logique_comparaisons_selon.py",
     "test_audit_global.py",
     "test_interface.py",
+    "test_securite_serveur.py",
 ]
 
 
