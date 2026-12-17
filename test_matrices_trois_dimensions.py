@@ -25,7 +25,7 @@ def compile_and_run(algorithm):
         )
         if compilation.returncode != 0:
             raise AssertionError(
-                "Compilation C échouée :\\n" + compilation.stderr
+                "Compilation C échouée :\n" + compilation.stderr
             )
 
         return subprocess.run(
@@ -33,19 +33,6 @@ def compile_and_run(algorithm):
             capture_output=True,
             text=True
         )
-
-
-def verifier_indice_invalide(titre, algorithm):
-    result = compile_and_run(algorithm)
-
-    if result.returncode != 0 and "Indice hors limites" in result.stderr:
-        print(f"[OK] {titre} : indice invalide bloqué.")
-        return True
-
-    print(f"[ECHEC] {titre} : indice invalide non bloqué.")
-    print(result.stdout)
-    print(result.stderr)
-    return False
 
 
 def main():
@@ -99,7 +86,7 @@ Fin
         return 1
     print("[OK] Les trois dimensions sont traduites sans vérification ajoutée.")
 
-    print("\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT PRETS.")
+    print("\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT REUSSIS.")
     return 0
 
 
