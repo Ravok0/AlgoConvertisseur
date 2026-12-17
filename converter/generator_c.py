@@ -494,10 +494,7 @@ def _generate_c_without_functions(algorithm):
                     raise ValueError(
                         f"Indice non entier pour le tableau {name} : {raw_index}"
                     )
-                translated_index = (
-                    f'verifier_indice(({translate_expression(raw_index)}), '
-                    f'{lower_bound}, {upper_bound}, "{name}")'
-                )
+                translated_index = translate_expression(raw_index)
 
             offset = lower_bound
             if offset != 0:
@@ -914,11 +911,6 @@ def _generate_c_without_functions(algorithm):
                         step_name += "_"
                     output.append(f"{indent}int {step_name} = {step};")
                     output.append(
-                        f'{indent}if ({step_name} == 0) {{ '
-                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\n"); '
-                        "exit(EXIT_FAILURE); }"
-                    )
-                    output.append(
                         f"{indent}for ({variable} = {start}; "
                         f"({step_name} > 0 ? {variable} <= {end} : "
                         f"{variable} >= {end}); "
@@ -1083,38 +1075,19 @@ def _generate_c_without_functions(algorithm):
                     target = variable
 
                 if c_type == "bool":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
-                    output.append(f"{indent}while ({target} != 0 && {target} != 1) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Saisir 0 ou 1 pour un booleen.\\n");')
-                    output.append(f'{indent}    if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}        fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}        exit(EXIT_FAILURE);")
-                    output.append(f"{indent}    }}")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "int":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree entiere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "float":
-                    output.append(f'{indent}if (scanf("%f", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree reelle invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%f", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "char":
-                    output.append(f'{indent}if (scanf(" %c", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree caractere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf(" %c", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "string":
@@ -1127,10 +1100,7 @@ def _generate_c_without_functions(algorithm):
                         )
                         output.append(f"{indent}}}")
 
-                    output.append(f"{indent}if (fgets({target}, {STRING_SIZE}, stdin) == NULL) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Lecture de chaine impossible.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f"{indent}fgets({target}, {STRING_SIZE}, stdin);")
                     output.append(f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';')
                     output.append(f"{indent}if (strchr({target}, '\\n') == NULL) {{")
                     output.append(f"{indent}    int caractere;")
@@ -1327,15 +1297,10 @@ def _generate_c_without_functions(algorithm):
         raise ValueError(f"Bloc incomplet : {stop}")
 
     # PROGRAMME C FINAL
-    needs_index_helper = any("verifier_indice(" in line for line in generated)
     needs_string_header = any(
         function in line
         for line in generated
         for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
-    )
-    needs_stdlib_header = needs_index_helper or any(
-        "exit(" in line or "EXIT_FAILURE" in line
-        for line in generated
     )
     needs_concat_helper = any("concatener(" in line for line in generated)
     needs_numeric_helpers = any(
@@ -1352,8 +1317,6 @@ def _generate_c_without_functions(algorithm):
     code = ["#include <stdio.h>"]
     if needs_string_header:
         code.append("#include <string.h>")
-    if needs_stdlib_header:
-        code.append("#include <stdlib.h>")
     if needs_math_header:
         code.append("#include <math.h>")
     code.append("")
@@ -1380,18 +1343,6 @@ def _generate_c_without_functions(algorithm):
             "}",
             "static float algo_reel(double valeur) {",
             "    return (float)valeur;",
-            "}",
-            "",
-        ])
-
-    if needs_index_helper:
-        code.extend([
-            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-            "    if (indice < minimum || indice > maximum) {",
-            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-            "        exit(EXIT_FAILURE);",
-            "    }",
-            "    return indice;",
             "}",
             "",
         ])
@@ -2110,7 +2061,6 @@ def generate_c(algorithm):
 
     main_body = main_lines_c[main_start:]
     all_generated = generated_functions + main_body
-    needs_index_helper = any("verifier_indice(" in line for line in all_generated)
     needs_string_header = any(
         function in line
         for line in all_generated
@@ -2127,16 +2077,10 @@ def generate_c(algorithm):
         for line in all_generated
         for function in ("fabs(", "sqrt(", "algo_arrondir(")
     )
-    needs_stdlib_header = needs_index_helper or any(
-        "exit(" in line or "EXIT_FAILURE" in line
-        for line in all_generated
-    )
 
     final_code = ["#include <stdio.h>"]
     if needs_string_header:
         final_code.append("#include <string.h>")
-    if needs_stdlib_header:
-        final_code.append("#include <stdlib.h>")
     if needs_math_header:
         final_code.append("#include <math.h>")
     final_code.append("")
@@ -2163,18 +2107,6 @@ def generate_c(algorithm):
             "}",
             "static float algo_reel(double valeur) {",
             "    return (float)valeur;",
-            "}",
-            "",
-        ])
-
-    if needs_index_helper:
-        final_code.extend([
-            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-            "    if (indice < minimum || indice > maximum) {",
-            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-            "        exit(EXIT_FAILURE);",
-            "    }",
-            "    return indice;",
             "}",
             "",
         ])
