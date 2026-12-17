@@ -121,11 +121,11 @@ def translate_expression(expression):
 
 
 def escape_c_string(value):
-    """Prépare une chaîne pour son utilisation dans le code C."""
-    value = remove_accents(value)
+    """Échappe une chaîne C en préservant les caractères accentués."""
     value = value.replace("\\", "\\\\")
     value = value.replace('"', '\\"')
     value = value.replace("\n", "\\n")
+    value = value.replace("\r", "\\r")
     value = value.replace("\t", "\\t")
     return value
 
@@ -586,8 +586,10 @@ def _generate_c_without_functions(algorithm):
                 raise ValueError(f"Variable inconnue : {name}")
 
     def translate_full_expression(expression, allow_procedures=False):
+        reject_constant_division_by_zero(expression)
         validate_function_calls(expression, allow_procedures=allow_procedures, array_info=array_info)
         validate_expression_variables(expression)
+        expression = translate_string_comparisons(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
         return expression
@@ -677,6 +679,138 @@ def _generate_c_without_functions(algorithm):
             return inferred_types[0]
 
         return None
+
+    def strip_outer_parentheses(value):
+        value = value.strip()
+        while value.startswith("(") and value.endswith(")"):
+            depth = 0
+            quote = None
+            escaped = False
+            closes_at_end = False
+            for position, char in enumerate(value):
+                if quote:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\\\":
+                        escaped = True
+                    elif char == quote:
+                        quote = None
+                    continue
+                if char in ('"', "'"):
+                    quote = char
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                    if depth == 0:
+                        closes_at_end = position == len(value) - 1
+                        break
+            if not closes_at_end:
+                break
+            value = value[1:-1].strip()
+        return value
+
+    def split_top_level_comparison(value):
+        depth = 0
+        bracket_depth = 0
+        quote = None
+        escaped = False
+        index = 0
+        operators = ("<>", "!=", "==", "<=", ">=", "=", "<", ">")
+        while index < len(value):
+            char = value[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                index += 1
+                continue
+            if char in ('"', "'"):
+                quote = char
+                index += 1
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+            elif depth == 0 and bracket_depth == 0:
+                operator = next(
+                    (candidate for candidate in operators if value.startswith(candidate, index)),
+                    None
+                )
+                if operator:
+                    # Ne pas confondre l'affectation/comparaison avec <=, >=, != ou ==.
+                    if operator == "=" and (
+                        (index > 0 and value[index - 1] in "<>=!")
+                        or (index + 1 < len(value) and value[index + 1] == "=")
+                    ):
+                        index += 1
+                        continue
+                    return value[:index].strip(), operator, value[index + len(operator):].strip()
+            index += 1
+        return None
+
+    def translate_string_comparisons(expression):
+        """Utilise strcmp lorsque les deux opérandes comparées sont des chaînes."""
+        expression = expression.strip()
+        wrapped = strip_outer_parentheses(expression)
+        if wrapped != expression:
+            return f"({translate_string_comparisons(wrapped)})"
+
+        negated = re.fullmatch(r"(?i)(NON|!)\\s*\\((.*)\\)", expression)
+        if negated:
+            return f"!({translate_string_comparisons(negated.group(2))})"
+
+        comparison = split_top_level_comparison(expression)
+        if not comparison:
+            return expression
+
+        left, operator, right = comparison
+        left_value = strip_outer_parentheses(left)
+        right_value = strip_outer_parentheses(right)
+
+        def operand_type(value):
+            if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+                return "string"
+            known = get_value_type(value)
+            if known:
+                return known
+            try:
+                return infer_constant(value)[0]
+            except ValueError:
+                return None
+
+        if operand_type(left_value) == "string" and operand_type(right_value) == "string":
+            c_operator = "!=" if operator in ("<>", "!=") else "=="
+            c_left = translate_array_indices(translate_expression(left))
+            c_right = translate_array_indices(translate_expression(right))
+            return f"strcmp({c_left}, {c_right}) {c_operator} 0"
+
+        return expression
+
+    def reject_constant_division_by_zero(expression):
+        """Refuse les dénominateurs littéraux nuls sans ajouter de garde au C généré."""
+        code_only = re.sub(
+            r'"(?:\\\\.|[^"\\\\])*"|\\'(?:\\\\.|[^\\'\\\\])*\\'',
+            " ",
+            expression
+        )
+        if re.search(
+            r"(?:/|\\bDIV\\b)\\s*\\(*\\s*0+(?:\\.0+)?\\s*\\)*"
+            r"(?=$|[+*/%<>=)&|\\-])",
+            code_only,
+            re.IGNORECASE
+        ):
+            raise ValueError(
+                f"Division par zéro détectée dans l'expression : {expression}"
+            )
 
     # État de lecture : scanf laisse généralement le retour à la ligne
     # dans le tampon. On le nettoie avant le prochain fgets.
