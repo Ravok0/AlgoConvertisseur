@@ -59,6 +59,9 @@ Début
     Si texte <> "Thé" Alors
         Ecrire(egal)
     FinSi
+    Si texte < "Thé" Alors
+        Ecrire("ordre")
+    FinSi
 Fin
 """
     try:
@@ -66,10 +69,15 @@ Fin
     except Exception as error:
         print(f"ECHEC : comparaison de chaînes impossible : {error}")
         return 1
-    if 'strcmp(texte, "Café") == 0' not in comparison_c:
-        print("ECHEC : une comparaison de chaînes doit utiliser strcmp.")
-        print(comparison_c)
-        return 1
+    for fragment in (
+        'strcmp(texte, "Café") == 0',
+        'strcmp(texte, "Thé") != 0',
+        'strcmp(texte, "Thé") < 0',
+    ):
+        if fragment not in comparison_c:
+            print(f"ECHEC : comparaison de chaînes attendue absente : {fragment}")
+            print(comparison_c)
+            return 1
     if '"oui é\\n"' not in comparison_c:
         print("ECHEC : les accents des chaînes doivent être conservés.")
         print(comparison_c)
