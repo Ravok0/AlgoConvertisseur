@@ -20,6 +20,10 @@ STATIC_FILES = {
     "/logo.svg": (ROOT / "logo.svg", "image/svg+xml"),
     "/captures/traducteur.svg": (ROOT / "captures" / "traducteur.svg", "image/svg+xml"),
     "/captures/exemples.svg": (ROOT / "captures" / "exemples.svg", "image/svg+xml"),
+    "/captures/guide-1-ecrire.svg": (ROOT / "captures" / "guide-1-ecrire.svg", "image/svg+xml"),
+    "/captures/guide-2-traduire.svg": (ROOT / "captures" / "guide-2-traduire.svg", "image/svg+xml"),
+    "/captures/guide-3-resultat.svg": (ROOT / "captures" / "guide-3-resultat.svg", "image/svg+xml"),
+    "/captures/guide-4-copier.svg": (ROOT / "captures" / "guide-4-copier.svg", "image/svg+xml"),
 }
 
 
