@@ -247,7 +247,7 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 #builtInList .example-card pre,#customList .example-card pre{max-height:190px}
 @media(max-width:720px){.example-grid{grid-template-columns:1fr;gap:12px}.course-side{padding:22px 18px}.example-card{padding:17px!important}.content-page>h2{font-size:20px}}
 </style>
-</head><body>
+<style id="guide-image-error-style">#guideLightbox .guide-image-error{margin:12px 18px;padding:14px;border-radius:9px;background:#fff1f0;color:#a12b25;font:14px Arial,sans-serif}#guideLightbox .guide-image-error[hidden]{display:none!important}</style></head><body>
 <header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
 <main>
 <section id="translator" class="page active">
@@ -331,7 +331,7 @@ Fin</pre><p>Les paramètres permettent de transmettre des informations et de ré
 <article class="lesson" id="lesson-practice"><h2>9. Exercices pour pratiquer</h2><ol><li>Écris un algorithme qui affiche ton prénom.</li><li>Demande deux nombres et affiche leur somme.</li><li>Indique si un nombre est pair ou impair.</li><li>Affiche la table de multiplication d’un nombre.</li><li>Calcule la moyenne de cinq notes stockées dans un tableau.</li></ol><p>Essaie de résoudre chaque exercice seul, puis compare ta méthode aux exemples intégrés.</p></article>
 </div></div></section>
 </main><footer>AlgoConvertisseur — Un outil pour apprendre les algorithmes et le langage C.</footer>
-<div id="guideLightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Capture du tutoriel en plein écran"><div class="guide-lightbox-panel"><button type="button" class="guide-lightbox-close" aria-label="Fermer">&times;</button><img alt=""></div></div>
+<div id="guideLightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Capture du tutoriel en plein écran"><div class="guide-lightbox-panel"><button type="button" class="guide-lightbox-close" aria-label="Fermer">&times;</button><img alt=""><p class="guide-image-error" hidden>Impossible de charger cette capture. Vérifie que le site est bien à jour.</p></div></div>
 <script>
 const samples={
 parity:{name:"Pair ou impair",description:"Utiliser une condition Si / Sinon.",code:"Algorithme Parite\nVariables n : entier\nDébut\n    Ecrire(\"Entrez un nombre : \")\n    Lire(n)\n    Si n mod 2 = 0 Alors\n        Ecrire(\"Pair\")\n    Sinon\n        Ecrire(\"Impair\")\n    FinSi\nFin"},
@@ -385,11 +385,20 @@ document.querySelectorAll(".lesson pre, .content-page pre").forEach(pre=>{const 
 const guideLightbox=document.getElementById("guideLightbox");
 const guideLightboxImage=guideLightbox.querySelector("img");
 function openGuideImage(img){
-  const source=img.getAttribute("src");
+  const source=img.currentSrc||img.src||img.getAttribute("src");
   if(!source)return;
-  guideLightboxImage.removeAttribute("src");
+  guideLightboxImage.src="";
   guideLightboxImage.alt=img.alt||"Capture du tutoriel";
-  guideLightboxImage.src=new URL(source,document.baseURI).href;
+  guideLightboxImage.style.display="block";
+  guideLightboxImage.onerror=()=>{
+    guideLightboxImage.style.display="none";
+    const error=guideLightbox.querySelector(".guide-image-error");
+    if(error)error.hidden=false;
+  };
+  const error=guideLightbox.querySelector(".guide-image-error");
+  if(error)error.hidden=true;
+  guideLightboxImage.onload=()=>{guideLightboxImage.style.display="block"};
+  guideLightboxImage.src=source;
   guideLightbox.classList.add("open");
   guideLightbox.setAttribute("aria-hidden","false");
   document.body.classList.add("lightbox-open");
