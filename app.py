@@ -1,17 +1,24 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from threading import Lock
 import json
 import os
 import re
+import time
 
 from converter.generator_c import generate_c
 
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "interface"
-HOST = "0.0.0.0"
+HOST = os.environ.get("HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8000"))
-MAX_BODY_SIZE = 1_000_000
+MAX_BODY_SIZE = 100_000
+MAX_ALGORITHM_LINES = 5_000
+RATE_LIMIT_REQUESTS = 30
+RATE_LIMIT_WINDOW_SECONDS = 60
+RATE_LIMIT_LOCK = Lock()
+REQUEST_HISTORY = {}
 
 STATIC_FILES = {
     "/": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
@@ -25,6 +32,35 @@ STATIC_FILES = {
     "/captures/guide-3-resultat.svg": (ROOT / "captures" / "guide-3-resultat.svg", "image/svg+xml"),
     "/captures/guide-4-copier.svg": (ROOT / "captures" / "guide-4-copier.svg", "image/svg+xml"),
 }
+
+
+def is_rate_limited(client_ip, now=None):
+    """Limite les traductions par adresse IP sur une fenêtre glissante."""
+    current_time = time.monotonic() if now is None else now
+    cutoff = current_time - RATE_LIMIT_WINDOW_SECONDS
+    with RATE_LIMIT_LOCK:
+        recent = [
+            timestamp
+            for timestamp in REQUEST_HISTORY.get(client_ip, [])
+            if timestamp > cutoff
+        ]
+        if len(recent) >= RATE_LIMIT_REQUESTS:
+            REQUEST_HISTORY[client_ip] = recent
+            return True
+        recent.append(current_time)
+        REQUEST_HISTORY[client_ip] = recent
+        if len(REQUEST_HISTORY) > 2_048:
+            for ip in list(REQUEST_HISTORY):
+                kept = [
+                    timestamp
+                    for timestamp in REQUEST_HISTORY[ip]
+                    if timestamp > cutoff
+                ]
+                if kept:
+                    REQUEST_HISTORY[ip] = kept
+                else:
+                    del REQUEST_HISTORY[ip]
+        return False
 
 
 class AlgoConverterHandler(BaseHTTPRequestHandler):
@@ -86,7 +122,14 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != "/api/translate":
             self._send(404, json.dumps({"error": "Route inconnue."}))
             return
+        if is_rate_limited(self.client_address[0]):
+            self._send(429, json.dumps({
+                "error": "Trop de demandes en peu de temps. Attends une minute avant de réessayer."
+            }))
+            return
+
         try:
+            self.connection.settimeout(10)
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
                 self._send(400, json.dumps({"error": "La requête est vide."}))
@@ -99,6 +142,11 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
             algorithm = payload.get("algorithm", "") if isinstance(payload, dict) else ""
             if not isinstance(algorithm, str) or not algorithm.strip():
                 self._send(400, json.dumps({"error": "Écris ou ouvre un algorithme avant de traduire."}))
+                return
+            if len(algorithm.splitlines()) > MAX_ALGORITHM_LINES:
+                self._send(413, json.dumps({
+                    "error": f"L'algorithme dépasse la limite de {MAX_ALGORITHM_LINES} lignes."
+                }, ensure_ascii=False))
                 return
 
             code = generate_c(algorithm)
