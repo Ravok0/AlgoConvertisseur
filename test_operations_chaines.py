@@ -77,7 +77,7 @@ Fin
     print("[OK] Comparaisons de chaînes et accents préservés.")
 
     for expression in ("5 / 0", "12 DIV 0", "5 / (0)"):
-        invalid_division = f"Algorithme DivisionZero\\nDébut\\nvaleur ← {expression}\\nFin"
+        invalid_division = f"Algorithme DivisionZero\nDébut\nvaleur ← {expression}\nFin"
         try:
             generate_c(invalid_division)
         except ValueError as error:
@@ -125,6 +125,35 @@ Fin
             print(f"ECHEC : sortie incorrecte. Attendu : {expected}, obtenu : {actual}")
             return 1
         print("[OK] Compilation C et exécution : résultats corrects.")
+
+        comparison_file = Path("programme_test_comparaison_chaines.c")
+        comparison_file.write_text(comparison_c, encoding="utf-8")
+        comparison_executable = Path(
+            "programme_test_comparaison_chaines.exe"
+            if sys.platform == "win32"
+            else "programme_test_comparaison_chaines"
+        )
+        comparison_compiled = subprocess.run(
+            [gcc, str(comparison_file), "-o", str(comparison_executable)],
+            capture_output=True,
+            text=True,
+        )
+        if comparison_compiled.returncode:
+            print("ECHEC : compilation de la comparaison de chaînes impossible.")
+            print(comparison_compiled.stderr)
+            print(comparison_c)
+            return 1
+        comparison_run = subprocess.run(
+            [str(comparison_executable.resolve())],
+            capture_output=True,
+            text=True,
+        )
+        if comparison_run.returncode or comparison_run.stdout.splitlines() != ["oui é", "1"]:
+            print("ECHEC : comparaison de chaînes ou accent incorrect.")
+            print(comparison_run.stdout)
+            print(comparison_run.stderr)
+            return 1
+        print("[OK] strcmp et caractères accentués compilent et s'exécutent correctement.")
 
     invalid = [
         (
