@@ -1310,8 +1310,12 @@ def _generate_c_without_functions(algorithm):
                 value = match.group(1).strip()
 
                 if value.startswith('"') and value.endswith('"'):
-                    message = escape_c_string(value[1:-1])
-                    output.append(f'{indent}printf("{message}\\n");')
+                    raw_message = value[1:-1]
+                    message = escape_c_string(raw_message)
+                    # Un texte qui se termine par un espace est traité comme
+                    # une invite : il reste sur la même ligne que la saisie.
+                    line_ending = "" if raw_message.endswith((" ", "\\t")) else r"\\n"
+                    output.append(f'{indent}printf("{message}{line_ending}");')
 
                 elif (
                     value.startswith("'")
