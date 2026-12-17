@@ -80,6 +80,27 @@ Fin
             raise AssertionError(f"Sortie Lire/Ecrire incorrecte : {executed.stdout!r}")
         print("[OK] Lire/Ecrire gère une phrase contenant des espaces.")
 
+    prompt_source = """
+Algorithme AuditInvite
+Variables
+    nombre : entier
+Début
+    Ecrire("Entrez un nombre : ")
+    Lire(nombre)
+    Ecrire(nombre)
+Fin
+"""
+    prompt_generated = generate_c(prompt_source)
+    if 'printf("Entrez un nombre : ");' not in prompt_generated:
+        raise AssertionError("Une invite terminée par un espace ne doit pas ajouter de saut de ligne.")
+    if 'printf("Entrez un nombre : \\n");' in prompt_generated:
+        raise AssertionError("Un saut de ligne est encore ajouté après l'invite.")
+    if shutil.which("gcc"):
+        prompt_run, _ = compile_and_run(prompt_source, "audit_invite", "8\\n")
+        if prompt_run.returncode != 0 or prompt_run.stdout != "Entrez un nombre : 8\\n":
+            raise AssertionError(f"Invite de saisie mal affichée : {prompt_run.stdout!r}")
+        print("[OK] Les invites terminées par un espace restent sur la même ligne que la saisie.")
+
 
     procedure_source = """
 Procédure SaisirDansProcedure()
