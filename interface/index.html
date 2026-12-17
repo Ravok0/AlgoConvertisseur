@@ -104,6 +104,38 @@ footer{padding:18px max(calc((100% - 1460px)/2),4%);font-size:12px}
 #guideLightbox .guide-lightbox-close{position:absolute;right:22px;top:22px;z-index:1;display:grid;place-items:center;width:38px;height:38px;border:1px solid #dfe6f1;border-radius:10px;background:#fff;color:#26364d;font-size:22px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.12)}
 @media(max-width:760px){#help .lesson{padding:17px}#help .lesson-nav{grid-template-columns:repeat(2,minmax(0,1fr))}#help .lesson-nav button{padding:10px;font-size:11px!important}#guideLightbox{padding:12px}#guideLightbox .guide-lightbox-panel{padding:8px}}
 </style>
+
+<style id="unified-pages-and-fullscreen">
+/* Même finition en cartes sur les quatre rubriques */
+.page.active{animation:pageEnter .22s ease both}
+@keyframes pageEnter{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+#translator .notice,#translator .intro,#translator .editor-grid,#translator .status-line{border-radius:14px}
+#translator .notice{padding:15px 18px;margin-bottom:20px;box-shadow:0 4px 14px rgba(34,66,120,.035)}
+#translator .intro{padding:20px 22px;margin-bottom:15px;background:linear-gradient(145deg,#fff,#f9fbff);border:1px solid #dfe6f1;box-shadow:0 4px 15px rgba(34,66,120,.04)}
+#translator .editor-grid{gap:16px}
+#translator .pane{overflow:hidden;border-radius:13px!important}
+#translator .status-line{padding:14px 16px;margin-top:14px;background:#fff;border:1px solid #dfe6f1;box-shadow:0 4px 14px rgba(34,66,120,.035)}
+#examples.content-page,#learn.content-page,#help.content-page{padding:26px;border:1px solid #dfe6f1;border-radius:16px;background:linear-gradient(145deg,#fff 0%,#f9fbff 100%)!important;box-shadow:0 7px 22px rgba(34,66,120,.045)}
+#examples .section-head{padding:2px 0 17px;border-bottom:1px solid #e8edf5;margin-bottom:18px}
+#examples #customEditor{border-radius:13px!important}
+#learn>h1,#help>h1,#examples h1{margin-top:0}
+#learn>p,#help>p,#examples .section-head p{color:#667085;line-height:1.7}
+#help .lesson-list{margin-top:20px}
+#help .lesson-nav{display:grid;align-content:start}
+#help .lesson{min-height:250px}
+#help .guide-shot-wrap{position:relative;overflow:hidden;border:1px solid #e1e7f0;border-radius:10px;background:#f4f7fc}
+#help .guide-shot{display:block;width:100%;height:auto;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#help .guide-shot-zoom{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #d5dfed;border-radius:9px;background:rgba(255,255,255,.97);color:#2457ad;cursor:pointer;font:650 12px Arial,sans-serif;box-shadow:0 3px 12px rgba(20,45,85,.14);transition:transform .18s,background .18s,box-shadow .18s}
+#help .guide-shot-zoom:hover{transform:translateY(-2px);background:#edf3fd;box-shadow:0 6px 16px rgba(20,45,85,.17)}
+#help .guide-shot-zoom svg{width:16px;height:16px;flex:none}
+#guideLightbox{position:fixed!important;inset:0!important;z-index:100000!important;display:none!important;align-items:center!important;justify-content:center!important;padding:24px!important;background:rgba(9,18,35,.88)!important;backdrop-filter:blur(5px)}
+#guideLightbox.open{display:flex!important}
+#guideLightbox .guide-lightbox-panel{position:relative!important;display:flex;align-items:center;justify-content:center;max-width:96vw!important;max-height:94vh!important;width:auto!important;height:auto!important;padding:12px!important;border:1px solid rgba(255,255,255,.3)!important;border-radius:14px!important;background:#fff!important;box-shadow:0 25px 80px rgba(0,0,0,.4)!important}
+#guideLightbox img{display:block!important;visibility:visible!important;opacity:1!important;max-width:calc(96vw - 24px)!important;max-height:calc(94vh - 24px)!important;width:auto!important;height:auto!important;object-fit:contain!important;border-radius:7px!important}
+#guideLightbox .guide-lightbox-close{position:absolute!important;right:18px!important;top:18px!important;z-index:2!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;border:1px solid #dfe6f1!important;border-radius:10px!important;background:#fff!important;color:#26364d!important;font-size:25px!important;cursor:pointer!important;box-shadow:0 3px 12px rgba(0,0,0,.2)!important}
+body.lightbox-open{overflow:hidden!important}
+@media(max-width:760px){#examples.content-page,#learn.content-page,#help.content-page{padding:16px;border-radius:12px}#translator .intro{padding:16px}#guideLightbox{padding:8px!important}#guideLightbox .guide-lightbox-panel{max-width:99vw!important;max-height:96vh!important;padding:6px!important}#guideLightbox img{max-width:calc(99vw - 12px)!important;max-height:calc(96vh - 12px)!important}#help .guide-shot-zoom{padding:8px 10px}}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
 <main>
@@ -237,44 +269,47 @@ $("saveExample").addEventListener("click",()=>{const name=$("customName").value.
 document.querySelectorAll("[data-lesson]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-lesson]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".lesson").forEach(x=>x.classList.toggle("active",x.id==="lesson-"+b.dataset.lesson))}));
 document.querySelectorAll(".lesson pre, .content-page pre").forEach(pre=>{const language=pre.dataset.language==="c"||pre.classList.contains("c-code")?"c":"algo";pre.innerHTML=paint(pre.textContent,language)});
 
-/* Agrandissement des captures du tutoriel */
+/* Ouverture fiable des captures du guide en plein écran */
+const guideLightbox=document.getElementById("guideLightbox");
+const guideLightboxImage=guideLightbox.querySelector("img");
+function openGuideImage(img){
+  const source=img.getAttribute("src");
+  if(!source)return;
+  guideLightboxImage.removeAttribute("src");
+  guideLightboxImage.alt=img.alt||"Capture du tutoriel";
+  guideLightboxImage.src=new URL(source,document.baseURI).href;
+  guideLightbox.classList.add("open");
+  guideLightbox.setAttribute("aria-hidden","false");
+  document.body.classList.add("lightbox-open");
+}
+function closeGuideImage(){
+  guideLightbox.classList.remove("open");
+  guideLightbox.setAttribute("aria-hidden","true");
+  guideLightboxImage.removeAttribute("src");
+  document.body.classList.remove("lightbox-open");
+}
 document.querySelectorAll("#help .guide-shot").forEach(img=>{
   const wrap=document.createElement("div");
   wrap.className="guide-shot-wrap";
   img.parentNode.insertBefore(wrap,img);
   wrap.appendChild(img);
-  const zoom=document.createElement("button");
-  zoom.type="button";
-  zoom.className="guide-shot-zoom";
-  zoom.setAttribute("aria-label","Agrandir la capture");
-  zoom.title="Agrandir l’image";
-  zoom.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"></path></svg>';
-  wrap.appendChild(zoom);
-  zoom.addEventListener("click",()=>{
-    const overlay=document.getElementById("guideLightbox");
-    const large=overlay.querySelector("img");
-    large.src=img.src;
-    large.alt=img.alt;
-    overlay.classList.add("open");
-    overlay.setAttribute("aria-hidden","false");
-    document.body.style.overflow="hidden";
-  });
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="guide-shot-zoom";
+  button.setAttribute("aria-label","Plein écran");
+  button.title="Plein écran";
+  button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg><span>Plein écran</span>';
+  wrap.appendChild(button);
+  button.addEventListener("click",()=>openGuideImage(img));
 });
-const guideLightbox=document.createElement("div");
-guideLightbox.id="guideLightbox";
-guideLightbox.setAttribute("role","dialog");
-guideLightbox.setAttribute("aria-modal","true");
-guideLightbox.setAttribute("aria-label","Capture du tutoriel agrandie");
-guideLightbox.setAttribute("aria-hidden","true");
-guideLightbox.innerHTML='<div class="guide-lightbox-panel"><button type="button" class="guide-lightbox-close" aria-label="Fermer">&times;</button><img alt="" src=""></div>';
-document.body.appendChild(guideLightbox);
-function closeGuideLightbox(){guideLightbox.classList.remove("open");guideLightbox.setAttribute("aria-hidden","true");document.body.style.overflow=""}
-guideLightbox.querySelector(".guide-lightbox-close").addEventListener("click",closeGuideLightbox);
-guideLightbox.addEventListener("click",event=>{if(event.target===guideLightbox)closeGuideLightbox()});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightbox.classList.contains("open"))closeGuideLightbox()});
+guideLightbox.querySelector(".guide-lightbox-close").addEventListener("click",closeGuideImage);
+guideLightbox.addEventListener("click",event=>{if(event.target===guideLightbox)closeGuideImage()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightbox.classList.contains("open"))closeGuideImage()});
+
 
 renderBuiltins();renderCustom();renderHistory();algorithm.value=samples.parity.code;syncEditor();showCode("// Le code C apparaîtra ici.");
-</script></body></html>
+</script><div id="guideLightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Capture du tutoriel en plein écran"><div class="guide-lightbox-panel"><button type="button" class="guide-lightbox-close" aria-label="Fermer">&times;</button><img alt=""></div></div>
+</body></html>
 <style>
 /* Logo de marque et favicon plus lisibles */
 .brand-logo{width:48px;height:48px;object-fit:contain;border-radius:10px;background:#03091f;border:1px solid #17284e;box-shadow:0 2px 7px rgba(3,9,31,.14);padding:1px}
