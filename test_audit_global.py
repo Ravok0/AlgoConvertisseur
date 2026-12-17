@@ -61,12 +61,14 @@ Début
 Fin
 """
     generated = generate_c(io_source)
-    for fragment in ('scanf("%d", &nombre) != 1', 'scanf("%f", &prix) != 1',
-                     'scanf(" %c", &lettre) != 1', 'fgets(phrase, 256, stdin) == NULL',
-                     'exit(EXIT_FAILURE)'):
+    for fragment in ('scanf("%d", &nombre);', 'scanf("%f", &prix);',
+                     'scanf(" %c", &lettre);', 'fgets(phrase, 256, stdin);'):
         if fragment not in generated:
-            raise AssertionError(f"Contrôle de saisie absent : {fragment}")
-    print("[OK] Lire vérifie les saisies numériques, caractères et chaînes.")
+            raise AssertionError(f"Traduction directe absente : {fragment}")
+    for fragment in ("Entree entiere invalide", "EXIT_FAILURE", "exit("):
+        if fragment in generated:
+            raise AssertionError(f"Contrôle automatique non demandé : {fragment}")
+    print("[OK] Lire produit des appels directs scanf/fgets, sans garde ajoutée.")
 
     if shutil.which("gcc"):
         executed, _ = compile_and_run(io_source, "audit_entrees_sorties",
@@ -78,10 +80,27 @@ Fin
             raise AssertionError(f"Sortie Lire/Ecrire incorrecte : {executed.stdout!r}")
         print("[OK] Lire/Ecrire gère une phrase contenant des espaces.")
 
-        invalid_run, _ = compile_and_run(io_source, "audit_entree_invalide", "pas-un-entier\n")
-        if invalid_run.returncode == 0 or "Entree entiere invalide" not in invalid_run.stderr:
-            raise AssertionError("Une saisie entière invalide n'a pas été arrêtée proprement.")
-        print("[OK] Une saisie numérique invalide est détectée.")
+    prompt_source = """
+Algorithme AuditInvite
+Variables
+    nombre : entier
+Début
+    Ecrire("Entrez un nombre : ")
+    Lire(nombre)
+    Ecrire(nombre)
+Fin
+"""
+    prompt_generated = generate_c(prompt_source)
+    if 'printf("Entrez un nombre : ");' not in prompt_generated:
+        raise AssertionError("Une invite terminée par un espace ne doit pas ajouter de saut de ligne.")
+    if 'printf("Entrez un nombre : \\n");' in prompt_generated:
+        raise AssertionError("Un saut de ligne est encore ajouté après l'invite.")
+    if shutil.which("gcc"):
+        prompt_run, _ = compile_and_run(prompt_source, "audit_invite", "8\n")
+        if prompt_run.returncode != 0 or prompt_run.stdout.splitlines() != ["Entrez un nombre : 8"]:
+            raise AssertionError(f"Invite de saisie mal affichée : {prompt_run.stdout!r}")
+        print("[OK] Les invites terminées par un espace restent sur la même ligne que la saisie.")
+
 
     procedure_source = """
 Procédure SaisirDansProcedure()
@@ -99,11 +118,11 @@ Fin
 """
     if shutil.which("gcc"):
         procedure_run, procedure_c = compile_and_run(
-            procedure_source, "audit_lire_procedure", "invalide\n"
+            procedure_source, "audit_lire_procedure", "17\n"
         )
-        if "return 1;" in procedure_c or procedure_run.returncode == 0:
-            raise AssertionError("Lire dans une procédure doit utiliser une sortie sûre, pas return 1.")
-        print("[OK] Lire dans une procédure utilise une gestion d'erreur compatible avec void.")
+        if "return 1;" in procedure_c or procedure_run.returncode != 0 or procedure_run.stdout.strip() != "17":
+            raise AssertionError("Lire dans une procédure doit rester une traduction directe.")
+        print("[OK] Lire dans une procédure utilise scanf sans gestion d'erreur ajoutée.")
 
     loop_source = """
 Algorithme AuditBoucles

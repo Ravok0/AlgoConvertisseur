@@ -64,7 +64,7 @@ def main():
             else "programme_test_operations_numeriques"
         )
         compiled = subprocess.run(
-            [gcc, str(c_file), "-o", str(executable)],
+            [gcc, str(c_file), "-o", str(executable), "-lm"],
             capture_output=True,
             text=True,
         )
@@ -136,7 +136,7 @@ Fin
             else "programme_test_operations_numeriques_fonction"
         )
         compiled = subprocess.run(
-            [gcc, str(routine_file), "-o", str(routine_executable)],
+            [gcc, str(routine_file), "-o", str(routine_executable), "-lm"],
             capture_output=True,
             text=True,
         )

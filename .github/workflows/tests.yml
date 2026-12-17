@@ -1,0 +1,27 @@
+name: Tests AlgoConvertisseur
+
+on:
+  push:
+    branches:
+      - main
+      - feature/procedures-expression-engine
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc
+      - name: Lancer la campagne complète
+        run: python test_complet.py

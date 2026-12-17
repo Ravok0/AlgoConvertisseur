@@ -121,11 +121,11 @@ def translate_expression(expression):
 
 
 def escape_c_string(value):
-    """Prépare une chaîne pour son utilisation dans le code C."""
-    value = remove_accents(value)
+    """Échappe une chaîne C en préservant les caractères accentués."""
     value = value.replace("\\", "\\\\")
     value = value.replace('"', '\\"')
     value = value.replace("\n", "\\n")
+    value = value.replace("\r", "\\r")
     value = value.replace("\t", "\\t")
     return value
 
@@ -494,10 +494,7 @@ def _generate_c_without_functions(algorithm):
                     raise ValueError(
                         f"Indice non entier pour le tableau {name} : {raw_index}"
                     )
-                translated_index = (
-                    f'verifier_indice(({translate_expression(raw_index)}), '
-                    f'{lower_bound}, {upper_bound}, "{name}")'
-                )
+                translated_index = translate_expression(raw_index)
 
             offset = lower_bound
             if offset != 0:
@@ -589,8 +586,10 @@ def _generate_c_without_functions(algorithm):
                 raise ValueError(f"Variable inconnue : {name}")
 
     def translate_full_expression(expression, allow_procedures=False):
+        reject_constant_division_by_zero(expression)
         validate_function_calls(expression, allow_procedures=allow_procedures, array_info=array_info)
         validate_expression_variables(expression)
+        expression = translate_string_comparisons(expression)
         expression = translate_expression(expression)
         expression = translate_array_indices(expression)
         return expression
@@ -680,6 +679,189 @@ def _generate_c_without_functions(algorithm):
             return inferred_types[0]
 
         return None
+
+    def strip_outer_parentheses(value):
+        value = value.strip()
+        while value.startswith("(") and value.endswith(")"):
+            depth = 0
+            quote = None
+            escaped = False
+            closes_at_end = False
+            for position, char in enumerate(value):
+                if quote:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\":
+                        escaped = True
+                    elif char == quote:
+                        quote = None
+                    continue
+                if char in ('"', "'"):
+                    quote = char
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                    if depth == 0:
+                        closes_at_end = position == len(value) - 1
+                        break
+            if not closes_at_end:
+                break
+            value = value[1:-1].strip()
+        return value
+
+    def split_top_level_comparison(value):
+        depth = 0
+        bracket_depth = 0
+        quote = None
+        escaped = False
+        index = 0
+        operators = ("<>", "!=", "==", "<=", ">=", "=", "<", ">")
+        while index < len(value):
+            char = value[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                index += 1
+                continue
+            if char in ('"', "'"):
+                quote = char
+                index += 1
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+            elif depth == 0 and bracket_depth == 0:
+                operator = next(
+                    (candidate for candidate in operators if value.startswith(candidate, index)),
+                    None
+                )
+                if operator:
+                    if operator == "=" and (
+                        (index > 0 and value[index - 1] in "<>=!")
+                        or (index + 1 < len(value) and value[index + 1] == "=")
+                    ):
+                        index += 1
+                        continue
+                    return value[:index].strip(), operator, value[index + len(operator):].strip()
+            index += 1
+        return None
+
+    def split_top_level_logical(value):
+        depth = 0
+        bracket_depth = 0
+        quote = None
+        escaped = False
+        index = 0
+        while index < len(value):
+            char = value[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                index += 1
+                continue
+            if char in ('"', "'"):
+                quote = char
+                index += 1
+                continue
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            elif char == "[":
+                bracket_depth += 1
+            elif char == "]":
+                bracket_depth -= 1
+            elif depth == 0 and bracket_depth == 0:
+                match = re.match(r"(?i)\s+(ET|OU)\s+", value[index:])
+                if match:
+                    return (
+                        value[:index].strip(),
+                        match.group(1).upper(),
+                        value[index + match.end():].strip()
+                    )
+            index += 1
+        return None
+
+    def translate_string_comparisons(expression):
+        """Utilise strcmp lorsque les deux opérandes comparées sont des chaînes."""
+        expression = expression.strip()
+        wrapped = strip_outer_parentheses(expression)
+        if wrapped != expression:
+            return f"({translate_string_comparisons(wrapped)})"
+
+        negated = re.fullmatch(r"(?i)(NON|!)\s*\((.*)\)", expression)
+        if negated:
+            return f"!({translate_string_comparisons(negated.group(2))})"
+
+        logical = split_top_level_logical(expression)
+        if logical:
+            left, operator, right = logical
+            c_operator = "&&" if operator == "ET" else "||"
+            return (
+                f"({translate_string_comparisons(left)}) {c_operator} "
+                f"({translate_string_comparisons(right)})"
+            )
+
+        comparison = split_top_level_comparison(expression)
+        if not comparison:
+            return expression
+
+        left, operator, right = comparison
+        left_value = strip_outer_parentheses(left)
+        right_value = strip_outer_parentheses(right)
+
+        def operand_type(value):
+            if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+                return "string"
+            known = get_value_type(value)
+            if known:
+                return known
+            try:
+                return infer_constant(value)[0]
+            except ValueError:
+                return None
+
+        if operand_type(left_value) == "string" and operand_type(right_value) == "string":
+            c_operator = {
+                "=": "==", "==": "==",
+                "<>": "!=", "!=": "!=",
+                "<": "<", ">": ">", "<=": "<=", ">=": ">=",
+            }[operator]
+            c_left = translate_array_indices(translate_expression(left))
+            c_right = translate_array_indices(translate_expression(right))
+            return f"strcmp({c_left}, {c_right}) {c_operator} 0"
+
+        return expression
+
+    def reject_constant_division_by_zero(expression):
+        """Refuse les dénominateurs littéraux nuls sans ajouter de garde au C généré."""
+        code_only = re.sub(
+            r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+            " ",
+            expression
+        )
+        if re.search(
+            r"(?:/|\bDIV\b)\s*(?:\(\s*[+-]?0+(?:\.0+)?\s*\)|[+-]?0+(?:\.0+)?)(?=$|[\s+*/%<>=)&|\-])",
+            code_only,
+            re.IGNORECASE
+        ):
+            raise ValueError(
+                f"Division par zéro détectée dans l'expression : {expression}"
+            )
 
     # État de lecture : scanf laisse généralement le retour à la ligne
     # dans le tampon. On le nettoie avant le prochain fgets.
@@ -914,11 +1096,6 @@ def _generate_c_without_functions(algorithm):
                         step_name += "_"
                     output.append(f"{indent}int {step_name} = {step};")
                     output.append(
-                        f'{indent}if ({step_name} == 0) {{ '
-                        'fprintf(stderr, "Le pas de Pour ne peut pas être zéro.\\n"); '
-                        "exit(EXIT_FAILURE); }"
-                    )
-                    output.append(
                         f"{indent}for ({variable} = {start}; "
                         f"({step_name} > 0 ? {variable} <= {end} : "
                         f"{variable} >= {end}); "
@@ -1083,38 +1260,19 @@ def _generate_c_without_functions(algorithm):
                     target = variable
 
                 if c_type == "bool":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
-                    output.append(f"{indent}while ({target} != 0 && {target} != 1) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Saisir 0 ou 1 pour un booleen.\\n");')
-                    output.append(f'{indent}    if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}        fprintf(stderr, "Entree booleenne invalide.\\n");')
-                    output.append(f"{indent}        exit(EXIT_FAILURE);")
-                    output.append(f"{indent}    }}")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "int":
-                    output.append(f'{indent}if (scanf("%d", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree entiere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%d", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "float":
-                    output.append(f'{indent}if (scanf("%f", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree reelle invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf("%f", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "char":
-                    output.append(f'{indent}if (scanf(" %c", &{target}) != 1) {{')
-                    output.append(f'{indent}    fprintf(stderr, "Entree caractere invalide.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f'{indent}scanf(" %c", &{target});')
                     input_state["pending_newline"] = True
 
                 elif c_type == "string":
@@ -1127,10 +1285,7 @@ def _generate_c_without_functions(algorithm):
                         )
                         output.append(f"{indent}}}")
 
-                    output.append(f"{indent}if (fgets({target}, {STRING_SIZE}, stdin) == NULL) {{")
-                    output.append(f'{indent}    fprintf(stderr, "Lecture de chaine impossible.\\n");')
-                    output.append(f"{indent}    exit(EXIT_FAILURE);")
-                    output.append(f"{indent}}}")
+                    output.append(f"{indent}fgets({target}, {STRING_SIZE}, stdin);")
                     output.append(f'{indent}{target}[strcspn({target}, "\\n")] = \'\\0\';')
                     output.append(f"{indent}if (strchr({target}, '\\n') == NULL) {{")
                     output.append(f"{indent}    int caractere;")
@@ -1155,8 +1310,12 @@ def _generate_c_without_functions(algorithm):
                 value = match.group(1).strip()
 
                 if value.startswith('"') and value.endswith('"'):
-                    message = escape_c_string(value[1:-1])
-                    output.append(f'{indent}printf("{message}\\n");')
+                    raw_message = value[1:-1]
+                    message = escape_c_string(raw_message)
+                    # Un texte qui se termine par un espace est traité comme
+                    # une invite : il reste sur la même ligne que la saisie.
+                    line_ending = "" if raw_message.endswith((" ", "\t")) else r"\n"
+                    output.append(f'{indent}printf("{message}{line_ending}");')
 
                 elif (
                     value.startswith("'")
@@ -1327,15 +1486,10 @@ def _generate_c_without_functions(algorithm):
         raise ValueError(f"Bloc incomplet : {stop}")
 
     # PROGRAMME C FINAL
-    needs_index_helper = any("verifier_indice(" in line for line in generated)
     needs_string_header = any(
         function in line
         for line in generated
         for function in ("strcspn(", "strchr(", "strcpy(", "strcmp(", "strlen(", "strcat(")
-    )
-    needs_stdlib_header = needs_index_helper or any(
-        "exit(" in line or "EXIT_FAILURE" in line
-        for line in generated
     )
     needs_concat_helper = any("concatener(" in line for line in generated)
     needs_numeric_helpers = any(
@@ -1352,8 +1506,6 @@ def _generate_c_without_functions(algorithm):
     code = ["#include <stdio.h>"]
     if needs_string_header:
         code.append("#include <string.h>")
-    if needs_stdlib_header:
-        code.append("#include <stdlib.h>")
     if needs_math_header:
         code.append("#include <math.h>")
     code.append("")
@@ -1380,18 +1532,6 @@ def _generate_c_without_functions(algorithm):
             "}",
             "static float algo_reel(double valeur) {",
             "    return (float)valeur;",
-            "}",
-            "",
-        ])
-
-    if needs_index_helper:
-        code.extend([
-            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-            "    if (indice < minimum || indice > maximum) {",
-            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-            "        exit(EXIT_FAILURE);",
-            "    }",
-            "    return indice;",
             "}",
             "",
         ])
@@ -2110,7 +2250,6 @@ def generate_c(algorithm):
 
     main_body = main_lines_c[main_start:]
     all_generated = generated_functions + main_body
-    needs_index_helper = any("verifier_indice(" in line for line in all_generated)
     needs_string_header = any(
         function in line
         for line in all_generated
@@ -2127,16 +2266,10 @@ def generate_c(algorithm):
         for line in all_generated
         for function in ("fabs(", "sqrt(", "algo_arrondir(")
     )
-    needs_stdlib_header = needs_index_helper or any(
-        "exit(" in line or "EXIT_FAILURE" in line
-        for line in all_generated
-    )
 
     final_code = ["#include <stdio.h>"]
     if needs_string_header:
         final_code.append("#include <string.h>")
-    if needs_stdlib_header:
-        final_code.append("#include <stdlib.h>")
     if needs_math_header:
         final_code.append("#include <math.h>")
     final_code.append("")
@@ -2163,18 +2296,6 @@ def generate_c(algorithm):
             "}",
             "static float algo_reel(double valeur) {",
             "    return (float)valeur;",
-            "}",
-            "",
-        ])
-
-    if needs_index_helper:
-        final_code.extend([
-            "static int verifier_indice(int indice, int minimum, int maximum, const char *tableau) {",
-            "    if (indice < minimum || indice > maximum) {",
-            '        fprintf(stderr, "Indice hors limites pour le tableau %s : %d (limites %d..%d)\\n", tableau, indice, minimum, maximum);',
-            "        exit(EXIT_FAILURE);",
-            "    }",
-            "    return indice;",
             "}",
             "",
         ])

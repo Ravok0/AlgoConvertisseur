@@ -25,7 +25,7 @@ def compile_and_run(algorithm):
         )
         if compilation.returncode != 0:
             raise AssertionError(
-                "Compilation C échouée :\\n" + compilation.stderr
+                "Compilation C échouée :\n" + compilation.stderr
             )
 
         return subprocess.run(
@@ -33,19 +33,6 @@ def compile_and_run(algorithm):
             capture_output=True,
             text=True
         )
-
-
-def verifier_indice_invalide(titre, algorithm):
-    result = compile_and_run(algorithm)
-
-    if result.returncode != 0 and "Indice hors limites" in result.stderr:
-        print(f"[OK] {titre} : indice invalide bloqué.")
-        return True
-
-    print(f"[ECHEC] {titre} : indice invalide non bloqué.")
-    print(result.stdout)
-    print(result.stderr)
-    return False
 
 
 def main():
@@ -93,63 +80,13 @@ Fin
 
     print("[OK] Remplissage et parcours avec trois boucles Pour.")
 
-    invalid_algorithms = [
-        (
-            "Premier indice hors limites",
-            """
-Algorithme TestIndice1
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 3
-    b ← 1
-    c ← 1
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-        (
-            "Deuxième indice hors limites",
-            """
-Algorithme TestIndice2
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 1
-    b ← 3
-    c ← 1
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-        (
-            "Troisième indice hors limites",
-            """
-Algorithme TestIndice3
-Variables
-    matrice : Tableau[1..2, 1..2, 1..2] d'entiers
-    a, b, c : entier
-Début
-    a ← 1
-    b ← 1
-    c ← 3
-    Écrire(matrice[a, b, c])
-Fin
-"""
-        ),
-    ]
-
-    try:
-        for title, invalid_algorithm in invalid_algorithms:
-            if not verifier_indice_invalide(title, invalid_algorithm):
-                return 1
-    except Exception as error:
-        print(f"[ECHEC] Vérification des limites : {error}")
+    generated = generate_c(algorithm)
+    if "verifier_indice(" in generated or "Indice hors limites" in generated:
+        print("[ECHEC] Un contrôle d'indice a été ajouté au C.")
         return 1
+    print("[OK] Les trois dimensions sont traduites sans vérification ajoutée.")
 
-    print("\\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT PRETS.")
+    print("\nTOUS LES TESTS DES MATRICES A TROIS DIMENSIONS SONT REUSSIS.")
     return 0
 
 
