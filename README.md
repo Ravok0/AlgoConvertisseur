@@ -46,7 +46,7 @@ Le fichier `render.yaml` prépare le déploiement sur Render :
 3. Laisser Render utiliser `python app.py` comme commande de démarrage.
 4. Après attribution du domaine public, définir la variable d'environnement `SITE_URL` avec l'URL HTTPS exacte du site, sans slash final.
 
-Le serveur écoute sur `0.0.0.0` et utilise automatiquement le port fourni par l'hébergeur. Les routes `/robots.txt` et `/sitemap.xml` utilisent le domaine courant ou `SITE_URL`.
+En local, le serveur écoute uniquement sur `127.0.0.1`. Sur Render, il écoute sur `0.0.0.0` et utilise le port fourni par l'hébergeur. L'API limite le corps d'une requête à 100 Ko, un algorithme à 5 000 lignes et chaque adresse IP à 30 traductions par minute. Les routes `/robots.txt` et `/sitemap.xml` utilisent le domaine courant ou `SITE_URL`.
 
 Après mise en ligne, ajouter le domaine à Google Search Console et envoyer le sitemap. L'indexation et le classement dans Google ne sont jamais garantis.
 
