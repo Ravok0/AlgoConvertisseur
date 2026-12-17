@@ -105,7 +105,7 @@ footer{padding:18px max(calc((100% - 1460px)/2),4%);font-size:12px}
     <div class="course-topic"><span>02</span><strong>Conditions et boucles</strong></div>
     <div class="course-topic"><span>03</span><strong>Fonctions et tableaux</strong></div>
     <div class="course-topic"><span>04</span><strong>Pointeurs et mémoire</strong></div>
-    <div class="course-side-bottom">Apprends à ton rythme <span>✦</span></div>
+    <div class="course-side-bottom">Apprends à ton rythme</div>
   </div>
 </div>
 <h2>Ce que tu peux apprendre en C</h2><div class="example-grid"><div class="example-card"><h3>Les bases</h3><p>Variables, types de données, constantes, affichage et saisie.</p></div><div class="example-card"><h3>Le contrôle du programme</h3><p>Conditions, opérateurs logiques, boucles et choix.</p></div><div class="example-card"><h3>Organiser le code</h3><p>Fonctions, paramètres, valeurs de retour et portée des variables.</p></div><div class="example-card"><h3>Manipuler les données</h3><p>Tableaux, chaînes de caractères et pointeurs.</p></div><div class="example-card"><h3>Aller plus loin</h3><p>Fichiers, allocation dynamique de mémoire et structures de données.</p></div><div class="example-card"><h3>Pratiquer</h3><p>Lire du code, corriger des erreurs et construire des programmes complets.</p></div></div></section>
@@ -300,4 +300,27 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .course-side-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:18px;color:#73809a;font-size:11px}
 .course-side-bottom span{color:#4774ba;font-size:17px}
 @media(max-width:720px){.course-feature{grid-template-columns:1fr}.course-main{padding:24px 21px}.course-side{border-left:0;border-top:1px solid #dce5f2;padding:22px}.course-main h2{font-size:22px}}
+</style>
+
+<style>
+/* Cartes harmonisées avec la carte OpenClassrooms */
+.course-side{gap:10px;padding:28px 24px;background:linear-gradient(155deg,#edf3fd 0%,#e7eef9 100%)}
+.course-side-label{margin:0 0 5px}
+.course-topic{display:flex;align-items:center;gap:13px;padding:14px 15px;border:1px solid #dce5f2;border-radius:10px;background:rgba(255,255,255,.88);box-shadow:0 3px 9px rgba(38,70,120,.035);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.course-topic:hover{transform:translateY(-2px);border-color:#b9cce8;box-shadow:0 7px 16px rgba(38,70,120,.07)}
+.course-topic span{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:8px;background:#edf3fd;color:#3265ad;font:700 12px Consolas,monospace}
+.course-topic strong{font-size:13px;color:#34445e}
+.course-side-bottom{display:block;margin-top:8px;padding:12px 2px 0;border-top:1px solid rgba(91,119,164,.16);color:#73809a;font-size:12px}
+.content-page>h2{margin:30px 0 14px;font-size:22px;letter-spacing:-.25px}
+.example-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 28px}
+.example-card{position:relative;overflow:hidden;border:1px solid #dfe6f1!important;border-radius:13px!important;background:linear-gradient(145deg,#fff 0%,#f9fbff 100%)!important;padding:21px!important;box-shadow:0 5px 17px rgba(34,66,120,.045);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.example-card:hover{transform:translateY(-3px);border-color:#c5d5ec!important;box-shadow:0 10px 23px rgba(34,66,120,.08)}
+.example-card h3{font-size:17px!important;color:#26364d;margin:0 0 9px!important}
+.example-card p{font-size:14px!important;line-height:1.65;color:#667085;margin:0 0 13px!important}
+.example-card pre{border:1px solid #e5ebf4!important;border-radius:8px!important;background:#f4f7fc!important;color:#2457ad;padding:13px!important;font-size:12px!important;line-height:1.7!important}
+.example-card .btn{border-radius:7px}
+#customEditor{grid-column:1/-1}
+#builtInList .example-card,#customList .example-card{padding:19px!important}
+#builtInList .example-card pre,#customList .example-card pre{max-height:190px}
+@media(max-width:720px){.example-grid{grid-template-columns:1fr;gap:12px}.course-side{padding:22px 18px}.example-card{padding:17px!important}.content-page>h2{font-size:20px}}
 </style>
