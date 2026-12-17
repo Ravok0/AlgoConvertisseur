@@ -75,7 +75,36 @@ footer{padding:18px max(calc((100% - 1460px)/2),4%);font-size:12px}
 .brand-logo{width:42px;height:42px;display:block;object-fit:contain;border-radius:9px;flex:none}.brand{gap:11px}.brand span{letter-spacing:-.2px}
 
 .guide-shot{display:block;width:100%;max-width:100%;height:auto;margin:12px 0 8px;border:1px solid #dedbd4;border-radius:7px;box-shadow:0 2px 8px rgba(35,32,24,.045)}.guide-shot-caption{font-size:12px;color:#777;margin:0 0 8px}.guide-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}.guide-step{min-width:0;border:1px solid #e3e0d9;border-radius:7px;background:#fff;padding:14px}.guide-step h3{margin:0 0 7px;font-size:16px}.guide-step p{font-size:14px;line-height:1.55;margin:7px 0;color:#5c5a55}.guide-step .guide-shot{max-width:100%;margin:9px 0 6px}.guide-step .guide-shot-caption{font-size:12px;margin:0;color:#777}@media(max-width:760px){.guide-steps{grid-template-columns:1fr}.guide-step{padding:12px}}
-</style></head><body>
+</style>
+<style id="help-card-and-zoom-styles">
+/* Aide : mêmes cartes douces que les autres sections */
+#help .lesson-list{align-items:start;gap:22px}
+#help .lesson-nav{gap:9px}
+#help .lesson-nav button{padding:13px 14px;border:1px solid #dfe6f1!important;border-radius:10px!important;background:linear-gradient(145deg,#fff,#f9fbff)!important;color:#34445e!important;font-size:13px!important;text-align:left;box-shadow:0 3px 10px rgba(34,66,120,.035);transition:transform .18s,border-color .18s,box-shadow .18s}
+#help .lesson-nav button:hover{transform:translateY(-2px);border-color:#c5d5ec!important;box-shadow:0 7px 16px rgba(34,66,120,.07)}
+#help .lesson-nav button.active{background:#edf3fd!important;border-color:#9db7df!important;color:#2457ad!important;font-weight:750}
+#help .lesson{padding:24px;border:1px solid #dfe6f1;border-radius:14px;background:linear-gradient(145deg,#fff 0%,#f9fbff 100%);box-shadow:0 5px 17px rgba(34,66,120,.045)}
+#help .lesson h2{color:#26364d;font-size:22px;margin-bottom:10px}
+#help .lesson>p{color:#667085;line-height:1.7}
+#help .guide-steps{gap:15px}
+#help .guide-step{position:relative;padding:17px;border:1px solid #dfe6f1!important;border-radius:12px!important;background:#fff!important;box-shadow:0 4px 13px rgba(34,66,120,.04);transition:transform .18s,border-color .18s,box-shadow .18s}
+#help .guide-step:hover{transform:translateY(-2px);border-color:#c5d5ec!important;box-shadow:0 8px 18px rgba(34,66,120,.07)}
+#help .guide-step h3{color:#26364d;font-size:15px}
+#help .guide-step p{color:#667085;line-height:1.6}
+#help .guide-shot-wrap{position:relative;margin:12px 0 8px;overflow:hidden;border:1px solid #e1e7f0;border-radius:9px;background:#f4f7fc}
+#help .guide-shot{display:block;width:100%;height:auto;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+#help .guide-shot-zoom{position:absolute;right:9px;top:9px;display:grid;place-items:center;width:36px;height:36px;border:1px solid #d5dfed;border-radius:9px;background:rgba(255,255,255,.96);color:#2457ad;cursor:zoom-in;box-shadow:0 3px 10px rgba(20,45,85,.12);transition:transform .18s,background .18s}
+#help .guide-shot-zoom:hover{transform:scale(1.07);background:#edf3fd}
+#help .guide-shot-zoom svg{width:19px;height:19px}
+#help .guide-shot-caption{color:#7b8798!important;font-size:12px!important;line-height:1.5}
+#guideLightbox{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:30px;background:rgba(12,22,40,.78);backdrop-filter:blur(4px)}
+#guideLightbox.open{display:flex}
+#guideLightbox .guide-lightbox-panel{position:relative;max-width:min(1100px,96vw);max-height:92vh;padding:14px;border:1px solid rgba(255,255,255,.35);border-radius:15px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+#guideLightbox img{display:block;max-width:100%;max-height:calc(92vh - 30px);width:auto;height:auto;border-radius:8px}
+#guideLightbox .guide-lightbox-close{position:absolute;right:22px;top:22px;z-index:1;display:grid;place-items:center;width:38px;height:38px;border:1px solid #dfe6f1;border-radius:10px;background:#fff;color:#26364d;font-size:22px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+@media(max-width:760px){#help .lesson{padding:17px}#help .lesson-nav{grid-template-columns:repeat(2,minmax(0,1fr))}#help .lesson-nav button{padding:10px;font-size:11px!important}#guideLightbox{padding:12px}#guideLightbox .guide-lightbox-panel{padding:8px}}
+</style>
+</head><body>
 <header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
 <main>
 <section id="translator" class="page active">
@@ -207,6 +236,43 @@ $("newExample").addEventListener("click",()=>openCustom());$("cancelExample").ad
 $("saveExample").addEventListener("click",()=>{const name=$("customName").value.trim(),code=$("customCode").value.trim();if(!name||!code){alert("Ajoute un nom et le contenu de ton algorithme.");return}const items=getCustom();if(editingId){const i=items.findIndex(x=>x.id===editingId);if(i>=0)items[i]={...items[i],name,code}}else items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2),name,code});try{saveCustom(items);$("customEditor").classList.add("hidden");renderCustom()}catch(e){alert("Le navigateur ne peut pas enregistrer cet exemple. Vérifie l’espace disponible.")}});
 document.querySelectorAll("[data-lesson]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-lesson]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".lesson").forEach(x=>x.classList.toggle("active",x.id==="lesson-"+b.dataset.lesson))}));
 document.querySelectorAll(".lesson pre, .content-page pre").forEach(pre=>{const language=pre.dataset.language==="c"||pre.classList.contains("c-code")?"c":"algo";pre.innerHTML=paint(pre.textContent,language)});
+
+/* Agrandissement des captures du tutoriel */
+document.querySelectorAll("#help .guide-shot").forEach(img=>{
+  const wrap=document.createElement("div");
+  wrap.className="guide-shot-wrap";
+  img.parentNode.insertBefore(wrap,img);
+  wrap.appendChild(img);
+  const zoom=document.createElement("button");
+  zoom.type="button";
+  zoom.className="guide-shot-zoom";
+  zoom.setAttribute("aria-label","Agrandir la capture");
+  zoom.title="Agrandir l’image";
+  zoom.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5M10.8 7.5v6.6M7.5 10.8h6.6"></path></svg>';
+  wrap.appendChild(zoom);
+  zoom.addEventListener("click",()=>{
+    const overlay=document.getElementById("guideLightbox");
+    const large=overlay.querySelector("img");
+    large.src=img.src;
+    large.alt=img.alt;
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden","false");
+    document.body.style.overflow="hidden";
+  });
+});
+const guideLightbox=document.createElement("div");
+guideLightbox.id="guideLightbox";
+guideLightbox.setAttribute("role","dialog");
+guideLightbox.setAttribute("aria-modal","true");
+guideLightbox.setAttribute("aria-label","Capture du tutoriel agrandie");
+guideLightbox.setAttribute("aria-hidden","true");
+guideLightbox.innerHTML='<div class="guide-lightbox-panel"><button type="button" class="guide-lightbox-close" aria-label="Fermer">&times;</button><img alt="" src=""></div>';
+document.body.appendChild(guideLightbox);
+function closeGuideLightbox(){guideLightbox.classList.remove("open");guideLightbox.setAttribute("aria-hidden","true");document.body.style.overflow=""}
+guideLightbox.querySelector(".guide-lightbox-close").addEventListener("click",closeGuideLightbox);
+guideLightbox.addEventListener("click",event=>{if(event.target===guideLightbox)closeGuideLightbox()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightbox.classList.contains("open"))closeGuideLightbox()});
+
 renderBuiltins();renderCustom();renderHistory();algorithm.value=samples.parity.code;syncEditor();showCode("// Le code C apparaîtra ici.");
 </script></body></html>
 <style>
