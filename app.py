@@ -17,8 +17,6 @@ STATIC_FILES = {
     "/": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
     "/index.html": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
     "/favicon.svg": (ROOT / "favicon.svg", "image/svg+xml"),
-    "/robots.txt": (ROOT / "robots.txt", "text/plain; charset=utf-8"),
-    "/sitemap.xml": (ROOT / "sitemap.xml", "application/xml; charset=utf-8"),
 }
 
 
@@ -36,6 +34,28 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path in ("/robots.txt", "/sitemap.xml"):
+            site_url = os.environ.get("SITE_URL", "").strip().rstrip("/")
+            if not site_url:
+                host = self.headers.get("Host", "")
+                if host:
+                    scheme = self.headers.get("X-Forwarded-Proto", "https")
+                    site_url = f"{scheme}://{host}"
+            if not site_url:
+                self._send(503, "SITE_URL n'est pas configuré.", "text/plain; charset=utf-8")
+                return
+            if path == "/robots.txt":
+                body = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
+                self._send(200, body, "text/plain; charset=utf-8")
+            else:
+                body = (
+                    '<?xml version="1.0" encoding="UTF-8"?>\n'
+                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    f"<url><loc>{site_url}/</loc></url></urlset>"
+                )
+                self._send(200, body, "application/xml; charset=utf-8")
+            return
+
         resource = STATIC_FILES.get(path)
         if resource is None:
             self._send(404, "Page introuvable.", "text/plain; charset=utf-8")
@@ -45,14 +65,13 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
         if not file_path.is_file():
             self._send(500, "Un fichier du site est introuvable.", "text/plain; charset=utf-8")
             return
-        cache = "public, max-age=3600" if path in ("/favicon.svg", "/robots.txt", "/sitemap.xml") else "no-cache"
         encoded = file_path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
-        self.send_header("Cache-Control", cache)
+        self.send_header("Cache-Control", "no-cache" if path in ("/", "/index.html") else "public, max-age=3600")
         self.end_headers()
         self.wfile.write(encoded)
 
@@ -81,7 +100,7 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
             self._send(400, json.dumps({"error": "La requête reçue est invalide."}))
         except ValueError as error:
             message = str(error)
-            match = re.search(r"ligne\\s+(\\d+)", message, re.IGNORECASE)
+            match = re.search(r"ligne\s+(\d+)", message, re.IGNORECASE)
             self._send(422, json.dumps({
                 "success": False,
                 "error": message,
@@ -107,7 +126,7 @@ def main():
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\\nArrêt d'AlgoConvertisseur...")
+        print("\nArrêt d'AlgoConvertisseur...")
     finally:
         server.server_close()
 
