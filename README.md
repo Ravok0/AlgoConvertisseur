@@ -25,7 +25,7 @@ Le serveur utilise uniquement la bibliothèque standard de Python.
 - Consulter les exemples, les ressources d'apprentissage et le guide.
 - Les exemples personnels sont conservés dans le stockage local du navigateur. Ils ne sont pas synchronisés entre appareils.
 
-L'interface ne compile pas et n'exécute pas le code C. Le moteur traduit le contenu fourni sans ajouter de contrôles d'exécution qui ne figurent pas dans l'algorithme source.
+L'interface ne compile pas et n'exécute pas le code C. Le moteur traduit le contenu fourni sans ajouter de contrôles d'exécution qui ne figurent pas dans l'algorithme source. Une instruction `Ecrire` dont le texte se termine par un espace sert d'invite et reste sur la même ligne que la saisie suivante.
 
 ## Tests
 
