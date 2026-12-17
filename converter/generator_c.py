@@ -836,7 +836,11 @@ def _generate_c_without_functions(algorithm):
                 return None
 
         if operand_type(left_value) == "string" and operand_type(right_value) == "string":
-            c_operator = "!=" if operator in ("<>", "!=") else "=="
+            c_operator = {
+                "=": "==", "==": "==",
+                "<>": "!=", "!=": "!=",
+                "<": "<", ">": ">", "<=": "<=", ">=": ">=",
+            }[operator]
             c_left = translate_array_indices(translate_expression(left))
             c_right = translate_array_indices(translate_expression(right))
             return f"strcmp({c_left}, {c_right}) {c_operator} 0"
@@ -851,8 +855,7 @@ def _generate_c_without_functions(algorithm):
             expression
         )
         if re.search(
-            r"(?:/|\bDIV\b)\s*\(*\s*[+-]?0+(?:\.0+)?\s*\)*"
-            r"(?=$|[+*/%<>=)&|\-])",
+            r"(?:/|\bDIV\b)\s*(?:\(\s*[+-]?0+(?:\.0+)?\s*\)|[+-]?0+(?:\.0+)?)(?=$|[\s+*/%<>=)&|\-])",
             code_only,
             re.IGNORECASE
         ):
