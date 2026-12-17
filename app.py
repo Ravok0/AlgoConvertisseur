@@ -23,6 +23,8 @@ REQUEST_HISTORY = {}
 STATIC_FILES = {
     "/": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
     "/index.html": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
+    "/robots.txt": (ROOT / "robots.txt", "text/plain; charset=utf-8"),
+    "/sitemap.xml": (ROOT / "sitemap.xml", "application/xml; charset=utf-8"),
     "/favicon.svg": (ROOT / "favicon.svg", "image/svg+xml"),
     "/logo.svg": (ROOT / "logo.svg", "image/svg+xml"),
     "/captures/traducteur.svg": (ROOT / "captures" / "traducteur.svg", "image/svg+xml"),
@@ -77,28 +79,6 @@ class AlgoConverterHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ("/robots.txt", "/sitemap.xml"):
-            site_url = os.environ.get("SITE_URL", "").strip().rstrip("/")
-            if not site_url:
-                host = self.headers.get("Host", "")
-                if host:
-                    scheme = self.headers.get("X-Forwarded-Proto", "https")
-                    site_url = f"{scheme}://{host}"
-            if not site_url:
-                self._send(503, "SITE_URL n'est pas configuré.", "text/plain; charset=utf-8")
-                return
-            if path == "/robots.txt":
-                body = f"User-agent: *\nAllow: /\nSitemap: {site_url}/sitemap.xml\n"
-                self._send(200, body, "text/plain; charset=utf-8")
-            else:
-                body = (
-                    '<?xml version="1.0" encoding="UTF-8"?>\n'
-                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-                    f"<url><loc>{site_url}/</loc></url></urlset>"
-                )
-                self._send(200, body, "application/xml; charset=utf-8")
-            return
-
         resource = STATIC_FILES.get(path)
         if resource is None:
             self._send(404, "Page introuvable.", "text/plain; charset=utf-8")
