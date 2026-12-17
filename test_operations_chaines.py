@@ -43,6 +43,52 @@ def main():
             return 1
     print("[OK] Longueur, Comparer et Concatener sont traduites.")
 
+    string_comparison_source = """
+Algorithme ComparaisonChaines
+Variables
+    texte : chaine
+    egal : entier
+Début
+    texte ← "Café"
+    egal ← texte = "Café"
+    Si texte = "Café" ET egal = 1 Alors
+        Ecrire("oui é")
+    Sinon
+        Ecrire("non")
+    FinSi
+    Si texte <> "Thé" Alors
+        Ecrire(egal)
+    FinSi
+Fin
+"""
+    try:
+        comparison_c = generate_c(string_comparison_source)
+    except Exception as error:
+        print(f"ECHEC : comparaison de chaînes impossible : {error}")
+        return 1
+    if 'strcmp(texte, "Café") == 0' not in comparison_c:
+        print("ECHEC : une comparaison de chaînes doit utiliser strcmp.")
+        print(comparison_c)
+        return 1
+    if '"oui é\\n"' not in comparison_c:
+        print("ECHEC : les accents des chaînes doivent être conservés.")
+        print(comparison_c)
+        return 1
+    print("[OK] Comparaisons de chaînes et accents préservés.")
+
+    for expression in ("5 / 0", "12 DIV 0", "5 / (0)"):
+        invalid_division = f"Algorithme DivisionZero\\nDébut\\nvaleur ← {expression}\\nFin"
+        try:
+            generate_c(invalid_division)
+        except ValueError as error:
+            if "Division par zéro" not in str(error):
+                print(f"ECHEC : message inattendu pour {expression} : {error}")
+                return 1
+        else:
+            print(f"ECHEC : la division par zéro {expression} aurait dû être refusée.")
+            return 1
+    print("[OK] Les divisions par zéro constantes sont refusées.")
+
     c_file = Path("programme_test_operations_chaines.c")
     c_file.write_text(generated, encoding="utf-8")
     gcc = shutil.which("gcc")
