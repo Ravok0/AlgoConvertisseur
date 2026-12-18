@@ -593,10 +593,11 @@ async function refreshChatAccount(user) {
       setChatBusy(false);
       return;
     }
+    const usage = await chatApi("/api/chat/usage", "GET");
+    updateCredits(usage.credits_remaining);
     chatNotice("");
     chat$("chatFootnote").textContent = "10 demandes gratuites par jour. Une demande consomme un crédit, même si le système doit essayer plusieurs fournisseurs IA.";
-    chatSend.disabled = false;
-    chatInput.disabled = false;
+    setChatBusy(false);
   } catch (error) {
     chatNotice(error.message);
     setChatBusy(false);
