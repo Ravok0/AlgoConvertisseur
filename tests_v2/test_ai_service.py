@@ -1,0 +1,73 @@
+from types import SimpleNamespace
+
+import pytest
+from pydantic import SecretStr
+
+from v2_backend import ai_service
+
+
+@pytest.mark.asyncio
+async def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
+    settings = SimpleNamespace(
+        gemini_api_key=SecretStr("gemini-secret"),
+        groq_api_key=SecretStr("groq-secret"),
+        openrouter_api_key=SecretStr("openrouter-secret"),
+        gemini_model="gemini-test",
+        groq_model="groq-test",
+        openrouter_model="router-test",
+    )
+    calls = []
+
+    async def failed_gemini(messages, key, model):
+        calls.append(("Gemini", model))
+        raise ai_service.AIProviderError("unavailable")
+
+    async def successful_groq(base_url, messages, key, model, provider):
+        calls.append((provider, model))
+        return "Réponse Groq"
+
+    async def unused_router(*args):
+        calls.append(("OpenRouter", "router-test"))
+        return "Réponse OpenRouter"
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
+    answer, provider = await ai_service.generate_chat_reply(
+        [{"role": "user", "content": "Explique une boucle."}]
+    )
+
+    assert answer == "Réponse Groq"
+    assert provider == "Groq"
+    assert calls == [("Gemini", "gemini-test"), ("Groq", "groq-test")]
+
+
+@pytest.mark.asyncio
+async def test_all_configured_providers_are_attempted(monkeypatch):
+    settings = SimpleNamespace(
+        gemini_api_key=SecretStr("gemini-secret"),
+        groq_api_key=SecretStr("groq-secret"),
+        openrouter_api_key=SecretStr("router-secret"),
+        gemini_model="g",
+        groq_model="q",
+        openrouter_model="o",
+    )
+    calls = []
+
+    async def fail_gemini(*args):
+        calls.append("Gemini")
+        raise RuntimeError("private provider detail")
+
+    async def fail_compatible(base_url, messages, key, model, provider):
+        calls.append(provider)
+        raise RuntimeError("private provider detail")
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service, "_gemini", fail_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", fail_compatible)
+
+    with pytest.raises(ai_service.AIProviderError) as error:
+        await ai_service.generate_chat_reply([{"role": "user", "content": "Bonjour"}])
+
+    assert calls == ["Gemini", "Groq", "OpenRouter"]
+    assert "private provider detail" not in str(error.value)
