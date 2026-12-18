@@ -656,7 +656,7 @@ onAuthStateChanged(chatAuth, user => { refreshChatAccount(user); });
 
 function localGreetingReply(question) {
   const normalized = question.toLocaleLowerCase("fr").trim().replace(/[!?.,;:]+$/g, "");
-  if (/^(bonjour|bonsoir|salut|coucou|hello|hi|hey|bjr|salam)(\\s+(assistant|algo|tout le monde))?$/.test(normalized)) {
+  if (/^(bonjour|bonsoir|salut|coucou|hello|hi|hey|bjr|salam)(\s+(assistant|algo|tout le monde))?$/.test(normalized)) {
     return "Bonjour ! 👋 Je suis ton Assistant algo. Je peux t’aider à comprendre les variables, les conditions, les boucles et les erreurs de ton algorithme. Tu peux aussi coller ton algorithme dans l’éditeur : je pourrai m’appuyer dessus pour t’expliquer les choses pas à pas. Qu’aimerais-tu apprendre aujourd’hui ?";
   }
   if (/^(merci|merci beaucoup|thanks)$/.test(normalized)) {
