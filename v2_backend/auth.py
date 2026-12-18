@@ -3,8 +3,11 @@
 The browser authenticates with Firebase and sends its ID token as a Bearer
 token. SQL stores application roles and quotas; the client never chooses them.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import logging
+import secrets
+import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
@@ -24,7 +27,7 @@ from .firebase_service import (
     verify_firebase_id_token,
 )
 from .limits import limiter
-from .models import User
+from .models import EmailToken, User
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -157,40 +160,122 @@ def update_profile(
     }
 
 
-def _send_verification_for_claims(claims: dict):
+def _verification_email_html(code: str) -> str:
+    return f"""<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:32px 12px;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#202a38">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e4eaf3;border-radius:18px;overflow:hidden">
+<tr><td style="padding:28px 34px;background:#174fc4;color:#ffffff;font-size:20px;font-weight:700">AlgoConvertisseur</td></tr>
+<tr><td style="padding:34px">
+<p style="margin:0 0 10px;color:#174fc4;font-size:12px;font-weight:700;letter-spacing:1.5px">VÉRIFICATION DU COMPTE</p>
+<h1 style="margin:0 0 14px;font-size:26px;line-height:1.25">Confirme ton adresse e-mail</h1>
+<p style="margin:0 0 24px;color:#667085;font-size:15px;line-height:1.7">Entre ce code dans la page AlgoConvertisseur pour activer ton compte. Il est valable pendant 10 minutes.</p>
+<div style="margin:0 0 24px;padding:20px;text-align:center;background:#f1f5fc;border:1px solid #dce6f5;border-radius:12px">
+<div style="font-size:32px;letter-spacing:9px;font-weight:800;color:#174fc4">{code}</div>
+</div>
+<p style="margin:0;color:#667085;font-size:13px;line-height:1.6">Si tu n'es pas à l'origine de cette demande, ignore cet e-mail. Ne partage jamais ce code.</p>
+</td></tr>
+<tr><td style="padding:18px 34px;background:#f8faff;border-top:1px solid #edf1f7;color:#8a94a6;font-size:12px">© AlgoConvertisseur · Apprendre, comprendre, programmer.</td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def _send_verification_for_claims(claims: dict, db: Session):
     if claims.get("email_verified") is True:
         return {"message": "Ton adresse e-mail est déjà vérifiée."}
+    user = _sync_user(db, claims)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    now = datetime.now(timezone.utc)
+    # A newly issued code invalidates previous codes for the same purpose.
+    db.query(EmailToken).filter(
+        EmailToken.user_id == user.id,
+        EmailToken.purpose == "verification",
+        EmailToken.consumed_at.is_(None),
+    ).update({"consumed_at": now}, synchronize_session=False)
+    token = EmailToken(
+        user_id=user.id,
+        token_hash=hashlib.sha256(code.encode("ascii")).hexdigest(),
+        purpose="verification",
+        expires_at=now + timedelta(minutes=10),
+    )
+    db.add(token)
+    db.commit()
     try:
-        link = create_email_verification_link(
-            str(claims["email"]),
-            settings.public_base_url.rstrip("/") + "/connexion",
-        )
         send_auth_email(
             str(claims["email"]),
-            "Vérifie ton adresse — AlgoConvertisseur",
-            "Bienvenue sur AlgoConvertisseur !\n\n"
-            "Pour confirmer ton adresse e-mail, ouvre ce lien :\n" + link
-            + "\n\nSi tu n'as pas créé ce compte, ignore ce message.",
+            "Ton code de vérification — AlgoConvertisseur",
+            f"Ton code de vérification AlgoConvertisseur : {code}\n\nIl expire dans 10 minutes. Ne le partage avec personne.",
+            _verification_email_html(code),
         )
     except Exception as exc:
+        db.delete(token)
+        db.commit()
         provider_status = getattr(getattr(exc, "response", None), "status_code", None)
         logger.exception("Verification email delivery failed (exception=%s, provider_status=%s)", type(exc).__name__, provider_status)
-        raise HTTPException(status_code=503, detail="Impossible d'envoyer le lien pour le moment. Ton compte est bien créé ; réessaie l'envoi dans un instant.")
-    return {"message": "Un lien de vérification vient d'être envoyé à ton adresse e-mail."}
+        raise HTTPException(status_code=503, detail="Impossible d'envoyer le code pour le moment. Réessaie dans un instant.")
+    return {"message": "Un code à 6 chiffres vient d'être envoyé. Il est valable 10 minutes."}
 
 
 @router.post("/send-verification")
 @limiter.limit("3/hour")
-def send_verification(request: Request):
+def send_verification(request: Request, db: Session = Depends(get_db)):
     claims = _claims_from_request(request, require_verified=False)
-    return _send_verification_for_claims(claims)
+    return _send_verification_for_claims(claims, db)
 
 
 @router.post("/resend-verification")
 @limiter.limit("3/hour")
-def resend_verification(request: Request):
+def resend_verification(request: Request, db: Session = Depends(get_db)):
     claims = _claims_from_request(request, require_verified=False)
-    return _send_verification_for_claims(claims)
+    return _send_verification_for_claims(claims, db)
+
+
+class VerifyEmailCode(BaseModel):
+    code: str = Field(pattern=r"^\\d{6}$")
+
+
+@router.post("/verify-email-code")
+@limiter.limit("5/minute")
+def verify_email_code(
+    request: Request,
+    data: VerifyEmailCode,
+    db: Session = Depends(get_db),
+):
+    claims = _claims_from_request(request, require_verified=False)
+    if claims.get("email_verified") is True:
+        return {"verified": True, "message": "Ton adresse e-mail est déjà vérifiée."}
+    user = _sync_user(db, claims)
+    now = datetime.now(timezone.utc)
+    token = db.scalar(
+        select(EmailToken)
+        .where(
+            EmailToken.user_id == user.id,
+            EmailToken.purpose == "verification",
+            EmailToken.consumed_at.is_(None),
+            EmailToken.expires_at > now,
+        )
+        .order_by(EmailToken.id.desc())
+    )
+    supplied_hash = hashlib.sha256(data.code.encode("ascii")).hexdigest()
+    if token is None or not hmac.compare_digest(token.token_hash, supplied_hash):
+        # A wrong attempt burns the current code; request a fresh one.
+        if token is not None:
+            token.consumed_at = now
+            db.commit()
+        raise HTTPException(status_code=400, detail="Code incorrect ou expiré. Demande un nouveau code.")
+    try:
+        firebase_auth.update_user(
+            str(claims["uid"]),
+            email_verified=True,
+            app=get_firebase_app(),
+        )
+    except Exception as exc:
+        logger.exception("Firebase verification update failed (exception=%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="La vérification n'a pas pu être finalisée. Réessaie.")
+    token.consumed_at = now
+    user.email_verified_at = now
+    db.commit()
+    return {"verified": True, "message": "Adresse e-mail vérifiée. Ton compte est activé."}
 
 
 @router.post("/request-password-reset")
