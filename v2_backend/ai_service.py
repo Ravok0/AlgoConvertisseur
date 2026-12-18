@@ -5,9 +5,14 @@ answers educational chat questions. Provider keys are read from server settings.
 """
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from .config import get_settings
+
+
+logger = logging.getLogger(__name__)
 
 
 class AIProviderError(RuntimeError):
@@ -129,7 +134,15 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
         try:
             answer = await call(secret.get_secret_value(), model)
             return answer, provider
-        except Exception:
-            # Intentionally avoid logging provider payloads, keys, or raw errors.
+        except Exception as exc:
+            # Log only provider name, exception class and HTTP status; never secrets or payloads.
+            response = getattr(exc, "response", None)
+            status = getattr(response, "status_code", None)
+            logger.warning(
+                "AI provider failed: provider=%s exception=%s status=%s",
+                provider,
+                type(exc).__name__,
+                status,
+            )
             continue
     raise AIProviderError("Les services IA sont momentanément indisponibles. Réessaie plus tard.")
