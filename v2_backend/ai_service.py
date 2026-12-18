@@ -140,7 +140,7 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
         if not secret:
             continue
         try:
-            api_key = secret.get_secret_value().strip()
+            api_key = "".join(secret.get_secret_value().split())
             if not api_key:
                 continue
             answer = await call(api_key, model)
