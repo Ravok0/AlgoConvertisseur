@@ -38,8 +38,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  GoogleAuthProvider, signInWithPopup, sendEmailVerification, sendPasswordResetEmail,
-  signOut, reload
+  GoogleAuthProvider, signInWithPopup, reload
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 // Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
@@ -83,10 +82,10 @@ function friendlyError(error) {
   };
   return messages[code] || error?.message || "Une erreur est survenue. Réessaie.";
 }
-async function api(path, user = auth.currentUser, body = undefined) {
+async function api(path, user = auth.currentUser, body = undefined, method = "POST") {
   if (!user) throw new Error("Connecte-toi d'abord.");
   const token = await user.getIdToken(true);
-  const options = { method: "POST", headers: { Authorization: "Bearer " + token } };
+  const options = { method, headers: { Authorization: "Bearer " + token } };
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -130,7 +129,7 @@ async function syncAndContinue(user) {
     $("resend").hidden = false;
     return false;
   }
-  await api("me", user, undefined).catch(async error => { throw error; });
+  await api("me", user, undefined, "GET");
   showMessage("Connexion réussie. Redirection…", "ok");
   window.location.assign("/");
   return true;
@@ -196,8 +195,14 @@ $("forgot").addEventListener("click", async () => {
     return;
   }
   try {
-    await sendPasswordResetEmail(auth, email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
-    showMessage("Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé.", "ok");
+    const response = await fetch("/api/auth/request-password-reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Impossible d'envoyer le lien pour le moment.");
+    showMessage(data.message || "Si un compte existe pour cette adresse, un e-mail a été envoyé.", "ok");
   } catch (error) {
     showMessage(friendlyError(error));
   }
