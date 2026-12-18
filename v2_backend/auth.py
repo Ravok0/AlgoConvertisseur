@@ -232,7 +232,7 @@ def resend_verification(request: Request, db: Session = Depends(get_db)):
 
 
 class VerifyEmailCode(BaseModel):
-    code: str = Field(pattern=r"^\\d{6}$")
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 @router.post("/verify-email-code")
