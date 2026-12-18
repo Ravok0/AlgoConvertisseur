@@ -10,10 +10,16 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "sqlite:///./algoconvertisseur_v2.db"
     allowed_hosts: str = "algoconvertisseur-v2.onrender.com"
+    public_base_url: str = "http://localhost:8000"
     session_secret: SecretStr | None = None
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    email_from: str | None = None
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
@@ -29,6 +35,11 @@ class Settings(BaseSettings):
             required = {
                 "ALGO_SESSION_SECRET": self.session_secret,
                 "ALGO_DATABASE_URL": self.database_url if self.database_url.startswith("postgresql") else None,
+                "ALGO_SMTP_HOST": self.smtp_host,
+                "ALGO_SMTP_USERNAME": self.smtp_username,
+                "ALGO_SMTP_PASSWORD": self.smtp_password,
+                "ALGO_EMAIL_FROM": self.email_from,
+                "ALGO_PUBLIC_BASE_URL": self.public_base_url if self.public_base_url.startswith("https://") else None,
             }
             missing = [name for name, value in required.items() if not value]
             if missing:

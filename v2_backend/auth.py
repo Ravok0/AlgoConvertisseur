@@ -5,19 +5,22 @@ from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
+from .email_service import send_auth_email
 from .limits import limiter
-from .models import OAuthAccount, User, UserSession
+from .models import EmailToken, OAuthAccount, User, UserSession
 from .security import hash_password, hash_token, new_opaque_token, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 SESSION_COOKIE = "algo_session"
 CSRF_COOKIE = "algo_csrf"
 SESSION_DAYS = 14
+VERIFY_HOURS = 24
+RESET_MINUTES = 30
 
 settings = get_settings()
 oauth = OAuth()
@@ -36,6 +39,19 @@ class Credentials(BaseModel):
     password: str = Field(min_length=12, max_length=1024)
 
 
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+
+class TokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class PasswordReset(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
 def _new_session(db: Session, user: User, response: Response):
     raw_session = new_opaque_token()
     raw_csrf = new_opaque_token()
@@ -48,6 +64,34 @@ def _new_session(db: Session, user: User, response: Response):
                         samesite="lax", max_age=SESSION_DAYS * 86400, path="/")
     response.set_cookie(CSRF_COOKIE, raw_csrf, httponly=False, secure=secure,
                         samesite="lax", max_age=SESSION_DAYS * 86400, path="/")
+
+
+def _issue_email_token(db: Session, user: User, purpose: str, lifetime: timedelta) -> str:
+    db.execute(delete(EmailToken).where(EmailToken.user_id == user.id, EmailToken.purpose == purpose))
+    raw = new_opaque_token()
+    db.add(EmailToken(user_id=user.id, token_hash=hash_token(raw), purpose=purpose,
+                      expires_at=datetime.now(timezone.utc) + lifetime))
+    db.commit()
+    return raw
+
+
+def _consume_email_token(db: Session, raw: str, purpose: str) -> tuple[EmailToken, User]:
+    token = db.scalar(select(EmailToken).where(
+        EmailToken.token_hash == hash_token(raw), EmailToken.purpose == purpose,
+        EmailToken.consumed_at.is_(None),
+    ))
+    if not token:
+        raise HTTPException(status_code=400, detail="Ce lien est invalide ou a déjà été utilisé.")
+    expires = token.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Ce lien a expiré. Demande-en un nouveau.")
+    user = db.get(User, token.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=400, detail="Ce lien n'est plus valide.")
+    token.consumed_at = datetime.now(timezone.utc)
+    return token, user
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
@@ -80,7 +124,6 @@ def require_csrf(request: Request, db: Session, user: User):
 
 
 def _resolve_google_user(db: Session, claims: dict) -> User:
-    """Resolve a verified Google identity without silently linking an unverified local account."""
     email = str(claims["email"]).strip().lower()
     subject = str(claims["sub"])
     linked = db.scalar(select(OAuthAccount).where(
@@ -91,24 +134,15 @@ def _resolve_google_user(db: Session, claims: dict) -> User:
         if not user:
             raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
         return user
-
     user = db.scalar(select(User).where(User.email == email))
     if user:
         if user.email_verified_at is None:
-            raise HTTPException(
-                status_code=409,
-                detail="Un compte existe déjà avec cette adresse. Connecte-toi avec ton mot de passe puis vérifie ton adresse avant de lier Google.",
-            )
+            raise HTTPException(status_code=409, detail="Un compte existe déjà avec cette adresse. Vérifie d'abord ton adresse e-mail.")
     else:
-        user = User(
-            email=email,
-            display_name=claims.get("name"),
-            role="user",
-            email_verified_at=datetime.now(timezone.utc),
-        )
+        user = User(email=email, display_name=claims.get("name"), role="user",
+                    email_verified_at=datetime.now(timezone.utc))
         db.add(user)
         db.flush()
-
     db.add(OAuthAccount(user_id=user.id, provider="google", provider_subject=subject))
     db.commit()
     db.refresh(user)
@@ -117,7 +151,7 @@ def _resolve_google_user(db: Session, claims: dict) -> User:
 
 @router.post("/register", status_code=201)
 @limiter.limit("5/minute")
-def register(request: Request, data: Credentials, response: Response, db: Session = Depends(get_db)):
+def register(request: Request, data: Credentials, db: Session = Depends(get_db)):
     email = str(data.email).strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="Impossible de créer ce compte avec ces informations.")
@@ -125,8 +159,39 @@ def register(request: Request, data: Credentials, response: Response, db: Sessio
     db.add(user)
     db.commit()
     db.refresh(user)
-    _new_session(db, user, response)
-    return {"id": user.id, "email": user.email, "role": user.role, "email_verified": False}
+    raw = _issue_email_token(db, user, "verify_email", timedelta(hours=VERIFY_HOURS))
+    url = f"{settings.public_base_url.rstrip('/')}/connexion?verification_token={raw}"
+    try:
+        send_auth_email(user.email, "Vérifie ton adresse — AlgoConvertisseur",
+                        f"Bienvenue ! Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 24 heures.")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Le compte est créé, mais l'envoi de l'e-mail a échoué. Réessaie avec le renvoi du lien.")
+    return {"message": "Compte créé. Consulte ta boîte e-mail pour vérifier ton adresse.", "email_verified": False}
+
+
+@router.post("/verify-email")
+@limiter.limit("10/minute")
+def verify_email(request: Request, data: TokenRequest, db: Session = Depends(get_db)):
+    token, user = _consume_email_token(db, data.token, "verify_email")
+    user.email_verified_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "message": "Adresse e-mail vérifiée. Tu peux maintenant te connecter."}
+
+
+@router.post("/resend-verification")
+@limiter.limit("3/hour")
+def resend_verification(request: Request, data: EmailRequest, db: Session = Depends(get_db)):
+    email = str(data.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    if user and user.email_verified_at is None and user.password_hash:
+        raw = _issue_email_token(db, user, "verify_email", timedelta(hours=VERIFY_HOURS))
+        url = f"{settings.public_base_url.rstrip('/')}/connexion?verification_token={raw}"
+        try:
+            send_auth_email(user.email, "Vérifie ton adresse — AlgoConvertisseur",
+                            f"Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 24 heures.")
+        except Exception:
+            raise HTTPException(status_code=503, detail="L'envoi de l'e-mail a échoué. Réessaie plus tard.")
+    return {"message": "Si un compte en attente existe pour cette adresse, un nouveau lien vient d'être envoyé."}
 
 
 @router.post("/login")
@@ -136,8 +201,37 @@ def login(request: Request, data: Credentials, response: Response, db: Session =
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.password_hash or not verify_password(user.password_hash, data.password) or not user.is_active:
         raise HTTPException(status_code=401, detail="Adresse e-mail ou mot de passe incorrect.")
+    if user.email_verified_at is None:
+        raise HTTPException(status_code=403, detail="Vérifie ton adresse e-mail avant de te connecter.")
     _new_session(db, user, response)
     return {"id": user.id, "email": user.email, "role": user.role}
+
+
+@router.post("/request-password-reset")
+@limiter.limit("3/hour")
+def request_password_reset(request: Request, data: EmailRequest, db: Session = Depends(get_db)):
+    email = str(data.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    if user and user.password_hash and user.email_verified_at is not None:
+        raw = _issue_email_token(db, user, "reset_password", timedelta(minutes=RESET_MINUTES))
+        url = f"{settings.public_base_url.rstrip('/')}/connexion?reset_token={raw}"
+        try:
+            send_auth_email(user.email, "Réinitialise ton mot de passe — AlgoConvertisseur",
+                            f"Pour choisir un nouveau mot de passe, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 30 minutes. Si tu n'as pas demandé cette opération, ignore ce message.")
+        except Exception:
+            # Keep the public response generic to avoid disclosing account existence.
+            pass
+    return {"message": "Si un compte vérifié existe pour cette adresse, un lien de réinitialisation a été envoyé."}
+
+
+@router.post("/reset-password")
+@limiter.limit("5/minute")
+def reset_password(request: Request, data: PasswordReset, db: Session = Depends(get_db)):
+    token, user = _consume_email_token(db, data.token, "reset_password")
+    user.password_hash = hash_password(data.new_password)
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.commit()
+    return {"ok": True, "message": "Mot de passe modifié. Toutes les sessions précédentes ont été fermées."}
 
 
 @router.get("/google/start")
