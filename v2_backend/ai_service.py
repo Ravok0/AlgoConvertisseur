@@ -16,7 +16,13 @@ logger = logging.getLogger(__name__)
 
 
 class AIProviderError(RuntimeError):
-    """A provider could not return a usable answer."""
+    """A provider could not return a usable answer, with safe diagnostic metadata."""
+
+    def __init__(self, message: str, *, provider: str | None = None, cause: Exception | None = None):
+        super().__init__(message)
+        self.provider = provider
+        self.cause_type = type(cause).__name__ if cause is not None else None
+        self.status_code = getattr(getattr(cause, "response", None), "status_code", None)
 
 
 SYSTEM_PROMPT = (
@@ -60,7 +66,7 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str) -> s
     except AIProviderError:
         raise
     except Exception as exc:
-        raise AIProviderError("Gemini n'a pas répondu correctement.") from exc
+        raise AIProviderError("Gemini n'a pas répondu correctement.", provider="Gemini", cause=exc) from exc
 
 
 async def _openai_compatible(
@@ -70,11 +76,12 @@ async def _openai_compatible(
     model: str,
     provider: str,
 ) -> str:
+    token_limit_field = "max_completion_tokens" if provider == "Groq" else "max_tokens"
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
         "temperature": 0.3,
-        "max_tokens": 2048,
+        token_limit_field: 2048,
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     if provider == "OpenRouter":
@@ -98,7 +105,7 @@ async def _openai_compatible(
     except AIProviderError:
         raise
     except Exception as exc:
-        raise AIProviderError(f"{provider} n'a pas répondu correctement.") from exc
+        raise AIProviderError(f"{provider} n'a pas répondu correctement.", provider=provider, cause=exc) from exc
 
 
 async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]:
@@ -140,9 +147,9 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
             status = getattr(response, "status_code", None)
             logger.warning(
                 "AI provider failed: provider=%s exception=%s status=%s",
-                provider,
-                type(exc).__name__,
-                status,
+                getattr(exc, "provider", None) or provider,
+                getattr(exc, "cause_type", None) or type(exc).__name__,
+                getattr(exc, "status_code", None) or status,
             )
             continue
     raise AIProviderError("Les services IA sont momentanément indisponibles. Réessaie plus tard.")
