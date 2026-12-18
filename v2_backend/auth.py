@@ -126,10 +126,7 @@ def me(user: User = Depends(get_current_user)):
     }
 
 
-@router.post("/send-verification")
-@limiter.limit("3/hour")
-def send_verification(request: Request):
-    claims = _claims_from_request(request, require_verified=False)
+def _send_verification_for_claims(claims: dict):
     if claims.get("email_verified") is True:
         return {"message": "Ton adresse e-mail est déjà vérifiée."}
     try:
@@ -140,19 +137,27 @@ def send_verification(request: Request):
         send_auth_email(
             str(claims["email"]),
             "Vérifie ton adresse — AlgoConvertisseur",
-            "Bienvenue sur AlgoConvertisseur !\n\n"
-            "Pour confirmer ton adresse e-mail, ouvre ce lien :\n" + link
-            + "\n\nSi tu n'as pas créé ce compte, ignore ce message.",
+            "Bienvenue sur AlgoConvertisseur !\\n\\n"
+            "Pour confirmer ton adresse e-mail, ouvre ce lien :\\n" + link
+            + "\\n\\nSi tu n'as pas créé ce compte, ignore ce message.",
         )
     except Exception:
         raise HTTPException(status_code=503, detail="Impossible d'envoyer le lien pour le moment. Réessaie plus tard.")
     return {"message": "Un lien de vérification vient d'être envoyé à ton adresse e-mail."}
 
 
+@router.post("/send-verification")
+@limiter.limit("3/hour")
+def send_verification(request: Request):
+    claims = _claims_from_request(request, require_verified=False)
+    return _send_verification_for_claims(claims)
+
+
 @router.post("/resend-verification")
 @limiter.limit("3/hour")
 def resend_verification(request: Request):
-    return send_verification(request)
+    claims = _claims_from_request(request, require_verified=False)
+    return _send_verification_for_claims(claims)
 
 
 @router.post("/request-password-reset")
