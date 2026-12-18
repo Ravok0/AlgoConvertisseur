@@ -8,8 +8,8 @@ _password_hasher = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2,
 
 
 def hash_password(password: str) -> str:
-    if not isinstance(password, str) or len(password) < 12 or len(password) > 1024:
-        raise ValueError("Le mot de passe doit contenir entre 12 et 1024 caractères.")
+    if not isinstance(password, str) or len(password) < 8 or len(password) > 1024:
+        raise ValueError("Le mot de passe doit contenir entre 8 et 1024 caractères.")
     return _password_hasher.hash(password)
 
 
