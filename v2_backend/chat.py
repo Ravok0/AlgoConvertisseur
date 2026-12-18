@@ -68,6 +68,28 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
     return result, DAILY_CREDIT_LIMIT - result
 
 
+@router.get("/usage")
+def chat_usage(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return the authenticated user's current UTC-day credit balance."""
+    usage_date = datetime.now(timezone.utc).date().isoformat()
+    usage = db.scalar(
+        select(DailyUsage).where(
+            DailyUsage.user_id == user.id,
+            DailyUsage.usage_date == usage_date,
+        )
+    )
+    used = usage.credits_used if usage else 0
+    return {
+        "credits_used_today": used,
+        "credits_remaining": max(0, DAILY_CREDIT_LIMIT - used),
+        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "usage_date": usage_date,
+    }
+
+
 @router.post("")
 @limiter.limit("30/minute")
 async def chat(
