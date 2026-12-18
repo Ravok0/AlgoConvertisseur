@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse\nfrom pathlib import Path
+from fastapi.responses import FileResponse
+from pathlib import Path
 
 from .config import get_settings
 from .auth import router as auth_router
