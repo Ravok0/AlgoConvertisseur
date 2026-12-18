@@ -13,7 +13,7 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(60.0, connect=10.0, read=50.0)
+PROVIDER_TIMEOUT = httpx.Timeout(10.0, connect=3.0, read=8.0)
 
 
 class AIProviderError(RuntimeError):
@@ -88,7 +88,7 @@ async def _openai_compatible(
     if provider == "OpenRouter":
         headers["X-Title"] = "AlgoConvertisseur"
     try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with httpx.AsyncClient(timeout=PROVIDER_TIMEOUT) as client:
             response = await client.post(
                 f"{base_url}/chat/completions", headers=headers, json=payload
             )
