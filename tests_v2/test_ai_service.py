@@ -73,3 +73,39 @@ def test_all_configured_providers_are_attempted(monkeypatch):
 
     assert calls == ["Gemini", "Groq", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
+
+
+
+def test_missing_openrouter_key_does_not_block_gemini_or_groq(monkeypatch):
+    """OpenRouter remains optional while account creation is unavailable."""
+    settings = SimpleNamespace(
+        gemini_api_key=None,
+        groq_api_key=SecretStr("groq-secret"),
+        openrouter_api_key=None,
+        gemini_model="gemini-test",
+        groq_model="groq-test",
+        openrouter_model="router-test",
+    )
+    calls = []
+
+    async def successful_groq(base_url, messages, key, model, provider):
+        calls.append(provider)
+        assert key == "groq-secret"
+        return "Réponse Groq"
+
+    async def unused_gemini(*args):
+        raise AssertionError("Gemini must be skipped without an API key")
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service, "_gemini", unused_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
+
+    answer, provider = asyncio.run(
+        ai_service.generate_chat_reply(
+            [{"role": "user", "content": "Explique une condition."}]
+        )
+    )
+
+    assert answer == "Réponse Groq"
+    assert provider == "Groq"
+    assert calls == ["Groq"]
