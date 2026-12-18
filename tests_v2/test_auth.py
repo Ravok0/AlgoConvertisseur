@@ -6,101 +6,150 @@ from sqlalchemy.orm import sessionmaker
 
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import EmailToken
-from v2_backend.security import hash_token
+from v2_backend.models import User
 
 
 def make_client(tmp_path):
-    engine = create_engine(f"sqlite:///{tmp_path / 'auth.db'}", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'auth.db'}",
+        connect_args={"check_same_thread": False},
+    )
     Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
     def override_db():
-        db = TestingSession()
+        db = testing_session()
         try:
             yield db
         finally:
             db.close()
+
     app.dependency_overrides[get_db] = override_db
-    return TestClient(app), TestingSession
+    return TestClient(app), testing_session
 
 
-def test_register_requires_email_verification_before_login(tmp_path, monkeypatch):
-    client, session_factory = make_client(tmp_path)
-    sent = {}
-    def fake_send(recipient, subject, body):
-        sent["body"] = body
-    monkeypatch.setattr("v2_backend.auth.send_auth_email", fake_send)
-
-    payload = {"email": "student@example.com", "password": "Correct-Horse-Battery-42!"}
-    response = client.post("/api/auth/register", json=payload)
-    assert response.status_code == 201
-    assert response.json()["email_verified"] is False
-    assert client.get("/api/auth/me").status_code == 401
-    assert client.post("/api/auth/login", json=payload).status_code == 403
-
-    raw = sent["body"].split("verification_token=")[1].split()[0]
-    verified = client.post("/api/auth/verify-email", json={"token": raw})
-    assert verified.status_code == 200
-    assert client.post("/api/auth/login", json=payload).status_code == 200
-    assert client.get("/api/auth/me").status_code == 200
-    app.dependency_overrides.clear()
+def mock_firebase(monkeypatch, *, uid="firebase-user-1", email="student@example.com", verified=True, name="Student"):
+    claims = {
+        "uid": uid,
+        "sub": uid,
+        "email": email,
+        "email_verified": verified,
+        "name": name,
+    }
+    monkeypatch.setattr("v2_backend.auth.verify_firebase_id_token", lambda token: claims)
+    return claims
 
 
-def test_password_reset_changes_password_and_revokes_sessions(tmp_path, monkeypatch):
-    client, session_factory = make_client(tmp_path)
-    sent = {}
-    monkeypatch.setattr("v2_backend.auth.send_auth_email", lambda recipient, subject, body: sent.update(body=body))
-    old = {"email": "reset@example.com", "password": "Old-Correct-Password-42!"}
-    client.post("/api/auth/register", json=old)
-    raw_verify = sent["body"].split("verification_token=")[1].split()[0]
-    client.post("/api/auth/verify-email", json={"token": raw_verify})
-    assert client.post("/api/auth/login", json=old).status_code == 200
-
-    client.post("/api/auth/request-password-reset", json={"email": old["email"]})
-    raw_reset = sent["body"].split("reset_token=")[1].split()[0]
-    changed = client.post("/api/auth/reset-password", json={
-        "token": raw_reset, "new_password": "New-Correct-Password-77!"
-    })
-    assert changed.status_code == 200
-    assert client.get("/api/auth/me").status_code == 401
-    assert client.post("/api/auth/login", json=old).status_code == 401
-    assert client.post("/api/auth/login", json={
-        "email": old["email"], "password": "New-Correct-Password-77!"
-    }).status_code == 200
-    app.dependency_overrides.clear()
-
-
-def test_register_rejects_short_password(tmp_path):
-    client, _ = make_client(tmp_path)
-    response = client.post("/api/auth/register", json={"email": "x@example.com", "password": "short"})
-    assert response.status_code == 422
-    app.dependency_overrides.clear()
-
-
-def test_logout_requires_csrf_token(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path)
-    monkeypatch.setattr("v2_backend.auth.send_auth_email", lambda *args: None)
-    payload = {"email": "csrf@example.com", "password": "Correct-Horse-Battery-42!"}
-    client.post("/api/auth/register", json=payload)
-    # Verification is intentionally required before a session can be created.
-    response = client.post("/api/auth/logout")
-    assert response.status_code == 401
-    app.dependency_overrides.clear()
-
-
-def test_resend_verification_uses_fifteen_minute_link(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path)
-    sent = {}
-    monkeypatch.setattr("v2_backend.auth.send_auth_email", lambda recipient, subject, body: sent.update(body=body))
-    payload = {"email": "resend@example.com", "password": "Correct-Horse-Battery-42!"}
-    assert client.post("/api/auth/register", json=payload).status_code == 201
-
-    response = client.post("/api/auth/resend-verification", json={"email": payload["email"]})
+def test_sync_creates_user_and_never_accepts_client_role(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch)
+    response = client.post(
+        "/api/auth/sync",
+        headers={"Authorization": "Bearer valid-firebase-token"},
+        json={"role": "admin", "firebase_uid": "attacker-uid"},
+    )
     assert response.status_code == 200
-    assert "expire dans 15 minutes" in sent["body"]
-    assert "24 heures" not in sent["body"]
+    assert response.json()["role"] == "user"
+    with sessions() as db:
+        user = db.query(User).one()
+        assert user.firebase_uid == "firebase-user-1"
+        assert user.email == "student@example.com"
+    app.dependency_overrides.clear()
 
-    raw = sent["body"].split("verification_token=")[1].split()[0]
-    assert client.post("/api/auth/verify-email", json={"token": raw}).status_code == 200
-    assert client.post("/api/auth/verify-email", json={"token": raw}).status_code == 400
+
+def test_sync_allows_unverified_account_but_me_requires_verified_email(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    mock_firebase(monkeypatch, verified=False)
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+    assert synced.json()["email_verified"] is False
+    assert client.get("/api/auth/me", headers=headers).status_code == 403
+    app.dependency_overrides.clear()
+
+
+def test_me_returns_sql_role_for_verified_firebase_user(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch)
+    with sessions() as db:
+        db.add(User(
+            firebase_uid="firebase-user-1",
+            email="student@example.com",
+            role="admin",
+            email_verified_at=datetime.now(timezone.utc),
+        ))
+        db.commit()
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer valid-firebase-token"},
+    )
+    assert response.status_code == 200
+    assert response.json()["role"] == "admin"
+    app.dependency_overrides.clear()
+
+
+def test_me_rejects_missing_or_invalid_bearer_token(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    assert client.get("/api/auth/me").status_code == 401
+    monkeypatch.setattr(
+        "v2_backend.auth.verify_firebase_id_token",
+        lambda token: (_ for _ in ()).throw(ValueError("invalid token")),
+    )
+    assert client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer invalid"},
+    ).status_code == 401
+    app.dependency_overrides.clear()
+
+
+def test_sync_refuses_to_link_existing_email_without_verification(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(email="student@example.com", role="user"))
+        db.commit()
+    mock_firebase(monkeypatch, verified=False)
+    response = client.post(
+        "/api/auth/sync",
+        headers={"Authorization": "Bearer valid-firebase-token"},
+    )
+    assert response.status_code == 409
+    app.dependency_overrides.clear()
+
+
+def test_verification_email_uses_firebase_action_link(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    mock_firebase(monkeypatch, verified=False)
+    sent = {}
+    monkeypatch.setattr(
+        "v2_backend.auth.create_email_verification_link",
+        lambda email, continue_url: "https://firebase.example/verify",
+    )
+    monkeypatch.setattr(
+        "v2_backend.auth.send_auth_email",
+        lambda recipient, subject, body: sent.update(recipient=recipient, body=body),
+    )
+    response = client.post(
+        "/api/auth/send-verification",
+        headers={"Authorization": "Bearer valid-firebase-token"},
+    )
+    assert response.status_code == 200
+    assert sent["recipient"] == "student@example.com"
+    assert "https://firebase.example/verify" in sent["body"]
+    app.dependency_overrides.clear()
+
+
+def test_password_reset_response_does_not_reveal_account_existence(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    monkeypatch.setattr(
+        "v2_backend.auth.firebase_auth.get_user_by_email",
+        lambda email, app: (_ for _ in ()).throw(
+            __import__("firebase_admin").auth.UserNotFoundError("not found")
+        ),
+    )
+    response = client.post(
+        "/api/auth/request-password-reset",
+        json={"email": "unknown@example.com"},
+    )
+    assert response.status_code == 200
+    assert "Si un compte existe" in response.json()["message"]
     app.dependency_overrides.clear()
