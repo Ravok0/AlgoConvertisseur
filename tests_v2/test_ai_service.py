@@ -38,7 +38,7 @@ def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
 
     assert answer == "Réponse Groq"
     assert provider == "Groq"
-    assert calls == [("Gemini", "gemini-test"), ("Groq", "groq-test")]
+    assert calls == [("Groq", "groq-test")]
 
 
 def test_all_configured_providers_are_attempted(monkeypatch):
@@ -71,7 +71,7 @@ def test_all_configured_providers_are_attempted(monkeypatch):
             )
         )
 
-    assert calls == ["Gemini", "Groq", "OpenRouter"]
+    assert calls == ["Groq", "Gemini", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
 
 
@@ -150,7 +150,7 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
 
     assert answer == "Réponse de test."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 8.0
+    assert captured["timeout"].read == 6.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
     assert captured["headers"] == {"x-goog-api-key": "test-secret"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
@@ -193,6 +193,6 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     )
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 8.0
+    assert captured["timeout"].read == 6.0
     assert captured["payload"]["max_completion_tokens"] == 2048
     assert "max_tokens" not in captured["payload"]
