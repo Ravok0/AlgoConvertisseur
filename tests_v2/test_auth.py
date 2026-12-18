@@ -200,3 +200,50 @@ def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
     response = client.put("/api/auth/profile", headers=headers, json={"display_name": "A"})
     assert response.status_code == 422
     app.dependency_overrides.clear()
+
+
+def test_saved_examples_are_private_and_can_be_deleted(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch)
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+
+    created = client.post(
+        "/api/auth/examples",
+        headers=headers,
+        json={"title": "Boucle Pour", "algorithm": "Pour i de 1 à 5\n  Ecrire(i)\nFinPour"},
+    )
+    assert created.status_code == 200
+    item = created.json()
+    assert item["title"] == "Boucle Pour"
+    assert "Ecrire(i)" in item["algorithm"]
+
+    listed = client.get("/api/auth/examples", headers=headers)
+    assert listed.status_code == 200
+    assert len(listed.json()["examples"]) == 1
+    assert listed.json()["examples"][0]["id"] == item["id"]
+
+    deleted = client.delete(f"/api/auth/examples/{item['id']}", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert client.get("/api/auth/examples", headers=headers).json()["examples"] == []
+    app.dependency_overrides.clear()
+
+
+def test_saved_examples_cannot_be_deleted_by_another_user(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch, uid="owner-1", email="owner@example.com")
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    client.post("/api/auth/sync", headers=headers)
+    created = client.post(
+        "/api/auth/examples",
+        headers=headers,
+        json={"title": "Privé", "algorithm": "Début\nFin"},
+    )
+    example_id = created.json()["id"]
+
+    mock_firebase(monkeypatch, uid="other-2", email="other@example.com")
+    forbidden = client.delete(f"/api/auth/examples/{example_id}", headers=headers)
+    assert forbidden.status_code == 404
+    app.dependency_overrides.clear()
