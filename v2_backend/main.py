@@ -1,16 +1,34 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
-from pathlib import Path
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from starlette.middleware.sessions import SessionMiddleware
 
-from .config import get_settings
 from .auth import router as auth_router
+from .config import get_settings
+from .limits import limiter
 
 settings = get_settings()
+session_secret = (
+    settings.session_secret.get_secret_value()
+    if settings.session_secret
+    else "development-only-secret-change-before-deploy"
+)
 app = FastAPI(
     title="AlgoConvertisseur V2 API",
     docs_url=None if settings.environment == "production" else "/docs",
     redoc_url=None,
+)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret,
+    same_site="lax",
+    https_only=settings.environment.lower() == "production",
 )
 app.add_middleware(
     TrustedHostMiddleware,
@@ -25,13 +43,13 @@ async def security_headers(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
     if settings.environment.lower() == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
 app.include_router(auth_router)
-
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -52,4 +70,4 @@ def site_favicon():
 
 @app.get("/health", include_in_schema=False)
 def health():
-    return {"status": "ok", "version": "v2-auth-foundation"}
+    return {"status": "ok", "version": "v2-auth-google"}
