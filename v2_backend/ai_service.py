@@ -13,6 +13,7 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
+PROVIDER_TIMEOUT = httpx.Timeout(60.0, connect=10.0, read=50.0)
 
 
 class AIProviderError(RuntimeError):
@@ -52,7 +53,7 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str) -> s
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with httpx.AsyncClient(timeout=PROVIDER_TIMEOUT) as client:
             response = await client.post(
                 url, headers={"x-goog-api-key": api_key}, json=payload
             )
@@ -139,7 +140,10 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
         if not secret:
             continue
         try:
-            answer = await call(secret.get_secret_value(), model)
+            api_key = secret.get_secret_value().strip()
+            if not api_key:
+                continue
+            answer = await call(api_key, model)
             return answer, provider
         except Exception as exc:
             # Log only provider name, exception class and HTTP status; never secrets or payloads.
