@@ -499,9 +499,10 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightb
 
 renderBuiltins();renderCustom();renderHistory();algorithm.value=samples.parity.code;syncEditor();showCode("// Le code C apparaîtra ici.");
 </script>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+<script>
+(async () => {
+const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js");
+const { getAuth, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js");
 
 const firebaseConfig = {
   apiKey: "AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",
@@ -661,5 +662,6 @@ document.querySelectorAll('.nav button[data-page="chat"]').forEach(button => {
     if (!chatUser) chatNotice("Tu peux consulter cette page, mais connecte-toi pour envoyer une question.");
   });
 });
+})();
 </script>
 </body></html>
