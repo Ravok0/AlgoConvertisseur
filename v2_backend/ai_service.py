@@ -36,7 +36,8 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str) -> s
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048},
+        # Gemini 3.8 rejects temperature; use its default generation behavior.
+        "generationConfig": {"maxOutputTokens": 2048},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
