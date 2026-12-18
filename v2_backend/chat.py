@@ -40,6 +40,8 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+    algorithm: str | None = Field(default=None, max_length=12000)
+    translation_error: str | None = Field(default=None, max_length=1500)
 
 
 def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
@@ -103,6 +105,23 @@ async def chat(
     # One user request consumes exactly one credit, regardless of provider fallback.
     used, remaining = _consume_one_credit(db, user.id)
     messages = [message.model_dump() for message in payload.messages]
+    editor_context = []
+    if payload.algorithm and payload.algorithm.strip():
+        editor_context.append(
+            "Algorithme actuellement présent dans l'éditeur :\\n"
+            + payload.algorithm.strip()
+        )
+    if payload.translation_error and payload.translation_error.strip():
+        editor_context.append(
+            "Dernière erreur de traduction affichée :\\n"
+            + payload.translation_error.strip()
+        )
+    if editor_context:
+        messages[-1]["content"] += (
+            "\\n\\n[Contexte de l'éditeur AlgoConvertisseur — utilise-le pour répondre précisément, "
+            "sans supposer que le code a été exécuté]\\n"
+            + "\\n\\n".join(editor_context)
+        )
     try:
         answer, provider = await generate_chat_reply(messages)
     except AIProviderError:
