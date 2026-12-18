@@ -86,3 +86,21 @@ def test_logout_requires_csrf_token(tmp_path, monkeypatch):
     response = client.post("/api/auth/logout")
     assert response.status_code == 401
     app.dependency_overrides.clear()
+
+
+def test_resend_verification_uses_fifteen_minute_link(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    sent = {}
+    monkeypatch.setattr("v2_backend.auth.send_auth_email", lambda recipient, subject, body: sent.update(body=body))
+    payload = {"email": "resend@example.com", "password": "Correct-Horse-Battery-42!"}
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+
+    response = client.post("/api/auth/resend-verification", json={"email": payload["email"]})
+    assert response.status_code == 200
+    assert "expire dans 15 minutes" in sent["body"]
+    assert "24 heures" not in sent["body"]
+
+    raw = sent["body"].split("verification_token=")[1].split()[0]
+    assert client.post("/api/auth/verify-email", json={"token": raw}).status_code == 200
+    assert client.post("/api/auth/verify-email", json={"token": raw}).status_code == 400
+    app.dependency_overrides.clear()
