@@ -1,0 +1,87 @@
+import asyncio
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from v2_backend.chat import get_current_user
+from v2_backend.database import Base, get_db
+from v2_backend.main import app
+from v2_backend.models import User
+
+
+def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="student@example.com", role="user", is_active=True
+    )
+
+    async def fake_reply(messages):
+        return "Voici une explication.", "Gemini"
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
+    client = TestClient(app)
+    payload = {"messages": [{"role": "user", "content": "Explique une boucle."}]}
+
+    try:
+        for expected_used in range(1, 11):
+            response = client.post("/api/chat", json=payload)
+            assert response.status_code == 200
+            assert response.json()["provider"] == "Gemini"
+            assert response.json()["credits_used_today"] == expected_used
+            assert response.json()["credits_remaining"] == 10 - expected_used
+
+        exhausted = client.post("/api/chat", json=payload)
+        assert exhausted.status_code == 429
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_chat_rejects_assistant_as_last_message(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-invalid.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="student@example.com", role="user", is_active=True
+    )
+
+    async def unused_reply(messages):
+        raise AssertionError("Provider must not be called")
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", unused_reply)
+    try:
+        response = TestClient(app).post(
+            "/api/chat",
+            json={"messages": [{"role": "assistant", "content": "Bonjour"}]},
+        )
+        assert response.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
