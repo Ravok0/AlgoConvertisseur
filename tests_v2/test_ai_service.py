@@ -154,3 +154,42 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     assert captured["headers"] == {"x-goog-api-key": "test-secret"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
     assert "temperature" not in captured["payload"]["generationConfig"]
+
+
+def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Réponse Groq."}}]}
+
+    class FakeAsyncClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, headers, json):
+            captured.update(url=url, payload=json)
+            return FakeResponse()
+
+    monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
+    answer = asyncio.run(
+        ai_service._openai_compatible(
+            "https://api.groq.com/openai/v1",
+            [{"role": "user", "content": "Bonjour"}],
+            "test-secret",
+            "openai/gpt-oss-120b",
+            "Groq",
+        )
+    )
+    assert answer == "Réponse Groq."
+    assert captured["payload"]["max_completion_tokens"] == 2048
+    assert "max_tokens" not in captured["payload"]
