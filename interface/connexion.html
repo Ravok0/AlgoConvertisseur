@@ -39,7 +39,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  GoogleAuthProvider, signInWithPopup, reload, setPersistence,
+  GoogleAuthProvider, signInWithPopup, reload, sendEmailVerification, setPersistence,
   browserLocalPersistence, browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
@@ -153,11 +153,14 @@ $("form").addEventListener("submit", async event => {
     if (mode === "register") {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       try {
+        await sendEmailVerification(credential.user, {
+          url: window.location.origin + "/connexion",
+          handleCodeInApp: false
+        });
         await api("sync", credential.user);
-        await api("send-verification", credential.user);
-        showMessage("Ton compte a été créé ! Un lien de vérification vient d'être envoyé à ton adresse e-mail. Vérifie aussi tes courriers indésirables.", "ok");
+        showMessage("Ton compte est créé ! Firebase vient d’envoyer le lien de vérification. Vérifie ta boîte de réception et tes courriers indésirables.", "ok");
       } catch (followUpError) {
-        showMessage("Ton compte Firebase est bien créé, mais la préparation du profil ou l'envoi du lien a échoué. Tu peux réessayer avec « Renvoyer le lien de vérification ». Détail : " + friendlyError(followUpError), "ok");
+        showMessage("Ton compte est bien créé, mais l’envoi du lien ou la préparation du profil n’a pas abouti. Réessaie avec « Renvoyer le lien de vérification ». " + friendlyError(followUpError), "ok");
       }
       $("resend").hidden = false;
       $("password").value = "";
@@ -223,9 +226,11 @@ $("resend").addEventListener("click", async () => {
     return;
   }
   try {
-    await user.getIdToken(true);
-    await api("resend-verification", user);
-    showMessage("Un nouveau lien de vérification vient d'être envoyé.", "ok");
+    await sendEmailVerification(user, {
+      url: window.location.origin + "/connexion",
+      handleCodeInApp: false
+    });
+    showMessage("Un nouveau lien de vérification vient d’être envoyé par Firebase. Vérifie aussi tes courriers indésirables.", "ok");
     $("resend").hidden = true;
   } catch (error) {
     showMessage(friendlyError(error));
