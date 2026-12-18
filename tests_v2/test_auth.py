@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import User
+from v2_backend.models import EmailToken, User
 
 
 def make_client(tmp_path):
@@ -116,25 +116,47 @@ def test_sync_refuses_to_link_existing_email_without_verification(tmp_path, monk
     app.dependency_overrides.clear()
 
 
-def test_verification_email_uses_firebase_action_link(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path)
+def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
     mock_firebase(monkeypatch, verified=False)
     sent = {}
-    monkeypatch.setattr(
-        "v2_backend.auth.create_email_verification_link",
-        lambda email, continue_url: "https://firebase.example/verify",
-    )
+    monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: 123456)
     monkeypatch.setattr(
         "v2_backend.auth.send_auth_email",
-        lambda recipient, subject, body: sent.update(recipient=recipient, body=body),
+        lambda recipient, subject, body, html_body=None: sent.update(
+            recipient=recipient, subject=subject, body=body, html=html_body
+        ),
     )
-    response = client.post(
-        "/api/auth/send-verification",
-        headers={"Authorization": "Bearer valid-firebase-token"},
+    monkeypatch.setattr(
+        "v2_backend.auth.get_firebase_app",
+        lambda: object(),
     )
-    assert response.status_code == 200
+    updated = {}
+    monkeypatch.setattr(
+        "v2_backend.auth.firebase_auth.update_user",
+        lambda uid, app, **kwargs: updated.update(uid=uid, **kwargs),
+    )
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    sent_response = client.post("/api/auth/send-verification", headers=headers)
+    assert sent_response.status_code == 200
+    assert "6 chiffres" in sent_response.json()["message"]
     assert sent["recipient"] == "student@example.com"
-    assert "https://firebase.example/verify" in sent["body"]
+    assert "123456" in sent["body"]
+    assert "123456" in sent["html"]
+    assert "Firebase" not in sent["subject"]
+
+    invalid = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "000000"})
+    assert invalid.status_code == 400
+
+    # A wrong attempt burns the old code, so issue a fresh one.
+    client.post("/api/auth/resend-verification", headers=headers)
+    verified = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "123456"})
+    assert verified.status_code == 200
+    assert verified.json()["verified"] is True
+    assert updated == {"uid": "firebase-user-1", "email_verified": True}
+    with sessions() as db:
+        assert db.query(EmailToken).filter_by(purpose="verification", consumed_at=None).count() == 0
+        assert db.query(User).one().email_verified_at is not None
     app.dependency_overrides.clear()
 
 
