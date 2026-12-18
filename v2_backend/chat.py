@@ -1,0 +1,97 @@
+"""Authenticated chatbot endpoint and atomic daily-credit accounting."""
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
+
+from .ai_service import AIProviderError, generate_chat_reply
+from .auth import get_current_user
+from .database import get_db
+from .limits import limiter
+from .models import DailyUsage, User
+
+router = APIRouter(prefix="/api/chat", tags=["chat"])
+DAILY_CREDIT_LIMIT = 10
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, value: str) -> str:
+        if value not in {"user", "assistant"}:
+            raise ValueError("Rôle de message invalide.")
+        return value
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Le message ne peut pas être vide.")
+        return value
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+
+
+def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
+    """Atomically reserve one credit; safe when two requests arrive together."""
+    usage_date = datetime.now(timezone.utc).date().isoformat()
+    dialect = db.get_bind().dialect.name
+    insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+    statement = (
+        insert_statement(DailyUsage)
+        .values(user_id=user_id, usage_date=usage_date, credits_used=1)
+        .on_conflict_do_update(
+            index_elements=[DailyUsage.user_id, DailyUsage.usage_date],
+            set_={"credits_used": DailyUsage.credits_used + 1},
+            where=DailyUsage.credits_used < DAILY_CREDIT_LIMIT,
+        )
+        .returning(DailyUsage.credits_used)
+    )
+    result = db.execute(statement).scalar_one_or_none()
+    if result is None:
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Tu as utilisé tes 10 crédits gratuits pour aujourd'hui. Reviens demain.",
+        )
+    db.commit()
+    return result, DAILY_CREDIT_LIMIT - result
+
+
+@router.post("")
+@limiter.limit("10/minute")
+async def chat(
+    request: Request,
+    payload: ChatRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.messages[-1].role != "user":
+        raise HTTPException(status_code=400, detail="Le dernier message doit être une question.")
+    # One user request consumes exactly one credit, regardless of provider fallback.
+    used, remaining = _consume_one_credit(db, user.id)
+    messages = [message.model_dump() for message in payload.messages]
+    try:
+        answer, provider = await generate_chat_reply(messages)
+    except AIProviderError:
+        raise HTTPException(
+            status_code=503,
+            detail="Les services IA sont momentanément indisponibles. Ton crédit du jour a été consommé.",
+        )
+    return {
+        "answer": answer,
+        "provider": provider,
+        "credits_used_today": used,
+        "credits_remaining": remaining,
+        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+    }
