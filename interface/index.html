@@ -305,8 +305,15 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .assistant-bubble svg{width:25px;height:25px}
 .assistant-bubble[hidden]{display:none}
 @media(max-width:760px){.assistant-panel{left:0;right:0;bottom:0;width:100%;height:min(82vh,680px);max-height:85vh;border-radius:18px 18px 0 0;padding:14px 14px calc(12px + env(safe-area-inset-bottom))}.assistant-bubble{right:18px;bottom:18px}.assistant-panel .chat-form{flex-direction:row;align-items:flex-end}.assistant-panel .chat-form .btn{width:auto}.assistant-panel .chat-messages{max-height:none}}
+</style><style id="account-navigation-style">
+.account-link{align-self:center;display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:0 15px 0 8px;border:1px solid #d9e3f3;border-radius:999px;background:#f8faff;color:#244f99;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap;transition:background .18s,border-color .18s,transform .18s}
+.account-link:hover{background:#edf3ff;border-color:#b9cbe9;transform:translateY(-1px)}
+.account-avatar{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#2457ad;color:#fff;font-size:14px}
+.account-link.is-connected{background:#fff;border-color:#dfe6f1;color:#26364d}
+.account-link.is-connected .account-avatar{background:#eaf1fd;color:#2457ad}
+@media(max-width:760px){.nav #accountLink{min-height:34px;padding:0 11px 0 6px;font-size:11px}.account-avatar{width:23px;height:23px}}
 </style></head><body>
-<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button><a class="btn" id="accountLink" href="/connexion">Se connecter</a></nav></header>
+<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button><a class="account-link" id="accountLink" href="/connexion" aria-label="Se connecter"><span class="account-avatar" aria-hidden="true">↗</span><span id="accountLabel">Se connecter</span></a></nav></header>
 <main>
 <section id="translator" class="page active">
 <div class="notice">Un outil pour apprendre et gagner du temps : prends le temps de comprendre le code généré, ne te contente pas de le copier.</div>
@@ -613,7 +620,9 @@ async function refreshChatAccount(user) {
   if (!user) {
     chat$("chatAccount").textContent = "Non connecté";
     chat$("chatFootnote").textContent = "Connecte-toi avec ton compte AlgoConvertisseur et vérifie ton adresse e-mail pour utiliser l’assistant.";
-    chat$("accountLink").textContent = "Se connecter";
+    chat$("accountLabel").textContent = "Se connecter";
+    chat$("accountLink").classList.remove("is-connected");
+    chat$("accountLink").setAttribute("aria-label", "Se connecter");
     chat$("accountLink").href = "/connexion?next=/";
     chatNotice("La connexion est nécessaire pour envoyer une question.");
     updateCredits(10);
@@ -621,7 +630,9 @@ async function refreshChatAccount(user) {
     return;
   }
   chat$("chatAccount").textContent = user.email || "Compte connecté";
-  chat$("accountLink").textContent = "Mon compte";
+  chat$("accountLabel").textContent = "Mon compte";
+  chat$("accountLink").classList.add("is-connected");
+  chat$("accountLink").setAttribute("aria-label", "Ouvrir mon compte");
   chat$("accountLink").href = "/connexion";
   try {
     const profile = await chatApi("/api/auth/me", "GET");
