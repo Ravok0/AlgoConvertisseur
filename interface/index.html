@@ -312,8 +312,30 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .account-link.is-connected{background:#fff;border-color:#dfe6f1;color:#26364d}
 .account-link.is-connected .account-avatar{background:#eaf1fd;color:#2457ad}
 @media(max-width:760px){.nav #accountLink{min-height:34px;padding:0 11px 0 6px;font-size:11px}.account-avatar{width:23px;height:23px}}
+<style id="account-hamburger-style">
+.account-menu-wrap{position:relative;display:flex;align-items:center}
+.account-menu-trigger{display:inline-flex;align-items:center;gap:10px;min-height:42px;padding:0 15px;border:1px solid #d9e3f3;border-radius:10px;background:#fff;color:#244f99;font-size:13px;font-weight:700;cursor:pointer}
+.account-menu-trigger:hover,.account-menu-trigger[aria-expanded="true"]{background:#edf3ff;border-color:#a9c0e8}
+.account-menu-trigger svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.account-menu{position:absolute;right:0;top:calc(100% + 9px);z-index:30;width:255px;padding:7px;border:1px solid #e0e6ef;border-radius:13px;background:#fff;box-shadow:0 14px 35px rgba(28,48,80,.16)}
+.account-menu[hidden]{display:none}
+.account-menu-item{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:9px;color:#26364d;text-decoration:none}
+.account-menu-item:hover{background:#f3f6fc}
+.account-menu-item svg{width:21px;height:21px;flex:none;fill:none;stroke:#4169a8;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.account-menu-item span{display:grid;gap:3px}.account-menu-item strong{font-size:13px}.account-menu-item small{font-size:11px;color:#7b8798}
+.account-menu-item.danger svg,.account-menu-item.danger strong{color:#b42318;stroke:#b42318}
+@media(max-width:760px){.account-menu-trigger{min-height:36px;padding:0 11px;font-size:12px}.account-menu{right:0;width:min(255px,90vw)}}
 </style></head><body>
-<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button><a class="account-link" id="accountLink" href="/connexion" aria-label="Se connecter"><span class="account-avatar" aria-hidden="true">↗</span><span id="accountLabel">Se connecter</span></a></nav></header>
+<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button><div class="account-menu-wrap">
+<button class="account-menu-trigger" id="accountMenuTrigger" type="button" aria-label="Ouvrir le menu du compte" aria-expanded="false" aria-controls="accountMenu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="accountLabel">Se connecter</span>
+</button>
+<div class="account-menu" id="accountMenu" hidden>
+<a href="/connexion" class="account-menu-item"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span><strong>Mon compte</strong><small>Profil et utilisation</small></span></a>
+<a href="/connexion#preferences" class="account-menu-item"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2-.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 1-1.5l.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1l.2.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2z"/></svg><span><strong>Préférences</strong><small>Personnaliser ta session</small></span></a>
+<a href="/connexion#security" class="account-menu-item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><strong>Sécurité</strong><small>Mot de passe et accès</small></span></a>
+<a href="/connexion#delete-account" class="account-menu-item danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span><strong>Supprimer mon compte</strong><small>Suppression définitive</small></span></a>
+</div></div></nav></header>
 <main>
 <section id="translator" class="page active">
 <div class="notice">Un outil pour apprendre et gagner du temps : prends le temps de comprendre le code généré, ne te contente pas de le copier.</div>
@@ -621,9 +643,8 @@ async function refreshChatAccount(user) {
     chat$("chatAccount").textContent = "Non connecté";
     chat$("chatFootnote").textContent = "Connecte-toi avec ton compte AlgoConvertisseur et vérifie ton adresse e-mail pour utiliser l’assistant.";
     chat$("accountLabel").textContent = "Se connecter";
-    chat$("accountLink").classList.remove("is-connected");
-    chat$("accountLink").setAttribute("aria-label", "Se connecter");
-    chat$("accountLink").href = "/connexion?next=/";
+    chat$("accountMenuTrigger").setAttribute("aria-label", "Ouvrir le menu de connexion");
+    chat$("accountMenuTrigger").classList.remove("is-connected");
     chatNotice("La connexion est nécessaire pour envoyer une question.");
     updateCredits(10);
     setChatBusy(false);
@@ -631,9 +652,8 @@ async function refreshChatAccount(user) {
   }
   chat$("chatAccount").textContent = user.email || "Compte connecté";
   chat$("accountLabel").textContent = "Mon compte";
-  chat$("accountLink").classList.add("is-connected");
-  chat$("accountLink").setAttribute("aria-label", "Ouvrir mon compte");
-  chat$("accountLink").href = "/connexion";
+  chat$("accountMenuTrigger").setAttribute("aria-label", "Ouvrir le menu du compte");
+  chat$("accountMenuTrigger").classList.add("is-connected");
   try {
     const profile = await chatApi("/api/auth/me", "GET");
     if (!profile.email_verified) {
@@ -751,6 +771,62 @@ function setAssistantOpen(open) {
   if (open) chatInput.focus();
 }
 assistantBubble.addEventListener("click", () => setAssistantOpen(true));
+// Menu du compte : ouverture au clic, fermeture par clic extérieur ou Échap.
+const accountTrigger=document.getElementById("accountMenuTrigger");
+const accountMenu=document.getElementById("accountMenu");
+accountTrigger.addEventListener("click",()=>{
+  const open=accountMenu.hidden;
+  accountMenu.hidden=!open;
+  accountTrigger.setAttribute("aria-expanded",String(open));
+});
+document.addEventListener("click",event=>{
+  if(!event.target.closest(".account-menu-wrap")){
+    accountMenu.hidden=true;
+    accountTrigger.setAttribute("aria-expanded","false");
+  }
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){accountMenu.hidden=true;accountTrigger.setAttribute("aria-expanded","false");}
+});
+
+// Déplacement du panneau avec la souris ou le doigt, depuis son en-tête.
+const dragHandle=chat$("chat").querySelector(".chat-heading");
+let dragState=null;
+dragHandle.style.cursor="grab";
+dragHandle.style.touchAction="none";
+dragHandle.addEventListener("pointerdown",event=>{
+  if(event.target.closest("button")) return;
+  const rect=assistantPanel.getBoundingClientRect();
+  dragState={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,left:rect.left,top:rect.top};
+  dragHandle.setPointerCapture(event.pointerId);
+  dragHandle.style.cursor="grabbing";
+  assistantPanel.style.right="auto";
+  assistantPanel.style.bottom="auto";
+  assistantPanel.style.left=rect.left+"px";
+  assistantPanel.style.top=rect.top+"px";
+});
+dragHandle.addEventListener("pointermove",event=>{
+  if(!dragState||event.pointerId!==dragState.pointerId)return;
+  const maxLeft=Math.max(0,window.innerWidth-assistantPanel.offsetWidth);
+  const maxTop=Math.max(0,window.innerHeight-assistantPanel.offsetHeight);
+  const left=Math.min(maxLeft,Math.max(0,dragState.left+event.clientX-dragState.startX));
+  const top=Math.min(maxTop,Math.max(0,dragState.top+event.clientY-dragState.startY));
+  assistantPanel.style.left=left+"px";
+  assistantPanel.style.top=top+"px";
+});
+function finishAssistantDrag(event){
+  if(!dragState||event.pointerId!==dragState.pointerId)return;
+  dragState=null;dragHandle.style.cursor="grab";
+}
+dragHandle.addEventListener("pointerup",finishAssistantDrag);
+dragHandle.addEventListener("pointercancel",finishAssistantDrag);
+window.addEventListener("resize",()=>{
+  if(!assistantPanel.classList.contains("is-open"))return;
+  const rect=assistantPanel.getBoundingClientRect();
+  assistantPanel.style.left=Math.max(0,Math.min(rect.left,window.innerWidth-assistantPanel.offsetWidth))+"px";
+  assistantPanel.style.top=Math.max(0,Math.min(rect.top,window.innerHeight-assistantPanel.offsetHeight))+"px";
+});
+
 chat$("chatClose").addEventListener("click", () => setAssistantOpen(false));
 })();
 </script>
