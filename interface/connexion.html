@@ -7,7 +7,7 @@
 <title>Connexion — AlgoConvertisseur</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#20201e;background:#f5f4f0}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#e9e7e0;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#20201e}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#666;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #d6d4ce;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#1747b5;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#1747b5;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled,.google:disabled{opacity:.6;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#777;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#cfccc4;flex:1}.google{height:56px;width:100%;border:1px solid #d6d4ce;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google b{color:#4285f4;margin-right:10px;font-size:20px}.bottom{text-align:center;color:#666;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.5}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}}@media(max-width:420px){h2{font-size:30px}}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#202a38;background:#f5f7fb}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#edf3fd;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#20201e}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#666;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #dfe6f1;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#1747b5;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#2457ad;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled,.google:disabled{opacity:.6;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#777;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#e2e6ed;flex:1}.google{height:56px;width:100%;border:1px solid #d6d4ce;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google{display:flex;align-items:center;justify-content:center}.google svg{width:20px;height:20px;margin-right:11px;flex:none}.bottom{text-align:center;color:#666;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.5}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}}@media(max-width:420px){h2{font-size:30px}}
 </style>
 </head>
 <body>
@@ -25,11 +25,11 @@
 <button class="link" id="resend" type="button" hidden>Renvoyer le lien de vérification</button>
 <form id="form">
 <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="ton.nom@exemple.com" maxlength="320" required></div>
-<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" placeholder="12 caractères minimum" required></div>
+<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="8 caractères minimum" required></div>
 <button class="primary" id="submit" type="submit">Se connecter</button>
 </form>
 <div class="divider">ou</div>
-<button class="google" id="googleButton" type="button"><b>G</b>Continuer avec Google</button>
+<button class="google" id="googleButton" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12z"/></svg>Continuer avec Google</button>
 <p class="bottom" id="bottom">Pas encore de compte ? <button class="link" id="switch" type="button">Créer un compte</button></p>
 </div>
 </section>
@@ -71,7 +71,7 @@ function friendlyError(error) {
   const messages = {
     "auth/email-already-in-use": "Un compte utilise déjà cette adresse e-mail.",
     "auth/invalid-email": "Cette adresse e-mail n'est pas valide.",
-    "auth/weak-password": "Choisis un mot de passe plus solide (12 caractères minimum).",
+    "auth/weak-password": "Choisis un mot de passe plus solide (8 caractères minimum).",
     "auth/invalid-credential": "Adresse e-mail ou mot de passe incorrect.",
     "auth/user-disabled": "Ce compte a été désactivé.",
     "auth/too-many-requests": "Trop de tentatives. Réessaie un peu plus tard.",
@@ -149,9 +149,13 @@ $("form").addEventListener("submit", async event => {
   try {
     if (mode === "register") {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
-      await api("sync", credential.user);
-      await api("send-verification", credential.user);
-      showMessage("Ton compte a été créé ! Un lien de vérification vient d'être envoyé à ton adresse e-mail. Vérifie aussi tes courriers indésirables.", "ok");
+      try {
+        await api("sync", credential.user);
+        await api("send-verification", credential.user);
+        showMessage("Ton compte a été créé ! Un lien de vérification vient d'être envoyé à ton adresse e-mail. Vérifie aussi tes courriers indésirables.", "ok");
+      } catch (followUpError) {
+        showMessage("Ton compte Firebase est bien créé, mais la préparation du profil ou l'envoi du lien a échoué. Tu peux réessayer avec « Renvoyer le lien de vérification ». Détail : " + friendlyError(followUpError), "ok");
+      }
       $("resend").hidden = false;
       $("password").value = "";
     } else {
