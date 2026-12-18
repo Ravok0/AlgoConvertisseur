@@ -8,6 +8,7 @@ Unset the variables immediately after the command has completed.
 """
 import os
 import sys
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 
@@ -28,7 +29,7 @@ def main():
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
             user = User(email=email, role="admin", is_active=True,
-                        email_verified_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc))
+                        email_verified_at=datetime.now(timezone.utc))
             db.add(user)
         else:
             user.role = "admin"
