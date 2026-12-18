@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    groq_model: str = "llama-3.3-70b-versatile"
+    openrouter_model: str = "google/gemini-3.6-flash"
 
     @property
     def trusted_hosts(self) -> list[str]:
