@@ -9,3 +9,19 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
+      - key: ALGO_ENVIRONMENT
+        value: production
+      - key: ALGO_FIREBASE_PROJECT_ID
+        value: algoconvertisseur-v2-e5930
+      - key: ALGO_DATABASE_URL
+        sync: false
+      - key: ALGO_FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: ALGO_BREVO_API_KEY
+        sync: false
+      - key: ALGO_EMAIL_FROM
+        sync: false
+      - key: ALGO_PUBLIC_BASE_URL
+        sync: false
+      - key: ALGO_ALLOWED_HOSTS
+        sync: false
