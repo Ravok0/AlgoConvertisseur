@@ -277,7 +277,7 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .chat-form .btn{min-height:46px}.chat-footnote{margin:0;padding:0 16px 14px;color:#7a8493;font-size:12px;line-height:1.5}
 .chat-error{margin:0 14px 14px;padding:10px 12px;border:1px solid #f0c9c6;border-radius:7px;color:#a52820;background:#fff8f7;font-size:13px}
 .chat-welcome{margin:auto 0;padding:16px 4px;color:#26354b}
-.chat-welcome-icon{display:grid;place-items:center;width:36px;height:36px;margin-bottom:12px;border-radius:11px;background:#edf3ff;color:#2457ad;font-size:21px}
+.chat-welcome-icon{display:grid;place-items:center;width:40px;height:40px;margin-bottom:12px;border-radius:11px;background:#edf3ff;color:#2457ad}.chat-welcome-icon svg{width:23px;height:23px}
 .chat-welcome h2{margin:0 0 7px;font-size:17px;line-height:1.35;color:#182b49}
 .chat-welcome p{margin:0 0 14px;color:#69778b;font-size:13px;line-height:1.55}
 .chat-suggestions{display:grid;gap:8px}
@@ -304,7 +304,7 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .assistant-bubble{position:fixed;right:22px;bottom:20px;z-index:1001;display:grid;place-items:center;width:56px;height:56px;border:0;border-radius:50%;background:#2457ad;color:#fff;box-shadow:0 6px 18px rgba(36,87,173,.28);cursor:pointer}
 .assistant-bubble svg{width:25px;height:25px}
 .assistant-bubble[hidden]{display:none}
-@media(max-width:760px){.assistant-panel{left:0;right:0;bottom:0;width:100%;height:min(82vh,680px);max-height:85vh;border-radius:18px 18px 0 0;padding:14px 14px calc(12px + env(safe-area-inset-bottom))}.assistant-bubble{right:18px;bottom:18px}.assistant-panel .chat-form{flex-direction:row;align-items:flex-end}.assistant-panel .chat-form .btn{width:auto}.assistant-panel .chat-messages{max-height:none}}
+@media(max-width:760px){.assistant-panel{left:12px;right:12px;bottom:12px;width:calc(100vw - 24px);height:min(82vh,680px);max-height:85vh;border-radius:18px;padding:14px 14px calc(12px + env(safe-area-inset-bottom))}.assistant-bubble{right:18px;bottom:18px}.assistant-panel .chat-form{flex-direction:row;align-items:flex-end}.assistant-panel .chat-form .btn{width:auto}.assistant-panel .chat-messages{max-height:none}}
 </style><style id="account-navigation-style">
 .account-link{align-self:center;display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:0 15px 0 8px;border:1px solid #d9e3f3;border-radius:999px;background:#f8faff;color:#244f99;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap;transition:background .18s,border-color .18s,transform .18s}
 .account-link:hover{background:#edf3ff;border-color:#b9cbe9;transform:translateY(-1px)}
@@ -369,7 +369,7 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
     <div class="chat-toolbar"><span id="chatCredits">10 crédits par jour</span><button class="btn" id="chatClear" type="button">Nouvelle conversation</button></div>
     <div id="chatMessages" class="chat-messages" aria-live="polite">
       <div class="chat-welcome" id="chatWelcome">
-        <div class="chat-welcome-icon" aria-hidden="true">✦</div>
+        <div class="chat-welcome-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></div>
         <h2>On travaille sur ton algorithme ?</h2>
         <p>Je peux t’expliquer une notion, t’aider à corriger une erreur ou te guider pas à pas. Commence par une question :</p>
         <div class="chat-suggestions">
@@ -499,8 +499,8 @@ async function translate(){if(!algorithm.value.trim()){status("Écris un algorit
 $("translate").addEventListener("click",translate);$("clear").addEventListener("click",()=>{algorithm.value="";syncEditor();showCode("// Le code C apparaîtra ici.");status("Éditeur effacé.");algorithm.focus()});
 $("copy").addEventListener("click",async()=>{if(output.style.display==="none"||!output.textContent.trim()||output.textContent.startsWith("// Le code C")){status("Aucun code C à copier.","bad");return}try{await navigator.clipboard.writeText(output.textContent);const copyBtn=$("copy");copyBtn.classList.remove("copied");void copyBtn.offsetWidth;copyBtn.classList.add("copied");copyBtn.textContent="Copié ✓";setTimeout(()=>{copyBtn.classList.remove("copied");copyBtn.textContent="Copier"},1400);status("Code C copié.","ok")}catch(e){status("La copie n’a pas pu être effectuée.","bad")}});
 $("openFile").addEventListener("click",()=>$("fileInput").click());$("fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;algorithm.value=await file.text();currentExampleName=null;syncEditor();status("Fichier chargé : "+file.name,"ok");e.target.value=""});
-function activate(id){document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.querySelectorAll("main .page").forEach(p=>p.classList.toggle("active",p.id===id));window.scrollTo({top:0,behavior:"smooth"})}
-document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>activate(b.dataset.page)));
+function activate(id){document.querySelectorAll(".nav button[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));document.querySelectorAll("main .page").forEach(p=>p.classList.toggle("active",p.id===id));window.scrollTo({top:0,behavior:"smooth"})}
+document.querySelectorAll(".nav button[data-page]").forEach(b=>b.addEventListener("click",()=>activate(b.dataset.page)));
 function loadCode(code,displayName=null){algorithm.value=code;currentExampleName=displayName;syncEditor();showCode("// Clique sur Traduire pour générer le code C.");status("Algorithme chargé.");activate("translator")}
 document.querySelectorAll("[data-sample]").forEach(b=>b.addEventListener("click",()=>loadCode(samples[b.dataset.sample].code,samples[b.dataset.sample].name)));
 function renderBuiltins(){const root=$("builtInList");root.replaceChildren();Object.values(samples).forEach(item=>{const card=document.createElement("article"),h=document.createElement("h3"),p=document.createElement("p"),pre=document.createElement("pre"),actions=document.createElement("div"),btn=document.createElement("button");card.className="example-card";h.textContent=item.name;p.textContent=item.description;pre.innerHTML=paint(item.code,"algo");actions.className="card-actions";btn.className="btn primary";btn.textContent="Utiliser cet exemple";btn.addEventListener("click",()=>loadCode(item.code,item.name));actions.append(btn);card.append(h,p,pre,actions);root.append(card)})}
@@ -677,10 +677,10 @@ onAuthStateChanged(chatAuth, user => { refreshChatAccount(user); });
 function localGreetingReply(question) {
   const normalized = question.toLocaleLowerCase("fr").trim().replace(/[!?.,;:]+$/g, "");
   if (/^(bonjour|bonsoir|salut|coucou|hello|hi|hey|bjr|salam)(\s+(assistant|algo|tout le monde))?$/.test(normalized)) {
-    return "Bonjour ! 👋 Je suis ton Assistant algo. Je peux t’aider à comprendre les variables, les conditions, les boucles et les erreurs de ton algorithme. Tu peux aussi coller ton algorithme dans l’éditeur : je pourrai m’appuyer dessus pour t’expliquer les choses pas à pas. Qu’aimerais-tu apprendre aujourd’hui ?";
+    return "Bonjour ! Je suis ton Assistant algo. Je peux t’aider à comprendre les variables, les conditions, les boucles et les erreurs de ton algorithme. Tu peux aussi coller ton algorithme dans l’éditeur : je pourrai m’appuyer dessus pour t’expliquer les choses pas à pas. Qu’aimerais-tu apprendre aujourd’hui ?";
   }
   if (/^(merci|merci beaucoup|thanks)$/.test(normalized)) {
-    return "Avec plaisir ! 😊 Si tu veux, envoie-moi ton algorithme ou pose-moi une autre question.";
+    return "Avec plaisir ! Si tu veux, envoie-moi ton algorithme ou pose-moi une autre question.";
   }
   return null;
 }
@@ -802,6 +802,7 @@ dragHandle.addEventListener("pointerdown",event=>{
   dragHandle.style.cursor="grabbing";
   assistantPanel.style.right="auto";
   assistantPanel.style.bottom="auto";
+  if(window.matchMedia("(max-width:760px)").matches) assistantPanel.style.width="calc(100vw - 24px)";
   assistantPanel.style.left=rect.left+"px";
   assistantPanel.style.top=rect.top+"px";
 });
