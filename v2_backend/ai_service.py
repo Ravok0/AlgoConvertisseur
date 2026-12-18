@@ -13,7 +13,7 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(10.0, connect=3.0, read=8.0)
+PROVIDER_TIMEOUT = httpx.Timeout(8.0, connect=3.0, read=6.0)
 
 
 class AIProviderError(RuntimeError):
@@ -114,18 +114,18 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
     settings = get_settings()
     attempts = [
         (
-            "Gemini",
-            settings.gemini_api_key,
-            settings.gemini_model,
-            lambda key, model: _gemini(messages, key, model),
-        ),
-        (
             "Groq",
             settings.groq_api_key,
             settings.groq_model,
             lambda key, model: _openai_compatible(
                 "https://api.groq.com/openai/v1", messages, key, model, "Groq"
             ),
+        ),
+        (
+            "Gemini",
+            settings.gemini_api_key,
+            settings.gemini_model,
+            lambda key, model: _gemini(messages, key, model),
         ),
         (
             "OpenRouter",
