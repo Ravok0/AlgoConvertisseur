@@ -1,24 +1,231 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1a3b"><title>Connexion — AlgoConvertisseur</title><link rel="icon" href="/favicon.svg">
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1a3b">
+<title>Connexion — AlgoConvertisseur</title>
+<link rel="icon" href="/favicon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#20201e;background:#f5f4f0}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#e9e7e0;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#20201e}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#666;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #d6d4ce;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#1747b5;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#1747b5;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled{opacity:.6}.divider{display:flex;align-items:center;gap:14px;color:#777;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#cfccc4;flex:1}.google{height:56px;width:100%;border:1px solid #d6d4ce;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google b{color:#4285f4;margin-right:10px;font-size:20px}.bottom{text-align:center;color:#666;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}}@media(max-width:420px){h2{font-size:30px}}
-</style></head><body><main class="layout">
-<section class="brand"><div class="brandline"><img src="/logo.svg" alt="Logo AlgoConvertisseur"><span>AlgoConvertisseur</span></div><div class="pitch"><h1>Écris ton algo.<br>Récupère ton C.</h1><p>Connecte-toi pour garder ton historique et retrouver tes exemples sur tous tes appareils.</p></div><div class="sample"><strong>ALGORITHME</strong><br>Variables n : entier<br>Début<br>　 Lire(n)<br>　 Ecrire(n * 2)<br>Fin</div></section>
-<section class="right"><div class="auth"><div class="tabs"><button class="tab active" id="loginTab">Connexion</button><button class="tab" id="registerTab">Créer un compte</button></div><h2 id="heading">Content de te revoir</h2><p class="sub" id="sub">Entre tes informations pour continuer.</p><div id="message" class="message" role="status"></div><button class="link" id="resend" type="button" hidden>Renvoyer le lien de vérification</button>
-<form id="form"><div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="ton.nom@exemple.com" maxlength="320" required></div><div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" placeholder="12 caractères minimum" required></div><button class="primary" id="submit">Se connecter</button></form>
-<div class="divider">ou</div><button class="google" id="googleButton" type="button"><b>G</b>Continuer avec Google</button><p class="bottom" id="bottom">Pas encore de compte ? <button class="link" id="switch">Créer un compte</button></p></div></section></main>
-<script>
-const $=id=>document.getElementById(id);let mode="login";
-function msg(t,c="error"){$("message").textContent=t;$("message").className="message show "+c}
-function setMode(m){mode=m;const reg=m==="register";$("loginTab").classList.toggle("active",!reg);$("registerTab").classList.toggle("active",reg);$("heading").textContent=reg?"Crée ton compte":"Content de te revoir";$("sub").textContent=reg?"Quelques informations pour commencer.":"Entre tes informations pour continuer.";$("submit").textContent=reg?"Créer mon compte":"Se connecter";$("password").autocomplete=reg?"new-password":"current-password";$("forgot").hidden=reg;$("bottom").firstChild.textContent=reg?"Tu as déjà un compte ? ":"Pas encore de compte ? ";$("switch").textContent=reg?"Se connecter":"Créer un compte";$("message").className="message"}
-$("loginTab").onclick=()=>setMode("login");$("registerTab").onclick=()=>setMode("register");$("switch").onclick=()=>setMode(mode==="login"?"register":"login");
-let resetToken=null;
-$("forgot").onclick=async()=>{const email=$("email").value.trim();if(!email){msg("Saisis ton adresse e-mail, puis réessaie.");$("email").focus();return}try{const r=await fetch("/api/auth/request-password-reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Une erreur est survenue.");msg(d.message,"ok")}catch(err){msg(err.message)}};
-$("resend").onclick=async()=>{try{const r=await fetch("/api/auth/resend-verification",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.detail||"Une erreur est survenue.");msg(d.message,"ok");$("resend").hidden=true}catch(err){msg(err.message)}};
-$("googleButton").onclick=()=>{location.href="/api/auth/google/start"};
-const params=new URLSearchParams(location.search);
-if(params.has("connexion"))msg("Connexion Google réussie.","ok");
-if(params.has("verification_token")){const token=params.get("verification_token");history.replaceState({},document.title,location.pathname);fetch("/api/auth/verify-email",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.detail||"Lien invalide.");msg(d.message,"ok")}).catch(e=>msg(e.message))}
-if(params.has("reset_token")){resetToken=params.get("reset_token");history.replaceState({},document.title,location.pathname);$("loginTab").hidden=true;$("registerTab").hidden=true;$("googleButton").hidden=true;document.querySelector(".divider").hidden=true;$("email").parentElement.hidden=true;$("email").disabled=true;$("forgot").hidden=true;$("heading").textContent="Nouveau mot de passe";$("sub").textContent="Choisis un nouveau mot de passe d'au moins 12 caractères.";$("password").autocomplete="new-password";$("submit").textContent="Modifier mon mot de passe";$("bottom").hidden=true}
-$("form").onsubmit=async e=>{e.preventDefault();$("submit").disabled=true;$("resend").hidden=true;try{let endpoint,payload;if(resetToken){endpoint="reset-password";payload={token:resetToken,new_password:$("password").value}}else{endpoint=mode==="login"?"login":"register";payload={email:$("email").value.trim(),password:$("password").value}}const r=await fetch("/api/auth/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(payload)});const d=await r.json();if(!r.ok){if(r.status===403&&mode==="login"&&!resetToken)$("resend").hidden=false;throw Error(d.detail||"Une erreur est survenue.")}msg(d.message||(endpoint==="login"?"Connexion réussie.":"Compte créé."),"ok");if(endpoint==="reset-password"){resetToken=null;setMode("login");$("password").value=""}else if(endpoint==="register")$("form").reset()}catch(err){msg(err.message)}finally{$("submit").disabled=false}};
-</script></body></html>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#20201e;background:#f5f4f0}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#e9e7e0;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#20201e}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#666;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #d6d4ce;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#1747b5;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#1747b5;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled,.google:disabled{opacity:.6;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#777;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#cfccc4;flex:1}.google{height:56px;width:100%;border:1px solid #d6d4ce;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google b{color:#4285f4;margin-right:10px;font-size:20px}.bottom{text-align:center;color:#666;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.5}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}}@media(max-width:420px){h2{font-size:30px}}
+</style>
+</head>
+<body>
+<main class="layout">
+<section class="brand">
+<div class="brandline"><img src="/logo.svg" alt="Logo AlgoConvertisseur"><span>AlgoConvertisseur</span></div>
+<div class="pitch"><h1>Écris ton algo.<br>Récupère ton C.</h1><p>Connecte-toi pour garder ton historique et retrouver tes exemples sur tous tes appareils.</p></div>
+<div class="sample"><strong>ALGORITHME</strong><br>Variables n : entier<br>Début<br>　 Lire(n)<br>　 Ecrire(n * 2)<br>Fin</div>
+</section>
+<section class="right">
+<div class="auth">
+<div class="tabs"><button class="tab active" id="loginTab" type="button">Connexion</button><button class="tab" id="registerTab" type="button">Créer un compte</button></div>
+<h2 id="heading">Content de te revoir</h2><p class="sub" id="sub">Entre tes informations pour continuer.</p>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+<button class="link" id="resend" type="button" hidden>Renvoyer le lien de vérification</button>
+<form id="form">
+<div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="ton.nom@exemple.com" maxlength="320" required></div>
+<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="1024" placeholder="12 caractères minimum" required></div>
+<button class="primary" id="submit" type="submit">Se connecter</button>
+</form>
+<div class="divider">ou</div>
+<button class="google" id="googleButton" type="button"><b>G</b>Continuer avec Google</button>
+<p class="bottom" id="bottom">Pas encore de compte ? <button class="link" id="switch" type="button">Créer un compte</button></p>
+</div>
+</section>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  GoogleAuthProvider, signInWithPopup, sendEmailVerification, sendPasswordResetEmail,
+  signOut, reload
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+// Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
+// de compte de service Firebase Admin (clé privée réservée au serveur).
+const firebaseConfig = {
+  apiKey: "AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",
+  authDomain: "algoconvertisseur-v2-e5930.firebaseapp.com",
+  projectId: "algoconvertisseur-v2-e5930",
+  storageBucket: "algoconvertisseur-v2-e5930.firebasestorage.app",
+  messagingSenderId: "858301682975",
+  appId: "1:858301682975:web:5040e85da3f32c4d838c2a",
+  measurementId: "G-8HTVFX2N0F"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
+const $ = id => document.getElementById(id);
+let mode = "login";
+let busy = false;
+
+function showMessage(message, type = "error") {
+  $("message").textContent = message;
+  $("message").className = "message show " + type;
+}
+function clearMessage() { $("message").className = "message"; }
+function friendlyError(error) {
+  const code = error?.code || "";
+  const messages = {
+    "auth/email-already-in-use": "Un compte utilise déjà cette adresse e-mail.",
+    "auth/invalid-email": "Cette adresse e-mail n'est pas valide.",
+    "auth/weak-password": "Choisis un mot de passe plus solide (12 caractères minimum).",
+    "auth/invalid-credential": "Adresse e-mail ou mot de passe incorrect.",
+    "auth/user-disabled": "Ce compte a été désactivé.",
+    "auth/too-many-requests": "Trop de tentatives. Réessaie un peu plus tard.",
+    "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la connexion.",
+    "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google. Autorise les fenêtres pop-up puis réessaie.",
+    "auth/network-request-failed": "Connexion Internet indisponible. Vérifie ton réseau.",
+    "auth/operation-not-allowed": "Cette méthode de connexion n'est pas activée dans Firebase."
+  };
+  return messages[code] || error?.message || "Une erreur est survenue. Réessaie.";
+}
+async function api(path, user = auth.currentUser, body = undefined) {
+  if (!user) throw new Error("Connecte-toi d'abord.");
+  const token = await user.getIdToken(true);
+  const options = { method: "POST", headers: { Authorization: "Bearer " + token } };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch("/api/auth/" + path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || "Le serveur a refusé la demande.");
+  return data;
+}
+function setBusy(value) {
+  busy = value;
+  $("submit").disabled = value;
+  $("googleButton").disabled = value;
+  $("submit").textContent = value ? "Patiente un instant…" : (mode === "register" ? "Créer mon compte" : "Se connecter");
+}
+function setMode(nextMode) {
+  mode = nextMode;
+  const registering = mode === "register";
+  $("loginTab").classList.toggle("active", !registering);
+  $("registerTab").classList.toggle("active", registering);
+  $("heading").textContent = registering ? "Crée ton compte" : "Content de te revoir";
+  $("sub").textContent = registering ? "Quelques informations pour commencer." : "Entre tes informations pour continuer.";
+  $("password").autocomplete = registering ? "new-password" : "current-password";
+  $("forgot").hidden = registering;
+  $("bottom").firstChild.textContent = registering ? "Tu as déjà un compte ? " : "Pas encore de compte ? ";
+  $("switch").textContent = registering ? "Se connecter" : "Créer un compte";
+  $("resend").hidden = true;
+  clearMessage();
+  setBusy(false);
+}
+async function syncAndContinue(user) {
+  const profile = await api("sync", user);
+  await reload(user);
+  if (!user.emailVerified && user.providerData.every(provider => provider.providerId !== "google.com")) {
+    showMessage("Ton compte est créé, mais ton adresse e-mail n'est pas encore vérifiée. Ouvre le message reçu par e-mail, puis reviens te connecter.", "ok");
+    $("resend").hidden = false;
+    return false;
+  }
+  if (!user.emailVerified) {
+    showMessage("Vérifie ton adresse e-mail avant de continuer.", "error");
+    $("resend").hidden = false;
+    return false;
+  }
+  await api("me", user, undefined).catch(async error => { throw error; });
+  showMessage("Connexion réussie. Redirection…", "ok");
+  window.location.assign("/");
+  return true;
+}
+
+$("loginTab").addEventListener("click", () => setMode("login"));
+$("registerTab").addEventListener("click", () => setMode("register"));
+$("switch").addEventListener("click", () => setMode(mode === "login" ? "register" : "login"));
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (busy) return;
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  setBusy(true);
+  $("resend").hidden = true;
+  try {
+    if (mode === "register") {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      await api("sync", credential.user);
+      await api("send-verification", credential.user);
+      showMessage("Ton compte a été créé ! Un lien de vérification vient d'être envoyé à ton adresse e-mail. Vérifie aussi tes courriers indésirables.", "ok");
+      $("resend").hidden = false;
+      $("password").value = "";
+    } else {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      await syncAndContinue(credential.user);
+    }
+  } catch (error) {
+    showMessage(friendlyError(error));
+  } finally {
+    setBusy(false);
+  }
+});
+
+$("googleButton").addEventListener("click", async () => {
+  if (busy) return;
+  setBusy(true);
+  clearMessage();
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    const result = await api("sync", credential.user);
+    if (!result.email_verified) {
+      showMessage("Google n'a pas confirmé cette adresse e-mail. Vérifie-la avant de continuer.");
+      $("resend").hidden = false;
+      return;
+    }
+    await api("me", credential.user);
+    showMessage("Connexion réussie. Redirection…", "ok");
+    window.location.assign("/");
+  } catch (error) {
+    showMessage(friendlyError(error));
+  } finally {
+    setBusy(false);
+  }
+});
+
+$("forgot").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  if (!email) {
+    showMessage("Saisis ton adresse e-mail, puis réessaie.");
+    $("email").focus();
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
+    showMessage("Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé.", "ok");
+  } catch (error) {
+    showMessage(friendlyError(error));
+  }
+});
+
+$("resend").addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user) {
+    showMessage("Reconnecte-toi pour demander un nouveau lien de vérification.");
+    return;
+  }
+  try {
+    await user.getIdToken(true);
+    await api("resend-verification", user);
+    showMessage("Un nouveau lien de vérification vient d'être envoyé.", "ok");
+    $("resend").hidden = true;
+  } catch (error) {
+    showMessage(friendlyError(error));
+  }
+});
+
+// Si l'utilisateur revient après avoir cliqué sur le lien Firebase,
+// on recharge son état pour détecter la vérification de l'adresse.
+const params = new URLSearchParams(window.location.search);
+if (params.has("mode") || params.has("oobCode")) {
+  showMessage("Si tu viens de vérifier ton adresse, connecte-toi pour continuer.", "ok");
+  history.replaceState({}, document.title, window.location.pathname);
+}
+</script>
+</body>
+</html>
