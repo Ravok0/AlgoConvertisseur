@@ -22,7 +22,7 @@ def make_client(tmp_path):
 
 def test_register_login_me_logout(tmp_path):
     client = make_client(tmp_path)
-    payload = {"email": "student@example.test", "password": "Correct-Horse-Battery-42!"}
+    payload = {"email": "student@example.com", "password": "Correct-Horse-Battery-42!"}
     response = client.post("/api/auth/register", json=payload)
     assert response.status_code == 201
     assert response.json()["role"] == "user"
@@ -40,14 +40,14 @@ def test_register_login_me_logout(tmp_path):
 
 def test_register_rejects_short_password(tmp_path):
     client = make_client(tmp_path)
-    response = client.post("/api/auth/register", json={"email": "x@example.test", "password": "short"})
+    response = client.post("/api/auth/register", json={"email": "x@example.com", "password": "short"})
     assert response.status_code == 422
     app.dependency_overrides.clear()
 
 
 def test_logout_requires_csrf_token(tmp_path):
     client = make_client(tmp_path)
-    client.post("/api/auth/register", json={"email": "csrf@example.test", "password": "Correct-Horse-Battery-42!"})
+    client.post("/api/auth/register", json={"email": "csrf@example.com", "password": "Correct-Horse-Battery-42!"})
     response = client.post("/api/auth/logout")
     assert response.status_code == 403
     app.dependency_overrides.clear()
