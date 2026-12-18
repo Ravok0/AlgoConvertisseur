@@ -28,12 +28,19 @@ def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, mo
         id=1, email="student@example.com", role="user", is_active=True
     )
 
+    received_messages = []
+
     async def fake_reply(messages):
+        received_messages.append(messages[-1]["content"])
         return "Voici une explication.", "Gemini"
 
     monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
     client = TestClient(app)
-    payload = {"messages": [{"role": "user", "content": "Explique une boucle."}]}
+    payload = {
+        "messages": [{"role": "user", "content": "Pourquoi cette boucle échoue ?"}],
+        "algorithm": "Algorithme Test\\nDébut\\n    Pour i de 1 à 3 Faire\\n    FinPour\\nFin",
+        "translation_error": "Ligne 3 : variable i non déclarée.",
+    }
 
     try:
         initial_usage = client.get("/api/chat/usage")
@@ -47,6 +54,10 @@ def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, mo
             assert response.json()["provider"] == "Gemini"
             assert response.json()["credits_used_today"] == expected_used
             assert response.json()["credits_remaining"] == 10 - expected_used
+
+        assert "Algorithme Test" in received_messages[0]
+        assert "variable i non déclarée" in received_messages[0]
+        assert "Pourquoi cette boucle échoue ?" in received_messages[0]
 
         final_usage = client.get("/api/chat/usage")
         assert final_usage.status_code == 200
