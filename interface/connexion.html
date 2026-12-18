@@ -8,6 +8,15 @@
 <link rel="icon" href="/favicon.svg">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#202a38;background:#f5f7fb}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#edf3fd;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#202a38}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#667085;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #dfe6f1;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#2457ad;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#2457ad;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled,.google:disabled{opacity:.6;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#667085;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#e2e6ed;flex:1}.google{height:56px;width:100%;border:1px solid #dfe6f1;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google{display:flex;align-items:center;justify-content:center}.google svg{width:20px;height:20px;margin-right:11px;flex:none}.bottom{text-align:center;color:#667085;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.5}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}} .remember{display:flex;align-items:center;margin:0 0 14px;color:#667085;font-size:14px}.remember label{display:flex;align-items:center;gap:8px;cursor:pointer}.remember input{width:16px;height:16px;margin:0;accent-color:#2457ad}@media(max-width:420px){h2{font-size:30px}}
+.password-control{position:relative}
+.password-control input{width:100%;padding-right:54px!important}
+.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:#718096;display:grid;place-items:center;cursor:pointer}
+.password-toggle:hover{background:#edf3fd;color:#2457ad}
+.password-toggle:focus-visible{outline:3px solid #2457ad55;outline-offset:1px}
+.password-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.password-toggle .eye-closed{display:none}
+.password-toggle[aria-pressed="true"] .eye-open{display:none}
+.password-toggle[aria-pressed="true"] .eye-closed{display:block}
 </style>
 
 <style id="account-dashboard-style">
@@ -131,7 +140,14 @@ if (rememberPreference !== null) $("remember").checked = rememberPreference === 
 $("accountRemember").checked = $("remember").checked;
 let busy = false;
 
-$("passwordToggle").addEventListener("click", () => {\n  const input = $("password");\n  const visible = input.type === "password";\n  input.type = visible ? "text" : "password";\n  $("passwordToggle").setAttribute("aria-pressed", String(visible));\n  $("passwordToggle").setAttribute("aria-label", visible ? "Masquer le mot de passe" : "Afficher le mot de passe");\n});\n\nfunction showMessage(message, type = "error") {
+$("passwordToggle").addEventListener("click", () => {
+  const input = $("password");
+  const visible = input.type === "password";
+  input.type = visible ? "text" : "password";
+  $("passwordToggle").setAttribute("aria-pressed", String(visible));
+  $("passwordToggle").setAttribute("aria-label", visible ? "Masquer le mot de passe" : "Afficher le mot de passe");
+});
+function showMessage(message, type = "error") {
   $("message").textContent = message;
   $("message").className = "message show " + type;
 }
@@ -154,7 +170,9 @@ function friendlyError(error) {
     "auth/invalid-continue-uri": "L’adresse de retour de l’e-mail de vérification est invalide.",
     "auth/quota-exceeded": "La limite temporaire d’envoi d’e-mails est atteinte. Réessaie plus tard."
   };
-  const raw = String(error?.message || "");\n  const readable = raw.replace(/^Firebase:\\s*/i, "").replace(/\\s*\\(auth\\/[a-z0-9-]+\\)\\.?$/i, "").trim();\n  return messages[code] || readable || "Une erreur est survenue. Réessaie.";
+  const raw = String(error?.message || "");
+  const readable = raw.replace(/^Firebase:\s*/i, "").replace(/\s*\(auth\/[a-z0-9-]+\)\.?$/i, "").trim();
+  return messages[code] || readable || "Une erreur est survenue. Réessaie.";
 }
 async function api(path, user = auth.currentUser, body = undefined, method = "POST") {
   if (!user) throw new Error("Connecte-toi d'abord.");
