@@ -1,0 +1,135 @@
+"""AI provider orchestration for the authenticated AlgoConvertisseur chatbot.
+
+The translation engine is deliberately not called here: this service only
+answers educational chat questions. Provider keys are read from server settings.
+"""
+from __future__ import annotations
+
+import httpx
+
+from .config import get_settings
+
+
+class AIProviderError(RuntimeError):
+    """A provider could not return a usable answer."""
+
+
+SYSTEM_PROMPT = (
+    "Tu es l'assistant pédagogique d'AlgoConvertisseur. "
+    "Tu aides les apprenants à comprendre les algorithmes, la logique, "
+    "les structures de contrôle et le langage C. Réponds en français simple "
+    "sauf si l'utilisateur demande une autre langue. Explique étape par étape, "
+    "avec de petits exemples utiles. Ne prétends jamais avoir exécuté du code. "
+    "Pour la traduction finale d'un algorithme en C, rappelle que le moteur "
+    "AlgoConvertisseur est la référence et ne remplace pas son résultat par "
+    "une génération improvisée."
+)
+
+
+async def _gemini(messages: list[dict[str, str]], api_key: str, model: str) -> str:
+    contents = []
+    for message in messages:
+        contents.append({
+            "role": "model" if message["role"] == "assistant" else "user",
+            "parts": [{"text": message["content"]}],
+        })
+    payload = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            response = await client.post(
+                url, headers={"x-goog-api-key": api_key}, json=payload
+            )
+            response.raise_for_status()
+            data = response.json()
+        parts = data["candidates"][0]["content"]["parts"]
+        answer = "\n".join(part.get("text", "") for part in parts).strip()
+        if not answer:
+            raise AIProviderError("Réponse vide de Gemini.")
+        return answer
+    except AIProviderError:
+        raise
+    except Exception as exc:
+        raise AIProviderError("Gemini n'a pas répondu correctement.") from exc
+
+
+async def _openai_compatible(
+    base_url: str,
+    messages: list[dict[str, str]],
+    api_key: str,
+    model: str,
+    provider: str,
+) -> str:
+    payload = {
+        "model": model,
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+        "temperature": 0.3,
+        "max_tokens": 2048,
+    }
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    if provider == "OpenRouter":
+        headers["HTTP-Referer"] = "https://algoconvertisseur.com"
+        headers["X-Title"] = "AlgoConvertisseur"
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            response = await client.post(
+                f"{base_url}/chat/completions", headers=headers, json=payload
+            )
+            response.raise_for_status()
+            data = response.json()
+        answer = data["choices"][0]["message"]["content"]
+        if isinstance(answer, list):
+            answer = "\n".join(
+                part.get("text", "") for part in answer if isinstance(part, dict)
+            )
+        answer = str(answer or "").strip()
+        if not answer:
+            raise AIProviderError(f"Réponse vide de {provider}.")
+        return answer
+    except AIProviderError:
+        raise
+    except Exception as exc:
+        raise AIProviderError(f"{provider} n'a pas répondu correctement.") from exc
+
+
+async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]:
+    """Try Gemini, then Groq, then OpenRouter. Never expose provider errors."""
+    settings = get_settings()
+    attempts = [
+        (
+            "Gemini",
+            settings.gemini_api_key,
+            settings.gemini_model,
+            lambda key, model: _gemini(messages, key, model),
+        ),
+        (
+            "Groq",
+            settings.groq_api_key,
+            settings.groq_model,
+            lambda key, model: _openai_compatible(
+                "https://api.groq.com/openai/v1", messages, key, model, "Groq"
+            ),
+        ),
+        (
+            "OpenRouter",
+            settings.openrouter_api_key,
+            settings.openrouter_model,
+            lambda key, model: _openai_compatible(
+                "https://openrouter.ai/api/v1", messages, key, model, "OpenRouter"
+            ),
+        ),
+    ]
+    for provider, secret, model, call in attempts:
+        if not secret:
+            continue
+        try:
+            answer = await call(secret.get_secret_value(), model)
+            return answer, provider
+        except Exception:
+            # Intentionally avoid logging provider payloads, keys, or raw errors.
+            continue
+    raise AIProviderError("Les services IA sont momentanément indisponibles. Réessaie plus tard.")
