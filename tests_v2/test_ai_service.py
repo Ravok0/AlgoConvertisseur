@@ -26,14 +26,15 @@ def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
         calls.append((provider, model))
         return "Réponse Groq"
 
-    async def unused_router(*args):
-        calls.append(("OpenRouter", "router-test"))
-        return "Réponse OpenRouter"
-
     monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
     monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
     monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
-    answer, provider = asyncio.run(ai_service.generate_chat_reply(\n        [{"role": "user", "content": "Explique une boucle."}]\n    ))
+
+    answer, provider = asyncio.run(
+        ai_service.generate_chat_reply(
+            [{"role": "user", "content": "Explique une boucle."}]
+        )
+    )
 
     assert answer == "Réponse Groq"
     assert provider == "Groq"
@@ -64,7 +65,11 @@ def test_all_configured_providers_are_attempted(monkeypatch):
     monkeypatch.setattr(ai_service, "_openai_compatible", fail_compatible)
 
     with pytest.raises(ai_service.AIProviderError) as error:
-        asyncio.run(ai_service.generate_chat_reply([{"role": "user", "content": "Bonjour"}]))
+        asyncio.run(
+            ai_service.generate_chat_reply(
+                [{"role": "user", "content": "Bonjour"}]
+            )
+        )
 
     assert calls == ["Gemini", "Groq", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
