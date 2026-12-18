@@ -1,20 +1,34 @@
 from datetime import datetime, timedelta, timezone
 import secrets
 
+from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .database import get_db
-from .models import User, UserSession
+from .limits import limiter
+from .models import OAuthAccount, User, UserSession
 from .security import hash_password, hash_token, new_opaque_token, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 SESSION_COOKIE = "algo_session"
 CSRF_COOKIE = "algo_csrf"
 SESSION_DAYS = 14
+
+settings = get_settings()
+oauth = OAuth()
+if settings.google_client_id and settings.google_client_secret:
+    oauth.register(
+        name="google",
+        client_id=settings.google_client_id,
+        client_secret=settings.google_client_secret.get_secret_value(),
+        server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid email profile"},
+    )
 
 
 class Credentials(BaseModel):
@@ -66,7 +80,8 @@ def require_csrf(request: Request, db: Session, user: User):
 
 
 @router.post("/register", status_code=201)
-def register(data: Credentials, response: Response, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def register(request: Request, data: Credentials, response: Response, db: Session = Depends(get_db)):
     email = str(data.email).strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="Impossible de créer ce compte avec ces informations.")
@@ -79,13 +94,62 @@ def register(data: Credentials, response: Response, db: Session = Depends(get_db
 
 
 @router.post("/login")
-def login(data: Credentials, response: Response, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def login(request: Request, data: Credentials, response: Response, db: Session = Depends(get_db)):
     email = str(data.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if not user or not user.password_hash or not verify_password(user.password_hash, data.password) or not user.is_active:
         raise HTTPException(status_code=401, detail="Adresse e-mail ou mot de passe incorrect.")
     _new_session(db, user, response)
     return {"id": user.id, "email": user.email, "role": user.role}
+
+
+@router.get("/google/start")
+@limiter.limit("10/minute")
+async def google_start(request: Request):
+    if not settings.google_client_id or not settings.google_client_secret or not settings.google_redirect_uri:
+        raise HTTPException(status_code=503, detail="La connexion Google n'est pas encore configurée.")
+    return await oauth.google.authorize_redirect(request, settings.google_redirect_uri)
+
+
+@router.get("/google/callback")
+@limiter.limit("10/minute")
+async def google_callback(request: Request, db: Session = Depends(get_db)):
+    if not settings.google_client_id or not settings.google_client_secret:
+        raise HTTPException(status_code=503, detail="La connexion Google n'est pas configurée.")
+    try:
+        token = await oauth.google.authorize_access_token(request)
+        claims = token.get("userinfo")
+        if not claims:
+            claims = await oauth.google.parse_id_token(request, token)
+    except Exception:
+        raise HTTPException(status_code=400, detail="La connexion Google a échoué. Réessaie.")
+    if not claims or not claims.get("sub") or not claims.get("email") or claims.get("email_verified") is not True:
+        raise HTTPException(status_code=403, detail="Google n'a pas confirmé cette adresse e-mail.")
+    email = str(claims["email"]).strip().lower()
+    subject = str(claims["sub"])
+    linked = db.scalar(select(OAuthAccount).where(
+        OAuthAccount.provider == "google", OAuthAccount.provider_subject == subject
+    ))
+    if linked:
+        user = db.get(User, linked.user_id)
+    else:
+        user = db.scalar(select(User).where(User.email == email))
+        if user and user.email != email:
+            raise HTTPException(status_code=409, detail="Ce compte ne peut pas être associé automatiquement.")
+        if not user:
+            user = User(email=email, display_name=claims.get("name"), role="user",
+                        email_verified_at=datetime.now(timezone.utc))
+            db.add(user)
+            db.flush()
+        db.add(OAuthAccount(user_id=user.id, provider="google", provider_subject=subject))
+        db.commit()
+        db.refresh(user)
+    if not user or not user.is_active:
+        raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
+    response = RedirectResponse(url="/connexion?connexion=google", status_code=303)
+    _new_session(db, user, response)
+    return response
 
 
 @router.get("/me")
