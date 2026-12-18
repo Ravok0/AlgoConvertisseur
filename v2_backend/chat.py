@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -70,6 +70,20 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
     return result, DAILY_CREDIT_LIMIT - result
 
 
+def _refund_one_credit(db: Session, user_id: int) -> None:
+    """Refund a reserved credit when every AI provider fails."""
+    usage_date = datetime.now(timezone.utc).date().isoformat()
+    db.execute(
+        update(DailyUsage)
+        .where(
+            DailyUsage.user_id == user_id,
+            DailyUsage.usage_date == usage_date,
+            DailyUsage.credits_used > 0,
+        )
+        .values(credits_used=DailyUsage.credits_used - 1)
+    )
+    db.commit()
+
 @router.get("/usage")
 def chat_usage(
     user: User = Depends(get_current_user),
@@ -125,9 +139,10 @@ async def chat(
     try:
         answer, provider = await generate_chat_reply(messages)
     except AIProviderError:
+        _refund_one_credit(db, user.id)
         raise HTTPException(
             status_code=503,
-            detail="Les services IA sont momentanément indisponibles. Ton crédit du jour a été consommé.",
+            detail="Les services IA ne répondent pas pour le moment. Ton crédit a été conservé. Réessaie dans quelques instants.",
         )
     return {
         "answer": answer,
