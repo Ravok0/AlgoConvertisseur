@@ -28,7 +28,7 @@ from .firebase_service import (
     verify_firebase_id_token,
 )
 from .limits import limiter
-from .models import EmailToken, User
+from .models import EmailToken, User, UserExample
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -41,6 +41,13 @@ class EmailRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     display_name: str = Field(min_length=2, max_length=60)
+
+
+class ExampleCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    algorithm: str = Field(min_length=1, max_length=12000)
+
+
 
 
 def _claims_from_request(request: Request, *, require_verified: bool = True) -> dict:
@@ -136,6 +143,76 @@ def me(user: User = Depends(get_current_user)):
         "role": user.role,
         "email_verified": user.email_verified_at is not None,
     }
+
+
+@router.get("/examples")
+def list_examples(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    examples = db.scalars(
+        select(UserExample)
+        .where(UserExample.user_id == user.id)
+        .order_by(UserExample.updated_at.desc(), UserExample.id.desc())
+    ).all()
+    return {
+        "examples": [
+            {
+                "id": item.id,
+                "title": item.title,
+                "algorithm": item.algorithm,
+                "created_at": item.created_at.isoformat(),
+                "updated_at": item.updated_at.isoformat(),
+            }
+            for item in examples
+        ]
+    }
+
+
+@router.post("/examples")
+@limiter.limit("20/minute")
+def create_example(
+    request: Request,
+    data: ExampleCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    title = data.title.strip()
+    algorithm = data.algorithm.strip()
+    if not title or not algorithm:
+        raise HTTPException(status_code=422, detail="Le titre et l'algorithme sont obligatoires.")
+    example = UserExample(user_id=user.id, title=title, algorithm=algorithm)
+    db.add(example)
+    db.commit()
+    db.refresh(example)
+    return {
+        "id": example.id,
+        "title": example.title,
+        "algorithm": example.algorithm,
+        "created_at": example.created_at.isoformat(),
+        "updated_at": example.updated_at.isoformat(),
+    }
+
+
+@router.delete("/examples/{example_id}")
+@limiter.limit("20/minute")
+def delete_example(
+    request: Request,
+    example_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    example = db.scalar(
+        select(UserExample).where(
+            UserExample.id == example_id,
+            UserExample.user_id == user.id,
+        )
+    )
+    if example is None:
+        raise HTTPException(status_code=404, detail="Cet algorithme est introuvable dans ton compte.")
+    db.delete(example)
+    db.commit()
+    return {"deleted": True, "id": example_id}
 
 
 @router.put("/profile")
