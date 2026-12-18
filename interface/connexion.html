@@ -104,7 +104,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, reload, sendEmailVerification, setPersistence,
-  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile
+  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 // Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
@@ -140,6 +140,7 @@ function friendlyError(error) {
   const code = error?.code || "";
   const messages = {
     "auth/email-already-in-use": "Un compte utilise déjà cette adresse e-mail.",
+    "auth/user-not-found": "Si un compte correspond à cette adresse, un lien de réinitialisation sera envoyé.",
     "auth/invalid-email": "Cette adresse e-mail n'est pas valide.",
     "auth/weak-password": "Choisis un mot de passe plus solide (8 caractères minimum).",
     "auth/invalid-credential": "Adresse e-mail ou mot de passe incorrect.",
@@ -277,16 +278,14 @@ $("forgot").addEventListener("click", async () => {
     return;
   }
   try {
-    const response = await fetch("/api/auth/request-password-reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || "Impossible d'envoyer le lien pour le moment.");
-    showMessage(data.message || "Si un compte existe pour cette adresse, un e-mail a été envoyé.", "ok");
+    await sendPasswordResetEmail(auth, email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
+    showMessage("Si un compte correspond à cette adresse, un lien de réinitialisation vient d’être envoyé. Vérifie aussi tes courriers indésirables.", "ok");
   } catch (error) {
-    showMessage(friendlyError(error));
+    if (error?.code === "auth/user-not-found") {
+      showMessage("Si un compte correspond à cette adresse, un lien de réinitialisation sera envoyé.", "ok");
+    } else {
+      showMessage(friendlyError(error));
+    }
   }
 });
 
@@ -387,13 +386,8 @@ $("accountResetPassword").addEventListener("click", async () => {
   $("accountResetPassword").disabled = true;
   $("accountResetPassword").textContent = "Envoi…";
   try {
-    const response = await fetch("/api/auth/request-password-reset", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user.email })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.detail || "Impossible d’envoyer le lien.");
-    setSecurityFeedback("Si ton compte peut recevoir ce message, un lien de réinitialisation vient d’être envoyé à " + user.email + ". Vérifie aussi les courriers indésirables.");
+    await sendPasswordResetEmail(auth, user.email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
+    setSecurityFeedback("Un lien de réinitialisation vient d’être envoyé à " + user.email + ". Vérifie aussi les courriers indésirables.");
   } catch (error) {
     setSecurityFeedback(friendlyError(error), true);
   } finally {
