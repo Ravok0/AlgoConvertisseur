@@ -72,7 +72,6 @@ async def _openai_compatible(
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     if provider == "OpenRouter":
-        headers["HTTP-Referer"] = "https://algoconvertisseur.com"
         headers["X-Title"] = "AlgoConvertisseur"
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
