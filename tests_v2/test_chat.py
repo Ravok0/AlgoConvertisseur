@@ -77,7 +77,7 @@ def test_chat_rejects_assistant_as_last_message(tmp_path, monkeypatch):
 
     monkeypatch.setattr("v2_backend.chat.generate_chat_reply", unused_reply)
     try:
-        response = TestClient(app).post(
+        response = TestClient(app, client=("invalid-chat-test", 50001)).post(
             "/api/chat",
             json={"messages": [{"role": "assistant", "content": "Bonjour"}]},
         )
