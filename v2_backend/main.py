@@ -16,6 +16,7 @@ from slowapi.errors import RateLimitExceeded
 
 from converter.generator_c import generate_c
 from .auth import router as auth_router
+from .chat import router as chat_router
 from .config import get_settings
 from .limits import limiter
 
@@ -51,6 +52,7 @@ async def security_headers(request, call_next):
 
 
 app.include_router(auth_router)
+app.include_router(chat_router)
 
 
 @app.get("/", include_in_schema=False)
