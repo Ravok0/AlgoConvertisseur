@@ -9,6 +9,7 @@ This script never accepts a password or role from a public HTTP request.
 """
 import os
 import sys
+from datetime import datetime, timezone
 
 from firebase_admin import auth as firebase_auth
 from sqlalchemy import select
@@ -57,7 +58,7 @@ def main():
             user.display_name = firebase_user.display_name or user.display_name
             user.role = "admin"
             user.is_active = True
-        user.email_verified_at = user.email_verified_at or __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+        user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)
         db.commit()
         print("Administrateur Firebase lié au profil SQL et rôle admin attribué.")
         return 0
