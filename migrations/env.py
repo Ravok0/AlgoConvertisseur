@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from v2_backend.config import get_settings
-from v2_backend.database import Base
+from v2_backend.database import Base, normalize_database_url
 from v2_backend import models  # noqa: F401 - register all model metadata
 
 config = context.config
@@ -12,7 +12,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
-database_url = get_settings().database_url
+database_url = normalize_database_url(get_settings().database_url)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 
