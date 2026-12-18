@@ -58,7 +58,7 @@
 <button class="link" id="resend" type="button" hidden>Renvoyer le lien de vérification</button>
 <form id="form">
 <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="ton.nom@exemple.com" maxlength="320" required></div>
-<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="8 caractères minimum" required></div>
+<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><div class="password-control"><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="8 caractères minimum" required><button class="password-toggle" id="passwordToggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/></svg></button></div></div>
 <div class="remember"><label for="remember"><input id="remember" type="checkbox" checked> Se souvenir de moi</label></div>
 <button class="primary" id="submit" type="submit">Se connecter</button>
 </form>
@@ -131,7 +131,7 @@ if (rememberPreference !== null) $("remember").checked = rememberPreference === 
 $("accountRemember").checked = $("remember").checked;
 let busy = false;
 
-function showMessage(message, type = "error") {
+$("passwordToggle").addEventListener("click", () => {\n  const input = $("password");\n  const visible = input.type === "password";\n  input.type = visible ? "text" : "password";\n  $("passwordToggle").setAttribute("aria-pressed", String(visible));\n  $("passwordToggle").setAttribute("aria-label", visible ? "Masquer le mot de passe" : "Afficher le mot de passe");\n});\n\nfunction showMessage(message, type = "error") {
   $("message").textContent = message;
   $("message").className = "message show " + type;
 }
@@ -154,7 +154,7 @@ function friendlyError(error) {
     "auth/invalid-continue-uri": "L’adresse de retour de l’e-mail de vérification est invalide.",
     "auth/quota-exceeded": "La limite temporaire d’envoi d’e-mails est atteinte. Réessaie plus tard."
   };
-  return messages[code] || error?.message || "Une erreur est survenue. Réessaie.";
+  const raw = String(error?.message || "");\n  const readable = raw.replace(/^Firebase:\\s*/i, "").replace(/\\s*\\(auth\\/[a-z0-9-]+\\)\\.?$/i, "").trim();\n  return messages[code] || readable || "Une erreur est survenue. Réessaie.";
 }
 async function api(path, user = auth.currentUser, body = undefined, method = "POST") {
   if (!user) throw new Error("Connecte-toi d'abord.");
