@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse\nfrom pathlib import Path
 
 from .config import get_settings
 from .auth import router as auth_router
@@ -30,6 +30,23 @@ async def security_headers(request, call_next):
 
 
 app.include_router(auth_router)
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@app.get("/connexion", include_in_schema=False)
+def login_page():
+    return FileResponse(ROOT / "interface" / "connexion.html")
+
+
+@app.get("/logo.svg", include_in_schema=False)
+def site_logo():
+    return FileResponse(ROOT / "logo.svg", media_type="image/svg+xml")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+def site_favicon():
+    return FileResponse(ROOT / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/health", include_in_schema=False)
