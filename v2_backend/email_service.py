@@ -7,7 +7,7 @@ from .config import get_settings
 BREVO_EMAIL_URL = "https://api.brevo.com/v3/smtp/email"
 
 
-def send_auth_email(recipient: str, subject: str, text_body: str) -> None:
+def send_auth_email(recipient: str, subject: str, text_body: str, html_body: str | None = None) -> None:
     settings = get_settings()
     if not settings.brevo_api_key or not settings.email_from:
         raise RuntimeError("Configure ALGO_BREVO_API_KEY et ALGO_EMAIL_FROM.")
@@ -20,6 +20,8 @@ def send_auth_email(recipient: str, subject: str, text_body: str) -> None:
         "subject": subject,
         "textContent": text_body,
     }
+    if html_body:
+        payload["htmlContent"] = html_body
     response = httpx.post(
         BREVO_EMAIL_URL,
         headers={
