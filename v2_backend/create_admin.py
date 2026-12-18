@@ -1,43 +1,65 @@
-"""Create or promote the initial administrator from a private CLI invocation.
+"""Link an already-created Firebase account to the first SQL administrator.
 
-Run once on a trusted machine after database migrations:
-ALGO_ADMIN_EMAIL=owner@example.com ALGO_ADMIN_PASSWORD='a-long-random-password' python -m v2_backend.create_admin
+Create and verify the administrator account in Firebase Authentication first.
+Then run this private CLI command after applying database migrations:
 
-Never expose these variables through a public HTTP endpoint or commit them.
-Unset the variables immediately after the command has completed.
+ALGO_ADMIN_EMAIL=owner@example.com python -m v2_backend.create_admin
+
+This script never accepts a password or role from a public HTTP request.
 """
 import os
 import sys
-from datetime import datetime, timezone
 
+from firebase_admin import auth as firebase_auth
 from sqlalchemy import select
 
 from .database import SessionLocal
+from .firebase_service import get_firebase_app
 from .models import User
-from .security import hash_password
 
 
 def main():
     email = os.environ.get("ALGO_ADMIN_EMAIL", "").strip().lower()
-    password = os.environ.get("ALGO_ADMIN_PASSWORD", "")
-    if not email or len(password) < 16:
-        print("Définis ALGO_ADMIN_EMAIL et un ALGO_ADMIN_PASSWORD d'au moins 16 caractères.", file=sys.stderr)
+    if not email:
+        print("Définis ALGO_ADMIN_EMAIL.", file=sys.stderr)
+        return 2
+
+    try:
+        firebase_user = firebase_auth.get_user_by_email(email, app=get_firebase_app())
+    except firebase_auth.UserNotFoundError:
+        print("Ce compte n'existe pas dans Firebase Authentication.", file=sys.stderr)
+        return 2
+
+    if firebase_user.disabled or not firebase_user.email_verified:
+        print("Le compte Firebase doit être actif et son adresse vérifiée.", file=sys.stderr)
         return 2
 
     db = SessionLocal()
     try:
-        user = db.scalar(select(User).where(User.email == email))
+        user = db.scalar(select(User).where(User.firebase_uid == firebase_user.uid))
         if user is None:
-            user = User(email=email, role="admin", is_active=True,
-                        email_verified_at=datetime.now(timezone.utc))
+            user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(
+                firebase_uid=firebase_user.uid,
+                email=email,
+                display_name=firebase_user.display_name,
+                role="admin",
+                is_active=True,
+            )
             db.add(user)
         else:
+            if user.firebase_uid and user.firebase_uid != firebase_user.uid:
+                print("Cette adresse est liée à un autre UID Firebase.", file=sys.stderr)
+                return 2
+            user.firebase_uid = firebase_user.uid
+            user.email = email
+            user.display_name = firebase_user.display_name or user.display_name
             user.role = "admin"
             user.is_active = True
-            user.email_verified_at = user.email_verified_at or __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-        user.password_hash = hash_password(password)
+        user.email_verified_at = user.email_verified_at or __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
         db.commit()
-        print("Administrateur initial créé ou mis à jour.")
+        print("Administrateur Firebase lié au profil SQL et rôle admin attribué.")
         return 0
     finally:
         db.close()
