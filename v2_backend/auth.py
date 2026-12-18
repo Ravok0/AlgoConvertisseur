@@ -238,6 +238,19 @@ def update_profile(
     }
 
 
+def _verification_code_digest(code: str) -> str:
+    # The six-digit code has low entropy; use a server-only HMAC key so a
+    # database leak alone cannot reveal valid codes by offline brute force.
+    secret = settings.session_secret or settings.brevo_api_key or settings.firebase_service_account_json
+    if secret:
+        key = secret.get_secret_value().encode("utf-8")
+    elif settings.environment.lower() == "production":
+        raise RuntimeError("Une clé secrète serveur est requise pour les codes de vérification.")
+    else:
+        key = b"algoconvertisseur-development-only"
+    return hmac.new(key, code.encode("ascii"), hashlib.sha256).hexdigest()
+
+
 def _verification_email_html(code: str) -> str:
     return f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -272,7 +285,7 @@ def _send_verification_for_claims(claims: dict, db: Session):
     ).update({"consumed_at": now}, synchronize_session=False)
     token = EmailToken(
         user_id=user.id,
-        token_hash=hashlib.sha256(code.encode("ascii")).hexdigest(),
+        token_hash=_verification_code_digest(code),
         purpose="verification",
         expires_at=now + timedelta(minutes=10),
     )
@@ -334,7 +347,7 @@ def verify_email_code(
         )
         .order_by(EmailToken.id.desc())
     )
-    supplied_hash = hashlib.sha256(data.code.encode("ascii")).hexdigest()
+    supplied_hash = _verification_code_digest(data.code)
     if token is None or not hmac.compare_digest(token.token_hash, supplied_hash):
         # A wrong attempt burns the current code; request a fresh one.
         if token is not None:
