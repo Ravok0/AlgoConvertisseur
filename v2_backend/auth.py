@@ -4,6 +4,7 @@ The browser authenticates with Firebase and sends its ID token as a Bearer
 token. SQL stores application roles and quotas; the client never chooses them.
 """
 from datetime import datetime, timezone
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
@@ -26,6 +27,7 @@ from .limits import limiter
 from .models import User
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
@@ -143,8 +145,10 @@ def _send_verification_for_claims(claims: dict):
             "Pour confirmer ton adresse e-mail, ouvre ce lien :\\n" + link
             + "\\n\\nSi tu n'as pas créé ce compte, ignore ce message.",
         )
-    except Exception:
-        raise HTTPException(status_code=503, detail="Impossible d'envoyer le lien pour le moment. Réessaie plus tard.")
+    except Exception as exc:
+        provider_status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.exception("Verification email delivery failed (exception=%s, provider_status=%s)", type(exc).__name__, provider_status)
+        raise HTTPException(status_code=503, detail="Impossible d'envoyer le lien pour le moment. Ton compte est bien créé ; réessaie l'envoi dans un instant.")
     return {"message": "Un lien de vérification vient d'être envoyé à ton adresse e-mail."}
 
 
