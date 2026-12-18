@@ -141,9 +141,9 @@ def _send_verification_for_claims(claims: dict):
         send_auth_email(
             str(claims["email"]),
             "Vérifie ton adresse — AlgoConvertisseur",
-            "Bienvenue sur AlgoConvertisseur !\\n\\n"
-            "Pour confirmer ton adresse e-mail, ouvre ce lien :\\n" + link
-            + "\\n\\nSi tu n'as pas créé ce compte, ignore ce message.",
+            "Bienvenue sur AlgoConvertisseur !\n\n"
+            "Pour confirmer ton adresse e-mail, ouvre ce lien :\n" + link
+            + "\n\nSi tu n'as pas créé ce compte, ignore ce message.",
         )
     except Exception as exc:
         provider_status = getattr(getattr(exc, "response", None), "status_code", None)
