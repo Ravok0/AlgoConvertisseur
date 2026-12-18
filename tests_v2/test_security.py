@@ -16,6 +16,10 @@ def test_password_policy_rejects_short_password():
     with pytest.raises(ValueError):
         hash_password("short")
 
+def test_password_policy_accepts_eight_characters():
+    encoded = hash_password("Abc12345")
+    assert verify_password(encoded, "Abc12345")
+
 
 def test_opaque_tokens_are_random_and_stored_as_hashes():
     token = new_opaque_token()
