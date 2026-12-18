@@ -11,3 +11,4 @@ authlib==1.6.0
 itsdangerous==2.2.0
 slowapi==0.1.9
 alembic==1.16.1
+firebase-admin==6.8.0
