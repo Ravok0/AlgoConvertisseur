@@ -120,7 +120,8 @@ def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, 
     client, sessions = make_client(tmp_path)
     mock_firebase(monkeypatch, verified=False)
     sent = {}
-    monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: 123456)
+    generated_codes = iter([123456, 123457])
+    monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: next(generated_codes))
     monkeypatch.setattr(
         "v2_backend.auth.send_auth_email",
         lambda recipient, subject, body, html_body=None: sent.update(
@@ -150,7 +151,7 @@ def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, 
 
     # A wrong attempt burns the old code, so issue a fresh one.
     client.post("/api/auth/resend-verification", headers=headers)
-    verified = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "123456"})
+    verified = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "123457"})
     assert verified.status_code == 200
     assert verified.json()["verified"] is True
     assert updated == {"uid": "firebase-user-1", "email_verified": True}
