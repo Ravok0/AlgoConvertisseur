@@ -20,7 +20,30 @@
 </style>
 
 <style id="account-dashboard-style">
-.account-dashboard{width:min(100%,560px);margin:0 auto}
+.account-dashboard{width:min(100%,760px);margin:0 auto}
+.account-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 28px;margin:0 0 18px;border:1px solid #dfe7f3;border-radius:18px;background:linear-gradient(125deg,#fff 0%,#f2f6fd 100%);box-shadow:0 8px 24px rgba(34,66,120,.055)}
+.account-hero-copy{min-width:0}.account-hero h2{margin:5px 0 7px;font-size:32px;letter-spacing:-1px}.account-hero p{margin:0;color:#718096;font-size:14px;line-height:1.55}
+.account-avatar{width:58px;height:58px;flex:none;border-radius:17px;display:grid;place-items:center;background:#174fc4;color:white;font-size:22px;font-weight:800;box-shadow:0 7px 18px #174fc433}
+.account-status{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:999px;background:#eaf6ef;color:#17633b;font-size:12px;font-weight:750;white-space:nowrap}
+.account-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 17px;padding:8px;background:#fff;border:1px solid #e2e8f1;border-radius:13px}
+.account-nav a{padding:9px 13px;border-radius:8px;color:#536176;text-decoration:none;font-size:12px;font-weight:700}
+.account-nav a:hover{background:#edf3fd;color:#2457ad}
+.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.account-grid .account-card{margin:0}
+.account-card.full{grid-column:1/-1}
+.account-card{scroll-margin-top:18px}
+.account-dashboard .back-link{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border:1px solid #dce5f1;border-radius:9px;background:#fff}
+.account-dashboard .back-link:hover{background:#f4f7fc}
+.account-dashboard .account-card{border-radius:14px;padding:22px;box-shadow:0 4px 15px rgba(25,48,86,.035)}
+.account-dashboard .account-card h3{font-size:16px}
+.account-dashboard .account-card-head{margin-bottom:18px}
+.account-dashboard .account-save{border-radius:10px}
+.account-dashboard .secondary-action{border-radius:9px}
+.account-dashboard .usage-track{height:10px}
+.account-dashboard .usage-track span{background:linear-gradient(90deg,#174fc4,#4d82e5)}
+.account-dashboard .account-feedback{min-height:20px}
+@media(max-width:850px){.account-dashboard{width:100%}.account-hero{padding:20px}.account-grid{grid-template-columns:1fr}.account-card.full{grid-column:auto}}
+@media(max-width:480px){.account-hero{align-items:flex-start;gap:12px}.account-hero h2{font-size:27px}.account-avatar{width:48px;height:48px;border-radius:14px}.account-status{font-size:10px}.account-nav{gap:3px}.account-nav a{padding:8px 9px;font-size:11px}}
 .account-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}
 .account-top h2{margin:5px 0 7px;font-size:32px}
 .eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#2457ad}
@@ -83,11 +106,16 @@
 </div>
 
 <section class="account-dashboard" id="accountDashboard" hidden aria-labelledby="accountTitle">
-  <div class="account-top">
-    <div><span class="eyebrow">ESPACE PERSONNEL</span><h2 id="accountTitle">Mon compte</h2><p class="sub">Gère tes informations et les préférences de ton compte.</p></div>
-    <a class="back-link" href="/">← Retour au traducteur</a>
+  <div class="account-top"><a class="back-link" href="/">← Retour au traducteur</a></div>
+  <div class="account-hero">
+    <div class="account-hero-copy"><span class="eyebrow">TON ESPACE PERSONNEL</span><h2 id="accountTitle">Mon compte</h2><p>Retrouve ici tes informations, ton utilisation de l'assistant et tes paramètres de sécurité.</p></div>
+    <div style="display:grid;justify-items:center;gap:9px"><div class="account-avatar" id="accountAvatar">AC</div><span class="account-status">● Compte actif</span></div>
   </div>
-  <div class="account-card account-profile-card">
+  <nav class="account-nav" aria-label="Navigation du compte">
+    <a href="#profileCard">Profil</a><a href="#usageCard">Utilisation IA</a><a href="#preferencesCard">Préférences</a><a href="#securityCard">Sécurité</a>
+  </nav>
+  <div class="account-grid">
+  <div class="account-card account-profile-card full" id="profileCard">
     <div class="account-card-head"><div><h3>Profil</h3><p>Les informations associées à ton compte.</p></div><span class="verified-pill" id="accountVerified">Compte vérifié</span></div>
     <form id="profileForm">
       <div class="field"><label for="displayName">Nom affiché</label><input id="displayName" type="text" minlength="2" maxlength="60" autocomplete="name" placeholder="Ton nom" required></div>
@@ -105,7 +133,7 @@
     <div class="account-card-head"><div><h3>Préférences</h3><p>Choisis comment ta session doit être conservée sur cet appareil.</p></div></div>
     <label class="account-toggle"><input type="checkbox" id="accountRemember"><span><strong>Se souvenir de moi</strong><small>Garder ma session ouverte sur cet appareil lors de ma prochaine connexion.</small></span></label>
   </div>
-  <div class="account-card security-card">
+  <div class="account-card security-card" id="securityCard">
     <div class="account-card-head"><div><h3>Sécurité</h3><p>Protège l’accès à ton compte.</p></div></div>
     <div class="security-row"><div><strong>Mot de passe</strong><small>Recevoir un lien sécurisé pour choisir un nouveau mot de passe.</small></div><button class="secondary-action" id="accountResetPassword" type="button">Réinitialiser</button></div>
     <div class="security-row"><div><strong>Déconnexion</strong><small>Fermer ta session sur cet appareil.</small></div><button class="secondary-action danger-action" id="accountLogout" type="button">Se déconnecter</button></div>
@@ -119,7 +147,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, reload, setPersistence,
-  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile, sendPasswordResetEmail
+  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 // Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
@@ -312,14 +340,15 @@ $("forgot").addEventListener("click", async () => {
     return;
   }
   try {
-    await sendPasswordResetEmail(auth, email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
-    showMessage("Si un compte correspond à cette adresse, un lien de réinitialisation vient d’être envoyé. Vérifie aussi tes courriers indésirables.", "ok");
+    const response = await fetch("/api/auth/request-password-reset", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Impossible d'envoyer l'e-mail pour le moment.");
+    showMessage(result.message + " Vérifie aussi tes courriers indésirables.", "ok");
   } catch (error) {
-    if (error?.code === "auth/user-not-found") {
-      showMessage("Si un compte correspond à cette adresse, un lien de réinitialisation sera envoyé.", "ok");
-    } else {
-      showMessage(friendlyError(error));
-    }
+    showMessage(friendlyError(error));
   }
 });
 
@@ -386,6 +415,8 @@ async function showAccountDashboard(user) {
   $("authPanel").hidden = true;
   $("accountDashboard").hidden = false;
   $("accountTitle").textContent = "Bonjour" + (user.displayName ? ", " + user.displayName.split(" ")[0] : "");
+  const avatarName = (user.displayName || user.email || "AC").trim().split(/\\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase();
+  $("accountAvatar").textContent = avatarName || "AC";
   $("displayName").value = user.displayName || (user.email || "").split("@")[0];
   $("accountEmail").value = user.email || "";
   $("accountVerified").textContent = "✓ Adresse vérifiée";
@@ -448,8 +479,13 @@ $("accountResetPassword").addEventListener("click", async () => {
   $("accountResetPassword").disabled = true;
   $("accountResetPassword").textContent = "Envoi…";
   try {
-    await sendPasswordResetEmail(auth, user.email, { url: window.location.origin + "/connexion", handleCodeInApp: false });
-    setSecurityFeedback("Un lien de réinitialisation vient d’être envoyé à " + user.email + ". Vérifie aussi les courriers indésirables.");
+    const response = await fetch("/api/auth/request-password-reset", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: user.email })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Impossible d'envoyer l'e-mail pour le moment.");
+    setSecurityFeedback(result.message + " Vérifie aussi les courriers indésirables.");
   } catch (error) {
     setSecurityFeedback(friendlyError(error), true);
   } finally {
