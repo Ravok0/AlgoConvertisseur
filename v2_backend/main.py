@@ -5,18 +5,12 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import router as auth_router
 from .config import get_settings
 from .limits import limiter
 
 settings = get_settings()
-session_secret = (
-    settings.session_secret.get_secret_value()
-    if settings.session_secret
-    else "development-only-secret-change-before-deploy"
-)
 app = FastAPI(
     title="AlgoConvertisseur V2 API",
     docs_url=None if settings.environment.lower() == "production" else "/docs",
@@ -24,12 +18,6 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(
-    SessionMiddleware,
-    secret_key=session_secret,
-    same_site="lax",
-    https_only=settings.environment.lower() == "production",
-)
 app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=["*"] if settings.environment.lower() != "production" else settings.trusted_hosts,
@@ -69,4 +57,4 @@ def site_favicon():
 
 @app.get("/health", include_in_schema=False)
 def health():
-    return {"status": "ok", "version": "v2-auth-google"}
+    return {"status": "ok", "version": "v2-auth-firebase"}
