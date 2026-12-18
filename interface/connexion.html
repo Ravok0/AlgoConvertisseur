@@ -228,6 +228,7 @@ function setBusy(value) {
   $("submit").textContent = value ? "Patiente un instant…" : (mode === "register" ? "Créer mon compte" : "Se connecter");
 }
 function setMode(nextMode) {
+  hideVerificationForm();
   mode = nextMode;
   const registering = mode === "register";
   $("loginTab").classList.toggle("active", !registering);
