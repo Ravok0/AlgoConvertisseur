@@ -79,6 +79,42 @@ def require_csrf(request: Request, db: Session, user: User):
         raise HTTPException(status_code=403, detail="Jeton de sécurité invalide.")
 
 
+def _resolve_google_user(db: Session, claims: dict) -> User:
+    """Resolve a verified Google identity without silently linking an unverified local account."""
+    email = str(claims["email"]).strip().lower()
+    subject = str(claims["sub"])
+    linked = db.scalar(select(OAuthAccount).where(
+        OAuthAccount.provider == "google", OAuthAccount.provider_subject == subject
+    ))
+    if linked:
+        user = db.get(User, linked.user_id)
+        if not user:
+            raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
+        return user
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user:
+        if user.email_verified_at is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Un compte existe déjà avec cette adresse. Connecte-toi avec ton mot de passe puis vérifie ton adresse avant de lier Google.",
+            )
+    else:
+        user = User(
+            email=email,
+            display_name=claims.get("name"),
+            role="user",
+            email_verified_at=datetime.now(timezone.utc),
+        )
+        db.add(user)
+        db.flush()
+
+    db.add(OAuthAccount(user_id=user.id, provider="google", provider_subject=subject))
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 @router.post("/register", status_code=201)
 @limiter.limit("5/minute")
 def register(request: Request, data: Credentials, response: Response, db: Session = Depends(get_db)):
@@ -126,26 +162,8 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="La connexion Google a échoué. Réessaie.")
     if not claims or not claims.get("sub") or not claims.get("email") or claims.get("email_verified") is not True:
         raise HTTPException(status_code=403, detail="Google n'a pas confirmé cette adresse e-mail.")
-    email = str(claims["email"]).strip().lower()
-    subject = str(claims["sub"])
-    linked = db.scalar(select(OAuthAccount).where(
-        OAuthAccount.provider == "google", OAuthAccount.provider_subject == subject
-    ))
-    if linked:
-        user = db.get(User, linked.user_id)
-    else:
-        user = db.scalar(select(User).where(User.email == email))
-        if user and user.email != email:
-            raise HTTPException(status_code=409, detail="Ce compte ne peut pas être associé automatiquement.")
-        if not user:
-            user = User(email=email, display_name=claims.get("name"), role="user",
-                        email_verified_at=datetime.now(timezone.utc))
-            db.add(user)
-            db.flush()
-        db.add(OAuthAccount(user_id=user.id, provider="google", provider_subject=subject))
-        db.commit()
-        db.refresh(user)
-    if not user or not user.is_active:
+    user = _resolve_google_user(db, claims)
+    if not user.is_active:
         raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
     response = RedirectResponse(url="/connexion?connexion=google", status_code=303)
     _new_session(db, user, response)

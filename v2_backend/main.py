@@ -19,7 +19,7 @@ session_secret = (
 )
 app = FastAPI(
     title="AlgoConvertisseur V2 API",
-    docs_url=None if settings.environment == "production" else "/docs",
+    docs_url=None if settings.environment.lower() == "production" else "/docs",
     redoc_url=None,
 )
 app.state.limiter = limiter
@@ -32,7 +32,7 @@ app.add_middleware(
 )
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=["*"] if settings.environment != "production" else ["algoconvertisseur.onrender.com"],
+    allowed_hosts=["*"] if settings.environment.lower() != "production" else settings.trusted_hosts,
 )
 
 

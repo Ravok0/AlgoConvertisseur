@@ -6,8 +6,8 @@ pydantic-settings==2.9.1
 argon2-cffi==23.1.0
 httpx==0.28.1
 pytest==8.3.5
-
 email-validator==2.2.0
 authlib==1.6.0
 itsdangerous==2.2.0
 slowapi==0.1.9
+alembic==1.16.1
