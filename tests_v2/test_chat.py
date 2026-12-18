@@ -36,12 +36,22 @@ def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, mo
     payload = {"messages": [{"role": "user", "content": "Explique une boucle."}]}
 
     try:
+        initial_usage = client.get("/api/chat/usage")
+        assert initial_usage.status_code == 200
+        assert initial_usage.json()["credits_used_today"] == 0
+        assert initial_usage.json()["credits_remaining"] == 10
+
         for expected_used in range(1, 11):
             response = client.post("/api/chat", json=payload)
             assert response.status_code == 200
             assert response.json()["provider"] == "Gemini"
             assert response.json()["credits_used_today"] == expected_used
             assert response.json()["credits_remaining"] == 10 - expected_used
+
+        final_usage = client.get("/api/chat/usage")
+        assert final_usage.status_code == 200
+        assert final_usage.json()["credits_used_today"] == 10
+        assert final_usage.json()["credits_remaining"] == 0
 
         exhausted = client.post("/api/chat", json=payload)
         assert exhausted.status_code == 429
