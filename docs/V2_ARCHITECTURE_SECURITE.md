@@ -100,6 +100,20 @@ Les dépendances et versions exactes seront verrouillées dans les fichiers de d
 5. Faire une revue de sécurité et une revue fonctionnelle.
 6. Présenter une version de préproduction ; aucune fusion vers `main` ni aucun déploiement public sans validation explicite.
 
+## Configuration du service e-mail (V2)
+
+Le backend utilise un serveur SMTP configuré uniquement par variables d'environnement. Aucun identifiant SMTP ne doit être enregistré dans Git.
+
+Variables attendues en production :
+- `ALGO_PUBLIC_BASE_URL` : URL HTTPS publique de la V2, utilisée pour construire les liens de vérification et de récupération.
+- `ALGO_SMTP_HOST`, `ALGO_SMTP_PORT` : serveur SMTP et port STARTTLS (587 par défaut).
+- `ALGO_SMTP_USERNAME`, `ALGO_SMTP_PASSWORD` : identifiants SMTP.
+- `ALGO_EMAIL_FROM` : adresse d'expédition validée par le fournisseur.
+- `ALGO_ALLOWED_HOSTS` : noms d'hôtes autorisés, séparés par des virgules.
+- `ALGO_SESSION_SECRET` et `ALGO_DATABASE_URL` : secret de session et URL PostgreSQL.
+
+Les jetons d'e-mail sont aléatoires, expirent, sont à usage unique et leur hash seul est conservé en base. Les liens de vérification expirent après 24 heures ; les liens de réinitialisation expirent après 30 minutes. Une réinitialisation réussie révoque toutes les sessions existantes. Les réponses de demande de réinitialisation restent génériques pour limiter l'énumération des comptes.
+
 ## Points à confirmer avant activation des services externes
 
 - Plan PostgreSQL Render et politique de sauvegarde selon le budget disponible.
