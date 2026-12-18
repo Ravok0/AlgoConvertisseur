@@ -672,10 +672,6 @@ chatForm.addEventListener("submit", async event => {
     chatNotice("Connecte-toi pour utiliser l’assistant IA.");
     return;
   }
-  if (creditsRemaining <= 0) {
-    chatNotice("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
-    return;
-  }
   chatNotice("");
   renderChatMessage("user", question);
   conversation.push({ role: "user", content: question });
@@ -684,6 +680,10 @@ chatForm.addEventListener("submit", async event => {
     conversation.push({ role: "assistant", content: localReply });
     renderChatMessage("assistant", localReply, "réponse instantanée");
     chatInput.value = "";
+    return;
+  }
+  if (creditsRemaining <= 0) {
+    chatNotice("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
     return;
   }
   if (conversation.length > 20) conversation = conversation.slice(-20);
