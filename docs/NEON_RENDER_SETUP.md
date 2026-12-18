@@ -41,3 +41,26 @@ Le déploiement ne doit être lancé qu'après avoir créé Neon et renseigné t
 - Ne pas utiliser le compte Firebase Admin côté navigateur.
 - Ne pas committer de fichier `.env` ou de JSON de service account.
 - Garder les tests et les changements sur la branche `v2` ; ne pas fusionner dans `main` sans décision explicite.
+
+
+## Chatbot IA (Gemini, Groq et OpenRouter)
+
+Le backend V2 expose le chatbot authentifié sur `POST /api/chat`.
+Les fournisseurs sont appelés dans cet ordre : Gemini, Groq, puis OpenRouter.
+Les clés sont des variables secrètes Render : `ALGO_GEMINI_API_KEY`,
+`ALGO_GROQ_API_KEY` et `ALGO_OPENROUTER_API_KEY`. Ne jamais les ajouter
+au dépôt Git ou au code du navigateur.
+
+Les modèles peuvent être ajustés sans modifier le code avec
+`ALGO_GEMINI_MODEL`, `ALGO_GROQ_MODEL` et `ALGO_OPENROUTER_MODEL`.
+Les valeurs par défaut sont définies dans `v2_backend/config.py`.
+
+Chaque requête du chatbot exige un compte avec une adresse vérifiée.
+Le serveur réserve atomiquement un crédit avant l'appel IA : 10 crédits
+maximum par utilisateur et par jour UTC, un seul crédit pour toute la chaîne
+de secours. Une requête en échec après réservation consomme également son
+crédit. L'historique des conversations n'est pas enregistré dans cette version.
+
+Aucun déploiement n'est déclenché par ces changements. Configure les clés
+uniquement dans les variables d'environnement du service, après vérification
+et accord explicite avant tout déploiement.
