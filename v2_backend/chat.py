@@ -108,19 +108,19 @@ async def chat(
     editor_context = []
     if payload.algorithm and payload.algorithm.strip():
         editor_context.append(
-            "Algorithme actuellement présent dans l'éditeur :\\n"
+            "Algorithme actuellement présent dans l'éditeur :\n"
             + payload.algorithm.strip()
         )
     if payload.translation_error and payload.translation_error.strip():
         editor_context.append(
-            "Dernière erreur de traduction affichée :\\n"
+            "Dernière erreur de traduction affichée :\n"
             + payload.translation_error.strip()
         )
     if editor_context:
         messages[-1]["content"] += (
-            "\\n\\n[Contexte de l'éditeur AlgoConvertisseur — utilise-le pour répondre précisément, "
-            "sans supposer que le code a été exécuté]\\n"
-            + "\\n\\n".join(editor_context)
+            "\n\n[Contexte de l'éditeur AlgoConvertisseur — utilise-le pour répondre précisément, "
+            "sans supposer que le code a été exécuté]\n"
+            + "\n\n".join(editor_context)
         )
     try:
         answer, provider = await generate_chat_reply(messages)
