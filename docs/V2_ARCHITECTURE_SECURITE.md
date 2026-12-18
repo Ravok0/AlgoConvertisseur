@@ -7,7 +7,7 @@ Construire la V2 sans modifier la branche `main` ni interrompre la V1. Toute la 
 ## Fonctionnalités prévues
 
 1. Comptes : inscription par e-mail/mot de passe, connexion Google, déconnexion, vérification d'adresse e-mail et récupération de compte.
-2. Espace personnel : profil et exemples sauvegardés dans PostgreSQL, synchronisés entre appareils.
+2. Espace personnel : profil et quotas dans PostgreSQL ; exemples personnels dans Firestore, synchronisés entre appareils.
 3. Administration privée : gestion des utilisateurs, rôles, suspensions, statistiques, consommation IA, erreurs et événements d'audit.
 4. Assistant Algo : conversation, réception d'images, lecture d'exercices et propositions de correction applicables dans l'éditeur après validation explicite de l'utilisateur.
 5. Moteur de traduction : le moteur AlgoConvertisseur reste la source de vérité pour la génération du C. Le chatbot peut proposer une correction d'algorithme, mais ne remplace pas le moteur de traduction.
@@ -36,7 +36,7 @@ Les trois clés sont des variables secrètes de l'environnement d'hébergement. 
 
 Le serveur HTTP minimaliste de la V1 ne doit pas porter seul les responsabilités d'authentification, OAuth, sessions, base de données et API IA. La V2 doit être structurée en modules testables avec :
 - FastAPI pour les routes HTTP et validation des entrées ;
-- PostgreSQL pour les comptes, sessions, exemples, quotas et journaux ;
+- PostgreSQL pour les profils SQL, rôles, quotas et journaux ;\n- Firebase Authentication pour l'inscription, la connexion e-mail/mot de passe, Google, la vérification d'adresse et la récupération ;\n- Firestore pour les exemples personnels, accessibles uniquement par le backend avec Firebase Admin ;
 - SQLAlchemy et Alembic pour le modèle de données et les migrations ;
 - Argon2id pour le hachage des mots de passe ;
 - OAuth 2.0 / OpenID Connect pour Google ;
