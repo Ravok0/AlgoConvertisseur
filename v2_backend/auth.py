@@ -4,7 +4,6 @@ The browser authenticates with Firebase and sends its ID token as a Bearer
 token. SQL stores application roles and quotas; the client never chooses them.
 """
 from datetime import datetime, timezone
-from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
@@ -56,6 +55,9 @@ def _sync_user(db: Session, claims: dict) -> User:
     uid = str(claims["uid"])
     email = str(claims["email"]).strip().lower()
     user = db.scalar(select(User).where(User.firebase_uid == uid))
+    if user is not None and user.email != email:
+        # A changed Firebase email must be verified again before app access.
+        user.email_verified_at = None
     if user is None:
         # Link an existing SQL account only when Firebase proves control of the
         # same email address. Never accept a UID or role supplied by the client.
