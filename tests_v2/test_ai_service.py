@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -6,8 +7,7 @@ from pydantic import SecretStr
 from v2_backend import ai_service
 
 
-@pytest.mark.asyncio
-async def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
+def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
     settings = SimpleNamespace(
         gemini_api_key=SecretStr("gemini-secret"),
         groq_api_key=SecretStr("groq-secret"),
@@ -33,17 +33,14 @@ async def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypa
     monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
     monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
     monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
-    answer, provider = await ai_service.generate_chat_reply(
-        [{"role": "user", "content": "Explique une boucle."}]
-    )
+    answer, provider = asyncio.run(ai_service.generate_chat_reply(\n        [{"role": "user", "content": "Explique une boucle."}]\n    ))
 
     assert answer == "Réponse Groq"
     assert provider == "Groq"
     assert calls == [("Gemini", "gemini-test"), ("Groq", "groq-test")]
 
 
-@pytest.mark.asyncio
-async def test_all_configured_providers_are_attempted(monkeypatch):
+def test_all_configured_providers_are_attempted(monkeypatch):
     settings = SimpleNamespace(
         gemini_api_key=SecretStr("gemini-secret"),
         groq_api_key=SecretStr("groq-secret"),
@@ -67,7 +64,7 @@ async def test_all_configured_providers_are_attempted(monkeypatch):
     monkeypatch.setattr(ai_service, "_openai_compatible", fail_compatible)
 
     with pytest.raises(ai_service.AIProviderError) as error:
-        await ai_service.generate_chat_reply([{"role": "user", "content": "Bonjour"}])
+        asyncio.run(ai_service.generate_chat_reply([{"role": "user", "content": "Bonjour"}]))
 
     assert calls == ["Gemini", "Groq", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
