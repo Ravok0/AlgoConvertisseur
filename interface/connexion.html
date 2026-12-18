@@ -80,7 +80,10 @@ function friendlyError(error) {
     "auth/popup-closed-by-user": "La fenêtre Google a été fermée avant la connexion.",
     "auth/popup-blocked": "Le navigateur a bloqué la fenêtre Google. Autorise les fenêtres pop-up puis réessaie.",
     "auth/network-request-failed": "Connexion Internet indisponible. Vérifie ton réseau.",
-    "auth/operation-not-allowed": "Cette méthode de connexion n'est pas activée dans Firebase."
+    "auth/operation-not-allowed": "Cette méthode de connexion n'est pas activée dans Firebase.",
+    "auth/unauthorized-continue-uri": "Le domaine de retour n’est pas autorisé dans Firebase. Vérifie les domaines autorisés du projet.",
+    "auth/invalid-continue-uri": "L’adresse de retour de l’e-mail de vérification est invalide.",
+    "auth/quota-exceeded": "La limite temporaire d’envoi d’e-mails est atteinte. Réessaie plus tard."
   };
   return messages[code] || error?.message || "Une erreur est survenue. Réessaie.";
 }
