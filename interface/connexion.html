@@ -9,7 +9,40 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:#202a38;background:#f5f7fb}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.brand{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column}.brandline{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750}.brandline img{width:48px;height:48px;object-fit:contain;border-radius:10px}.pitch{margin-top:78px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px}.sample{margin-top:auto;border:1px solid #2a4177;background:#14264f;border-radius:17px;padding:20px;width:min(100%,360px);font:14px/1.9 Consolas,monospace;color:#dce7ff}.right{display:grid;place-items:center;padding:42px 24px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#edf3fd;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:none;min-height:48px;border-radius:11px;font-weight:650;color:#555;cursor:pointer}.tab.active{background:#fff;box-shadow:0 1px 4px #0002;color:#202a38}h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#667085;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-size:14px;font-weight:650}.field input{height:54px;border:1px solid #dfe6f1;border-radius:13px;padding:0 15px;font:16px Arial;background:#fff;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}.link{border:0;background:none;color:#2457ad;font-weight:650;cursor:pointer}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#2457ad;color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:10px}.primary:disabled,.google:disabled{opacity:.6;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#667085;margin:24px 0}.divider:before,.divider:after{content:"";height:1px;background:#e2e6ed;flex:1}.google{height:56px;width:100%;border:1px solid #dfe6f1;background:#fff;border-radius:13px;font-size:16px;font-weight:650;cursor:pointer}.google{display:flex;align-items:center;justify-content:center}.google svg{width:20px;height:20px;margin-right:11px;flex:none}.bottom{text-align:center;color:#667085;margin-top:24px}.message{display:none;padding:12px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.5}.message.show{display:block}.error{background:#fff0ef;color:#a1261d}.ok{background:#eaf6ef;color:#17633b}@media(max-width:850px){.layout{grid-template-columns:1fr}.brand{padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin:12px 0}.sample{display:none}.right{align-items:start;padding:38px 20px}} .remember{display:flex;align-items:center;margin:0 0 14px;color:#667085;font-size:14px}.remember label{display:flex;align-items:center;gap:8px;cursor:pointer}.remember input{width:16px;height:16px;margin:0;accent-color:#2457ad}@media(max-width:420px){h2{font-size:30px}}
 </style>
-</head>
+
+<style id="account-dashboard-style">
+.account-dashboard{width:min(100%,560px);margin:0 auto}
+.account-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}
+.account-top h2{margin:5px 0 7px;font-size:32px}
+.eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#2457ad}
+.back-link{color:#2457ad;text-decoration:none;font-size:13px;font-weight:650;white-space:nowrap;margin-top:9px}
+.account-card{background:#fff;border:1px solid #e2e8f1;border-radius:15px;padding:21px;margin:0 0 14px;box-shadow:0 5px 18px rgba(25,48,86,.045)}
+.account-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.account-card h3{font-size:17px;margin:0 0 5px;letter-spacing:-.2px}
+.account-card-head p,.account-help{font-size:13px;line-height:1.5;color:#758196;margin:0}
+.verified-pill{padding:6px 10px;border-radius:999px;background:#eaf6ef;color:#17633b;font-size:11px;font-weight:700;white-space:nowrap}
+.account-dashboard .field{margin:14px 0}
+.account-dashboard .field input{height:48px;font-size:15px}
+.account-dashboard .field input[readonly]{background:#f7f9fc;color:#687386}
+.account-save{height:48px;font-size:14px;margin-top:5px}
+.account-feedback{min-height:18px;margin:9px 0 0;color:#17633b;font-size:13px;line-height:1.45}
+.account-feedback.error{color:#a1261d;background:transparent}
+.usage-number{font-size:15px;font-weight:800;color:#2457ad;white-space:nowrap}
+.usage-track{height:8px;border-radius:999px;background:#edf1f7;overflow:hidden;margin:0 0 10px}
+.usage-track span{display:block;width:0;height:100%;border-radius:999px;background:#2457ad;transition:width .25s ease}
+.account-toggle{display:flex;align-items:flex-start;gap:11px;cursor:pointer}
+.account-toggle input{width:18px;height:18px;margin:2px 0 0;accent-color:#2457ad}
+.account-toggle span,.security-row>div{display:grid;gap:5px}
+.account-toggle strong,.security-row strong{font-size:14px;color:#26364d}
+.account-toggle small,.security-row small{font-size:12px;line-height:1.5;color:#758196}
+.security-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f5}
+.security-row:first-of-type{border-top:0}
+.secondary-action{flex:none;min-height:38px;padding:0 13px;border:1px solid #d7e1f0;border-radius:9px;background:#f8faff;color:#2457ad;font-size:12px;font-weight:700;cursor:pointer}
+.secondary-action:hover{background:#edf3ff}
+.danger-action{border-color:#f0d4d1;background:#fffafa;color:#a1261d}
+.danger-action:hover{background:#fff0ef}
+@media(max-width:850px){.account-top{flex-direction:column}.account-top h2{font-size:29px}.account-card{padding:17px}.security-row{align-items:flex-start}.secondary-action{min-height:36px}}
+</style></head>
 <body>
 <main class="layout">
 <section class="brand">
@@ -18,7 +51,7 @@
 <div class="sample"><strong>ALGORITHME</strong><br>Variables n : entier<br>Début<br>　 Lire(n)<br>　 Ecrire(n * 2)<br>Fin</div>
 </section>
 <section class="right">
-<div class="auth">
+<div class="auth" id="authPanel">
 <div class="tabs"><button class="tab active" id="loginTab" type="button">Connexion</button><button class="tab" id="registerTab" type="button">Créer un compte</button></div>
 <h2 id="heading">Content de te revoir</h2><p class="sub" id="sub">Entre tes informations pour continuer.</p>
 <div id="message" class="message" role="status" aria-live="polite"></div>
@@ -33,6 +66,37 @@
 <button class="google" id="googleButton" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.9 6.1-15z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12z"/></svg>Continuer avec Google</button>
 <p class="bottom" id="bottom">Pas encore de compte ? <button class="link" id="switch" type="button">Créer un compte</button></p>
 </div>
+
+<section class="account-dashboard" id="accountDashboard" hidden aria-labelledby="accountTitle">
+  <div class="account-top">
+    <div><span class="eyebrow">ESPACE PERSONNEL</span><h2 id="accountTitle">Mon compte</h2><p class="sub">Gère tes informations et les préférences de ton compte.</p></div>
+    <a class="back-link" href="/">← Retour au traducteur</a>
+  </div>
+  <div class="account-card account-profile-card">
+    <div class="account-card-head"><div><h3>Profil</h3><p>Les informations associées à ton compte.</p></div><span class="verified-pill" id="accountVerified">Compte vérifié</span></div>
+    <form id="profileForm">
+      <div class="field"><label for="displayName">Nom affiché</label><input id="displayName" type="text" minlength="2" maxlength="60" autocomplete="name" placeholder="Ton nom" required></div>
+      <div class="field"><label for="accountEmail">Adresse e-mail</label><input id="accountEmail" type="email" readonly aria-readonly="true"></div>
+      <button class="primary account-save" id="saveProfile" type="submit">Enregistrer les modifications</button>
+    </form>
+    <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
+  </div>
+  <div class="account-card">
+    <div class="account-card-head"><div><h3>Utilisation de l’assistant IA</h3><p>Suivi de tes demandes pour aujourd’hui.</p></div><span class="usage-number" id="accountCredits">— / 10</span></div>
+    <div class="usage-track"><span id="accountUsageBar"></span></div>
+    <p class="account-help" id="accountUsageText">Chargement de ton utilisation…</p>
+  </div>
+  <div class="account-card">
+    <div class="account-card-head"><div><h3>Préférences</h3><p>Choisis comment ta session doit être conservée sur cet appareil.</p></div></div>
+    <label class="account-toggle"><input type="checkbox" id="accountRemember"><span><strong>Se souvenir de moi</strong><small>Garder ma session ouverte sur cet appareil lors de ma prochaine connexion.</small></span></label>
+  </div>
+  <div class="account-card security-card">
+    <div class="account-card-head"><div><h3>Sécurité</h3><p>Protège l’accès à ton compte.</p></div></div>
+    <div class="security-row"><div><strong>Mot de passe</strong><small>Recevoir un lien sécurisé pour choisir un nouveau mot de passe.</small></div><button class="secondary-action" id="accountResetPassword" type="button">Réinitialiser</button></div>
+    <div class="security-row"><div><strong>Déconnexion</strong><small>Fermer ta session sur cet appareil.</small></div><button class="secondary-action danger-action" id="accountLogout" type="button">Se déconnecter</button></div>
+  </div>
+  <p class="account-feedback" id="accountSecurityFeedback" role="status" aria-live="polite"></p>
+</section>
 </section>
 </main>
 <script type="module">
@@ -40,7 +104,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, reload, sendEmailVerification, setPersistence,
-  browserLocalPersistence, browserSessionPersistence
+  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 // Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
@@ -61,6 +125,10 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 const $ = id => document.getElementById(id);
 let mode = "login";
+let accountLoading = false;
+const rememberPreference = localStorage.getItem("algo.remember-session");
+if (rememberPreference !== null) $("remember").checked = rememberPreference === "true";
+$("accountRemember").checked = $("remember").checked;
 let busy = false;
 
 function showMessage(message, type = "error") {
@@ -135,8 +203,7 @@ async function syncAndContinue(user) {
     return false;
   }
   await api("me", user, undefined, "GET");
-  showMessage("Connexion réussie. Redirection…", "ok");
-  window.location.assign("/");
+  showAccountDashboard(user);
   return true;
 }
 
@@ -152,6 +219,8 @@ $("form").addEventListener("submit", async event => {
   setBusy(true);
   $("resend").hidden = true;
   try {
+    localStorage.setItem("algo.remember-session", String($("remember").checked));
+    $("accountRemember").checked = $("remember").checked;
     await setPersistence(auth, $("remember").checked ? browserLocalPersistence : browserSessionPersistence);
     if (mode === "register") {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
@@ -192,8 +261,7 @@ $("googleButton").addEventListener("click", async () => {
       return;
     }
     await api("me", credential.user, undefined, "GET");
-    showMessage("Connexion réussie. Redirection…", "ok");
-    window.location.assign("/");
+    showAccountDashboard(credential.user);
   } catch (error) {
     showMessage(friendlyError(error));
   } finally {
@@ -237,6 +305,130 @@ $("resend").addEventListener("click", async () => {
     $("resend").hidden = true;
   } catch (error) {
     showMessage(friendlyError(error));
+  }
+});
+
+
+function setAccountFeedback(message, isError = false) {
+  const node = $("accountFeedback");
+  node.textContent = message || "";
+  node.classList.toggle("error", isError);
+}
+function setSecurityFeedback(message, isError = false) {
+  const node = $("accountSecurityFeedback");
+  node.textContent = message || "";
+  node.classList.toggle("error", isError);
+}
+async function showAccountDashboard(user) {
+  if (!user || !user.emailVerified || accountLoading) return;
+  accountLoading = true;
+  $("authPanel").hidden = true;
+  $("accountDashboard").hidden = false;
+  $("accountTitle").textContent = "Bonjour" + (user.displayName ? ", " + user.displayName.split(" ")[0] : "");
+  $("displayName").value = user.displayName || (user.email || "").split("@")[0];
+  $("accountEmail").value = user.email || "";
+  $("accountVerified").textContent = "✓ Adresse vérifiée";
+  $("accountRemember").checked = localStorage.getItem("algo.remember-session") !== "false";
+  setAccountFeedback("");
+  setSecurityFeedback("");
+  try {
+    const profile = await api("me", user, undefined, "GET");
+    $("displayName").value = profile.display_name || user.displayName || (user.email || "").split("@")[0];
+    const token = await user.getIdToken(true);
+    const usageResponse = await fetch("/api/chat/usage", { headers: { Authorization: "Bearer " + token } });
+    if (usageResponse.ok) {
+      const usage = await usageResponse.json();
+      const remaining = Number(usage.credits_remaining ?? 10);
+      const used = Number(usage.credits_used_today ?? (10 - remaining));
+      $("accountCredits").textContent = remaining + " / 10 crédits";
+      $("accountUsageBar").style.width = Math.max(0, Math.min(100, used * 10)) + "%";
+      $("accountUsageText").textContent = used + " demande" + (used > 1 ? "s" : "") + " utilisée" + (used > 1 ? "s" : "") + " aujourd’hui. Le compteur revient à zéro chaque jour.";
+    } else {
+      $("accountCredits").textContent = "10 / 10 crédits";
+      $("accountUsageText").textContent = "Connecte-toi à l’assistant pour consulter ton utilisation.";
+    }
+  } catch (error) {
+    setAccountFeedback("Impossible de charger toutes les informations du compte. Actualise la page pour réessayer.", true);
+  } finally {
+    accountLoading = false;
+  }
+}
+$("profileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  const displayName = $("displayName").value.trim();
+  if (!user || displayName.length < 2) {
+    setAccountFeedback("Entre un nom d’au moins 2 caractères.", true);
+    return;
+  }
+  $("saveProfile").disabled = true;
+  $("saveProfile").textContent = "Enregistrement…";
+  try {
+    await updateProfile(user, { displayName });
+    const profile = await api("profile", user, { display_name: displayName }, "PUT");
+    $("accountTitle").textContent = "Bonjour, " + displayName.split(" ")[0];
+    $("displayName").value = profile.display_name;
+    setAccountFeedback("Tes informations ont bien été mises à jour.");
+  } catch (error) {
+    setAccountFeedback(friendlyError(error), true);
+  } finally {
+    $("saveProfile").disabled = false;
+    $("saveProfile").textContent = "Enregistrer les modifications";
+  }
+});
+$("accountRemember").addEventListener("change", () => {
+  localStorage.setItem("algo.remember-session", String($("accountRemember").checked));
+  $("remember").checked = $("accountRemember").checked;
+  setSecurityFeedback("Préférence enregistrée. Elle sera appliquée à ta prochaine connexion.");
+});
+$("accountResetPassword").addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user?.email) return;
+  $("accountResetPassword").disabled = true;
+  $("accountResetPassword").textContent = "Envoi…";
+  try {
+    const response = await fetch("/api/auth/request-password-reset", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: user.email })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Impossible d’envoyer le lien.");
+    setSecurityFeedback("Si ton compte peut recevoir ce message, un lien de réinitialisation vient d’être envoyé à " + user.email + ". Vérifie aussi les courriers indésirables.");
+  } catch (error) {
+    setSecurityFeedback(friendlyError(error), true);
+  } finally {
+    $("accountResetPassword").disabled = false;
+    $("accountResetPassword").textContent = "Réinitialiser";
+  }
+});
+$("accountLogout").addEventListener("click", async () => {
+  $("accountLogout").disabled = true;
+  $("accountLogout").textContent = "Déconnexion…";
+  try {
+    if (auth.currentUser) {
+      try { await api("logout", auth.currentUser); } catch (_) {}
+      await signOut(auth);
+    }
+    $("accountDashboard").hidden = true;
+    $("authPanel").hidden = false;
+    showMessage("Tu es maintenant déconnecté.", "ok");
+  } catch (error) {
+    setSecurityFeedback("La déconnexion n’a pas abouti. Réessaie.", true);
+  } finally {
+    $("accountLogout").disabled = false;
+    $("accountLogout").textContent = "Se déconnecter";
+  }
+});
+onAuthStateChanged(auth, user => {
+  if (user && user.emailVerified) {
+    showAccountDashboard(user);
+  } else {
+    $("accountDashboard").hidden = true;
+    $("authPanel").hidden = false;
+    if (user && !user.emailVerified && !$("message").textContent) {
+      showMessage("Ton adresse e-mail n’est pas encore vérifiée. Ouvre le lien reçu par e-mail, puis reviens ici.", "ok");
+      $("resend").hidden = false;
+    }
   }
 });
 
