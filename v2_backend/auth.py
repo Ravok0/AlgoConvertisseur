@@ -184,11 +184,11 @@ def resend_verification(request: Request, data: EmailRequest, db: Session = Depe
     email = str(data.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
     if user and user.email_verified_at is None and user.password_hash:
-        raw = _issue_email_token(db, user, "verify_email", timedelta(hours=VERIFY_HOURS))
+        raw = _issue_email_token(db, user, "verify_email", timedelta(minutes=VERIFY_MINUTES))
         url = f"{settings.public_base_url.rstrip('/')}/connexion?verification_token={raw}"
         try:
             send_auth_email(user.email, "Vérifie ton adresse — AlgoConvertisseur",
-                            f"Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 24 heures.")
+                            f"Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 15 minutes.")
         except Exception:
             raise HTTPException(status_code=503, detail="L'envoi de l'e-mail a échoué. Réessaie plus tard.")
     return {"message": "Si un compte en attente existe pour cette adresse, un nouveau lien vient d'être envoyé."}
