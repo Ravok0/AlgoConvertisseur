@@ -38,6 +38,13 @@
 .account-dashboard .account-card h3{font-size:16px}
 .account-dashboard .account-card-head{margin-bottom:18px}
 .account-dashboard .account-save{border-radius:10px}
+.saved-examples-list{display:grid;gap:10px;margin-top:12px}
+.saved-example-item{padding:14px;border:1px solid #e5eaf2;border-radius:11px;background:#fbfcff}
+.saved-example-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.saved-example-head strong{font-size:14px;color:#26364d}
+.saved-example-actions{display:flex;gap:7px;flex-wrap:wrap}
+.saved-example-item pre{max-height:130px;overflow:auto;margin:0;padding:11px;border-radius:8px;background:#f1f4f9;color:#3c4a60;font:12px/1.6 Consolas,monospace;white-space:pre-wrap}
+.saved-example-empty{padding:20px;border:1px dashed #d5deea;border-radius:10px;text-align:center;color:#758196;font-size:13px}
 .account-dashboard .secondary-action{border-radius:9px}
 .account-dashboard .usage-track{height:10px}
 .account-dashboard .usage-track span{background:linear-gradient(90deg,#174fc4,#4d82e5)}
@@ -112,7 +119,7 @@
     <div style="display:grid;justify-items:center;gap:9px"><div class="account-avatar" id="accountAvatar">AC</div><span class="account-status">● Compte actif</span></div>
   </div>
   <nav class="account-nav" aria-label="Navigation du compte">
-    <a href="#profileCard">Profil</a><a href="#usageCard">Utilisation IA</a><a href="#preferencesCard">Préférences</a><a href="#securityCard">Sécurité</a>
+    <a href="#profileCard">Profil</a><a href="#savedExamplesCard">Mes algorithmes</a><a href="#usageCard">Utilisation IA</a><a href="#preferencesCard">Préférences</a><a href="#securityCard">Sécurité</a>
   </nav>
   <div class="account-grid">
   <div class="account-card account-profile-card full" id="profileCard">
@@ -123,6 +130,16 @@
       <button class="primary account-save" id="saveProfile" type="submit">Enregistrer les modifications</button>
     </form>
     <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
+  </div>
+  <div class="account-card full" id="savedExamplesCard">
+    <div class="account-card-head"><div><h3>Mes algorithmes enregistrés</h3><p>Garde tes exercices et retrouve-les depuis ton compte.</p></div><span class="usage-number" id="savedExamplesCount">0 exemple</span></div>
+    <form id="saveExampleForm">
+      <div class="field"><label for="savedExampleTitle">Nom de l'exemple</label><input id="savedExampleTitle" type="text" maxlength="120" placeholder="Ex. Calcul de moyenne" required></div>
+      <div class="field"><label for="savedExampleAlgorithm">Algorithme</label><textarea id="savedExampleAlgorithm" maxlength="12000" rows="5" placeholder="Colle ton algorithme ici…" required></textarea></div>
+      <button class="primary account-save" id="saveExampleButton" type="submit">Enregistrer cet algorithme</button>
+    </form>
+    <p class="account-feedback" id="savedExamplesFeedback" role="status" aria-live="polite"></p>
+    <div id="savedExamplesList" class="saved-examples-list"><p class="account-help">Chargement de tes exemples…</p></div>
   </div>
   <div class="account-card">
     <div class="account-card-head"><div><h3>Utilisation de l’assistant IA</h3><p>Suivi de tes demandes pour aujourd’hui.</p></div><span class="usage-number" id="accountCredits">— / 10</span></div>
@@ -400,6 +417,94 @@ $("verificationForm").addEventListener("submit", async event => {
 });
 
 
+async function loadSavedExamples(user = auth.currentUser) {
+  if (!user) return;
+  const list = $("savedExamplesList");
+  list.replaceChildren();
+  try {
+    const result = await api("examples", user, undefined, "GET");
+    const examples = result.examples || [];
+    $("savedExamplesCount").textContent = examples.length + (examples.length > 1 ? " exemples" : " exemple");
+    if (!examples.length) {
+      const empty = document.createElement("div");
+      empty.className = "saved-example-empty";
+      empty.textContent = "Tu n'as pas encore enregistré d'algorithme. Ajoute ton premier exercice ci-dessus.";
+      list.append(empty);
+      return;
+    }
+    for (const example of examples) {
+      const card = document.createElement("article");
+      card.className = "saved-example-item";
+      const head = document.createElement("div");
+      head.className = "saved-example-head";
+      const title = document.createElement("strong");
+      title.textContent = example.title;
+      const actions = document.createElement("div");
+      actions.className = "saved-example-actions";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "secondary-action";
+      copy.textContent = "Copier";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(example.algorithm);
+          $("savedExamplesFeedback").textContent = "Algorithme copié dans le presse-papiers.";
+        } catch (_) {
+          $("savedExamplesFeedback").textContent = "La copie automatique n'est pas disponible dans ce navigateur.";
+        }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary-action danger-action";
+      remove.textContent = "Supprimer";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Supprimer « " + example.title + " » de tes algorithmes enregistrés ?")) return;
+        remove.disabled = true;
+        try {
+          await api("examples/" + example.id, user, undefined, "DELETE");
+          await loadSavedExamples(user);
+          $("savedExamplesFeedback").textContent = "Algorithme supprimé.";
+        } catch (error) {
+          $("savedExamplesFeedback").textContent = friendlyError(error);
+          remove.disabled = false;
+        }
+      });
+      actions.append(copy, remove);
+      head.append(title, actions);
+      const preview = document.createElement("pre");
+      preview.textContent = example.algorithm;
+      card.append(head, preview);
+      list.append(card);
+    }
+  } catch (error) {
+    $("savedExamplesCount").textContent = "Indisponible";
+    const failed = document.createElement("p");
+    failed.className = "account-help";
+    failed.textContent = "Impossible de charger tes algorithmes pour le moment.";
+    list.append(failed);
+  }
+}
+$("saveExampleForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  const title = $("savedExampleTitle").value.trim();
+  const algorithm = $("savedExampleAlgorithm").value.trim();
+  if (!user || !title || !algorithm) return;
+  $("saveExampleButton").disabled = true;
+  $("saveExampleButton").textContent = "Enregistrement…";
+  try {
+    await api("examples", user, { title, algorithm }, "POST");
+    $("saveExampleForm").reset();
+    $("savedExamplesFeedback").textContent = "Ton algorithme est enregistré dans ton compte.";
+    await loadSavedExamples(user);
+  } catch (error) {
+    $("savedExamplesFeedback").textContent = friendlyError(error);
+  } finally {
+    $("saveExampleButton").disabled = false;
+    $("saveExampleButton").textContent = "Enregistrer cet algorithme";
+  }
+});
+
 function setAccountFeedback(message, isError = false) {
   const node = $("accountFeedback");
   node.textContent = message || "";
@@ -427,6 +532,7 @@ async function showAccountDashboard(user) {
   try {
     const profile = await api("me", user, undefined, "GET");
     $("displayName").value = profile.display_name || user.displayName || (user.email || "").split("@")[0];
+    await loadSavedExamples(user);
     const token = await user.getIdToken(true);
     const usageResponse = await fetch("/api/chat/usage", { headers: { Authorization: "Bearer " + token } });
     if (usageResponse.ok) {
