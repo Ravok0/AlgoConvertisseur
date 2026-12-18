@@ -276,6 +276,14 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .chat-form textarea:focus{border-color:#8eabe0;box-shadow:0 0 0 3px rgba(36,87,173,.09)}
 .chat-form .btn{min-height:46px}.chat-footnote{margin:0;padding:0 16px 14px;color:#7a8493;font-size:12px;line-height:1.5}
 .chat-error{margin:0 14px 14px;padding:10px 12px;border:1px solid #f0c9c6;border-radius:7px;color:#a52820;background:#fff8f7;font-size:13px}
+.chat-welcome{margin:auto 0;padding:16px 4px;color:#26354b}
+.chat-welcome-icon{display:grid;place-items:center;width:36px;height:36px;margin-bottom:12px;border-radius:11px;background:#edf3ff;color:#2457ad;font-size:21px}
+.chat-welcome h2{margin:0 0 7px;font-size:17px;line-height:1.35;color:#182b49}
+.chat-welcome p{margin:0 0 14px;color:#69778b;font-size:13px;line-height:1.55}
+.chat-suggestions{display:grid;gap:8px}
+.chat-suggestions button{width:100%;padding:10px 12px;border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#31527e;text-align:left;font-size:12px;line-height:1.4;cursor:pointer;transition:background .15s,border-color .15s}
+.chat-suggestions button:hover{background:#f2f6ff;border-color:#a9c0e8}
+
 .chat-message.pending{color:#758196;font-style:italic}
 @media(max-width:760px){.nav{flex-wrap:wrap;height:auto;min-height:42px}.nav #accountLink{font-size:11px;min-height:30px;padding:0 8px}.chat-heading{flex-direction:column}.chat-messages{max-height:60vh;padding:12px}.chat-message{max-width:94%}.chat-form{align-items:stretch;flex-direction:column}.chat-form .btn{width:100%}.chat-toolbar{padding:10px 12px}}
 /* Assistant flottant : le traducteur reste visible derrière le panneau */
@@ -331,7 +339,16 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
   <div class="chat-shell">
     <div class="chat-toolbar"><span id="chatCredits">10 crédits par jour</span><button class="btn" id="chatClear" type="button">Nouvelle conversation</button></div>
     <div id="chatMessages" class="chat-messages" aria-live="polite">
-      <div class="chat-empty" id="chatWelcome">Bonjour ! Je peux t’aider à comprendre les algorithmes, les opérateurs logiques, les conditions, les boucles et le C. Pose-moi ta première question.</div>
+      <div class="chat-welcome" id="chatWelcome">
+        <div class="chat-welcome-icon" aria-hidden="true">✦</div>
+        <h2>On travaille sur ton algorithme ?</h2>
+        <p>Je peux t’expliquer une notion, t’aider à corriger une erreur ou te guider pas à pas. Commence par une question :</p>
+        <div class="chat-suggestions">
+          <button type="button" data-chat-prompt="Explique-moi simplement les boucles Pour et TantQue.">Comprendre les boucles</button>
+          <button type="button" data-chat-prompt="Quelle est la différence entre Si, Sinon et FinSi ?">Comprendre les conditions</button>
+          <button type="button" data-chat-prompt="Aide-moi à trouver les erreurs dans mon algorithme actuel.">Corriger mon algorithme</button>
+        </div>
+      </div>
     </div>
     <form id="chatForm" class="chat-form">
       <textarea id="chatInput" rows="2" maxlength="4000" placeholder="Écris ta question… (Entrée pour envoyer, Maj + Entrée pour une nouvelle ligne)" aria-label="Ta question" required></textarea>
@@ -617,7 +634,7 @@ async function refreshChatAccount(user) {
     const usage = await chatApi("/api/chat/usage", "GET");
     updateCredits(usage.credits_remaining);
     chatNotice("");
-    chat$("chatFootnote").textContent = "10 demandes gratuites par jour. Une demande consomme un crédit, même si le système doit essayer plusieurs fournisseurs IA.";
+    chat$("chatFootnote").textContent = "10 réponses gratuites par jour. Un crédit est utilisé uniquement lorsque l’assistant te répond.";
     setChatBusy(false);
   } catch (error) {
     chatNotice(error.message);
@@ -663,12 +680,23 @@ chatForm.addEventListener("submit", async event => {
     updateCredits(data.credits_remaining);
   } catch (error) {
     pending.remove();
-    if (error.status === 503) updateCredits(Math.max(0, creditsRemaining - 1));
+    if (error.status === 503) {
+      try {
+        const usage = await chatApi("/api/chat/usage", "GET");
+        updateCredits(usage.credits_remaining);
+      } catch (_) {}
+    }
     renderChatMessage("assistant", error.message);
     chatNotice(error.message);
   } finally {
     setChatBusy(false);
   }
+});
+document.querySelectorAll("[data-chat-prompt]").forEach(button => {
+  button.addEventListener("click", () => {
+    chatInput.value = button.dataset.chatPrompt;
+    chatInput.focus();
+  });
 });
 chatInput.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
