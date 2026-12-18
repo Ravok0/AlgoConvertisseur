@@ -5,6 +5,7 @@ token. SQL stores application roles and quotas; the client never chooses them.
 """
 from datetime import datetime, timedelta, timezone
 import hashlib
+import html
 import logging
 import secrets
 import hmac
@@ -292,11 +293,25 @@ def request_password_reset(request: Request, data: EmailRequest):
             link = create_password_reset_link(
                 email, settings.public_base_url.rstrip("/") + "/connexion"
             )
+            safe_link = html.escape(link, quote=True)
+            reset_html = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:32px 12px;background:#f4f7fc;font-family:Arial,sans-serif;color:#202a38">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+<table role="presentation" width="100%" style="max-width:560px;background:#fff;border:1px solid #e4eaf3;border-radius:18px;overflow:hidden" cellspacing="0" cellpadding="0">
+<tr><td style="padding:26px 32px;background:#174fc4;color:#fff;font-size:20px;font-weight:700">AlgoConvertisseur</td></tr>
+<tr><td style="padding:34px"><p style="margin:0 0 10px;color:#174fc4;font-size:12px;font-weight:700;letter-spacing:1px">SÉCURITÉ DU COMPTE</p>
+<h1 style="margin:0 0 14px;font-size:26px">Réinitialise ton mot de passe</h1>
+<p style="margin:0 0 24px;color:#667085;font-size:15px;line-height:1.7">Tu as demandé à choisir un nouveau mot de passe. Clique sur le bouton ci-dessous pour continuer.</p>
+<p style="margin:0 0 25px"><a href="{safe_link}" style="display:inline-block;padding:14px 22px;border-radius:10px;background:#174fc4;color:#fff;text-decoration:none;font-weight:700">Choisir un nouveau mot de passe</a></p>
+<p style="margin:0;color:#667085;font-size:13px;line-height:1.6">Si tu n'es pas à l'origine de cette demande, ignore cet e-mail. Ton mot de passe ne changera pas.</p></td></tr>
+<tr><td style="padding:18px 32px;background:#f8faff;border-top:1px solid #edf1f7;color:#8a94a6;font-size:12px">© AlgoConvertisseur · Apprendre, comprendre, programmer.</td></tr>
+</table></td></tr></table></body></html>"""
             send_auth_email(
                 email,
                 "Réinitialise ton mot de passe — AlgoConvertisseur",
                 "Pour choisir un nouveau mot de passe, ouvre ce lien :\n" + link
                 + "\n\nSi tu n'as pas demandé cette opération, ignore ce message.",
+                reset_html,
             )
     except Exception:
         # Do not reveal account existence or mail-provider status.
