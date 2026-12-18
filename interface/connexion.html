@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1a3b">
+<title>Connexion — AlgoConvertisseur</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#1d1d1b;background:#f6f5f1;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}.layout{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}
+.brand-panel{background:#0b1a3b;color:#fff;padding:54px clamp(28px,6vw,78px);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.brand{display:flex;align-items:center;gap:13px;font-size:22px;font-weight:750;letter-spacing:-.5px}.brand img{width:48px;height:48px;object-fit:contain;border-radius:11px}
+.pitch{margin-top:78px;max-width:540px}.pitch h1{font-size:clamp(38px,4.2vw,58px);line-height:1.08;letter-spacing:-2px;margin:0}.pitch p{color:#b9c6e6;font-size:18px;line-height:1.6;max-width:470px;margin-top:24px}
+.preview{margin-top:auto;position:relative;min-height:250px}.algo-card,.c-card{position:absolute;border-radius:17px;padding:18px 20px;box-shadow:0 16px 36px #0003}.algo-card{left:0;top:10px;width:300px;background:#14264f;border:1px solid #2a4177;color:#dce7ff}.c-card{left:min(245px,38%);top:105px;width:310px;background:#fff;color:#1d1d1b}.eyebrow{font-size:11px;font-weight:700;letter-spacing:1px;color:#aebfe5;margin-bottom:12px}.c-card .eyebrow{color:#666}.code{font:14px/1.8 'JetBrains Mono',Consolas,monospace}.blue{color:#8fb3ff}.orange{color:#ffb86b}.right-panel{display:grid;place-items:center;padding:48px 28px}.auth{width:min(100%,420px)}.tabs{display:flex;background:#e9e7e0;padding:4px;border-radius:14px;margin-bottom:36px}.tab{flex:1;border:0;background:transparent;min-height:48px;border-radius:11px;font-weight:650;color:#55534d;cursor:pointer}.tab.active{background:#fff;color:#1d1d1b;box-shadow:0 1px 4px #0002}
+h2{font-size:36px;letter-spacing:-1px;margin:0 0 8px}.sub{color:#666;margin:0 0 24px}.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}.field label{font-weight:650;font-size:14px}.field input{height:54px;border:1px solid #d6d4ce;border-radius:13px;padding:0 16px;font:16px inherit;background:#fff;width:100%;outline:none}.field input:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}.password-wrap{position:relative}.password-wrap input{padding-right:58px}.toggle{position:absolute;right:5px;top:5px;width:44px;height:44px;border:0;background:transparent;color:#555;cursor:pointer;font-size:18px}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.text-link{border:0;background:none;color:#1747b5;font-weight:650;cursor:pointer;padding:0;font:inherit}.primary{height:60px;width:100%;border:0;border-radius:14px;background:#1747b5;color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 8px 20px #1747b546;margin-top:10px}.primary:disabled{opacity:.65;cursor:wait}.divider{display:flex;align-items:center;gap:14px;color:#777;margin:25px 0}.divider:before,.divider:after{content:"";height:1px;background:#cfccc4;flex:1}.google{height:56px;width:100%;border:1px solid #d6d4ce;background:#fff;border-radius:13px;font-size:16px;font-weight:650;color:#333;cursor:not-allowed;opacity:.75}.google-mark{font-weight:800;font-size:20px;margin-right:10px;color:#4285f4}.bottom{text-align:center;color:#666;margin-top:24px;font-size:15px}.message{display:none;padding:12px 14px;border-radius:10px;margin:14px 0;font-size:14px;line-height:1.4}.message.show{display:block}.message.error{background:#fff0ef;color:#a1261d}.message.ok{background:#eaf6ef;color:#17633b}.fine{font-size:12px;color:#777;line-height:1.5;margin-top:16px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.brand-panel{min-height:310px;padding:28px 7vw}.pitch{margin-top:38px}.pitch h1{font-size:38px}.pitch p{font-size:15px;margin-top:12px}.preview{display:none}.right-panel{padding:42px 22px;align-items:start}.auth{max-width:460px}.tabs{margin-bottom:28px}}
+@media(max-width:420px){.brand{font-size:19px}.brand img{width:42px;height:42px}.pitch h1{font-size:34px}h2{font-size:30px}.right-panel{padding:32px 18px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<section class="brand-panel">
+  <div class="brand"><img src="/logo.svg" alt="Logo AlgoConvertisseur"><span>AlgoConvertisseur</span></div>
+  <div class="pitch"><h1>Écris ton algo.<br>Récupère ton C.</h1><p>Connecte-toi pour garder ton historique et retrouver tes exemples sur tous tes appareils.</p></div>
+  <div class="preview" aria-hidden="true">
+    <div class="algo-card"><div class="eyebrow">ALGORITHME</div><div class="code"><span class="blue">Variables</span> n : entier<br><span class="blue">Début</span><br>&nbsp;&nbsp;<span class="orange">Lire</span>(n)<br>&nbsp;&nbsp;<span class="orange">Ecrire</span>(n * 2)<br><span class="blue">Fin</span></div></div>
+    <div class="c-card"><div class="eyebrow">CODE C</div><div class="code">int n;<br>scanf(<span class="orange">"%d"</span>, &amp;n);<br>printf(<span class="orange">"%d"</span>, n * 2);</div></div>
+  </div>
+</section>
+<section class="right-panel">
+<div class="auth">
+  <div class="tabs"><button class="tab active" id="loginTab" type="button">Connexion</button><button class="tab" id="registerTab" type="button">Créer un compte</button></div>
+  <h2 id="heading">Content de te revoir</h2><p class="sub" id="subheading">Entre tes informations pour continuer.</p>
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+  <form id="authForm">
+    <div class="field"><label for="email">Adresse e-mail</label><input id="email" name="email" type="email" autocomplete="email" placeholder="ton.nom@exemple.com" maxlength="320" required></div>
+    <div class="field"><div class="row-between"><label for="password">Mot de passe</label><button class="text-link" id="forgot" type="button">Mot de passe oublié ?</button></div>
+      <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="12 caractères minimum" minlength="12" maxlength="1024" required><button class="toggle" id="togglePassword" type="button" aria-label="Afficher le mot de passe">◉</button></div>
+    </div>
+    <button class="primary" id="submit" type="submit">Se connecter</button>
+  </form>
+  <div class="divider">ou</div>
+  <button class="google" type="button" disabled title="Connexion Google en cours d'intégration"><span class="google-mark">G</span>Continuer avec Google · bientôt disponible</button>
+  <p class="bottom" id="bottomText">Pas encore de compte ? <button class="text-link" id="bottomSwitch" type="button">Créer un compte</button></p>
+  <p class="fine">En continuant, tu acceptes que tes informations soient utilisées pour sécuriser ton compte et synchroniser tes exemples.</p>
+</div>
+</section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let mode="login";
+function showMessage(text,type="error"){const el=$("message");el.textContent=text;el.className="message show "+type}
+function setMode(next){
+ mode=next;const registering=mode==="register";
+ $("loginTab").classList.toggle("active",!registering);$("registerTab").classList.toggle("active",registering);
+ $("heading").textContent=registering?"Crée ton compte":"Content de te revoir";
+ $("subheading").textContent=registering?"Quelques informations pour commencer.":"Entre tes informations pour continuer.";
+ $("submit").textContent=registering?"Créer mon compte":"Se connecter";
+ $("password").autocomplete=registering?"new-password":"current-password";
+ $("forgot").style.display=registering?"none":"inline";
+ $("bottomText").firstChild.textContent=registering?"Tu as déjà un compte ? ":"Pas encore de compte ? ";
+ $("bottomSwitch").textContent=registering?"Se connecter":"Créer un compte";
+ $("message").className="message";
+}
+$("loginTab").addEventListener("click",()=>setMode("login"));
+$("registerTab").addEventListener("click",()=>setMode("register"));
+$("bottomSwitch").addEventListener("click",()=>setMode(mode==="login"?"register":"login"));
+$("togglePassword").addEventListener("click",()=>{$("password").type=$("password").type==="password"?"text":"password";});
+$("forgot").addEventListener("click",()=>showMessage("La récupération sécurisée du mot de passe sera activée avec le service d'e-mail de la V2."));
+$("authForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("submit");button.disabled=true;
+ try{
+  const response=await fetch(mode==="login"?"/api/auth/login":"/api/auth/register",{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   credentials:"same-origin",
+   body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Une erreur est survenue.");
+  showMessage(mode==="login"?"Connexion réussie. Ton espace sera bientôt disponible.":"Compte créé. La vérification de l'adresse e-mail sera activée prochainement.","ok");
+  $("authForm").reset();
+ }catch(error){showMessage(error.message||"Impossible de joindre le serveur.");}
+ finally{button.disabled=false;}
+});
+</script>
+</body>
+</html>
