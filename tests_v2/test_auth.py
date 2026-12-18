@@ -142,10 +142,9 @@ def test_password_reset_response_does_not_reveal_account_existence(tmp_path, mon
     client, _ = make_client(tmp_path)
     monkeypatch.setattr(
         "v2_backend.auth.firebase_auth.get_user_by_email",
-        lambda email, app: (_ for _ in ()).throw(
-            __import__("firebase_admin").auth.UserNotFoundError("not found")
-        ),
+        lambda email, app: (_ for _ in ()).throw(RuntimeError("not found")),
     )
+    monkeypatch.setattr("v2_backend.auth.get_firebase_app", lambda: object())
     response = client.post(
         "/api/auth/request-password-reset",
         json={"email": "unknown@example.com"},
