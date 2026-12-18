@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     openrouter_model: str = "google/gemma-4-26b-a4b-it:free"
 
     @property
