@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -53,6 +51,7 @@ def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, mo
 
 
 def test_chat_rejects_assistant_as_last_message(tmp_path, monkeypatch):
+    """Use a separate client address so previous quota calls cannot rate-limit this check."""
     engine = create_engine(
         f"sqlite:///{tmp_path / 'chat-invalid.db'}",
         connect_args={"check_same_thread": False},
