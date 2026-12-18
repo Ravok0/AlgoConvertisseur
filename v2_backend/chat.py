@@ -69,7 +69,7 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
 
 
 @router.post("")
-@limiter.limit("10/minute")
+@limiter.limit("30/minute")
 async def chat(
     request: Request,
     payload: ChatRequest,
