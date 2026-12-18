@@ -112,7 +112,7 @@ Variables attendues en production :
 - `ALGO_ALLOWED_HOSTS` : noms d'hôtes autorisés, séparés par des virgules.
 - `ALGO_SESSION_SECRET` et `ALGO_DATABASE_URL` : secret de session et URL PostgreSQL.
 
-Les jetons d'e-mail sont aléatoires, expirent, sont à usage unique et leur hash seul est conservé en base. Les liens de vérification expirent après 24 heures ; les liens de réinitialisation expirent après 30 minutes. Une réinitialisation réussie révoque toutes les sessions existantes. Les réponses de demande de réinitialisation restent génériques pour limiter l'énumération des comptes.
+Les jetons d'e-mail sont aléatoires, expirent, sont à usage unique et leur hash seul est conservé en base. Les liens de vérification et de réinitialisation expirent après 15 minutes. Une réinitialisation réussie révoque toutes les sessions existantes. Les réponses de demande de réinitialisation restent génériques pour limiter l'énumération des comptes.
 
 ## Points à confirmer avant activation des services externes
 

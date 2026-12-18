@@ -19,8 +19,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 SESSION_COOKIE = "algo_session"
 CSRF_COOKIE = "algo_csrf"
 SESSION_DAYS = 14
-VERIFY_HOURS = 24
-RESET_MINUTES = 30
+VERIFY_MINUTES = 15
+RESET_MINUTES = 15
 
 settings = get_settings()
 oauth = OAuth()
@@ -159,11 +159,11 @@ def register(request: Request, data: Credentials, db: Session = Depends(get_db))
     db.add(user)
     db.commit()
     db.refresh(user)
-    raw = _issue_email_token(db, user, "verify_email", timedelta(hours=VERIFY_HOURS))
+    raw = _issue_email_token(db, user, "verify_email", timedelta(minutes=VERIFY_MINUTES))
     url = f"{settings.public_base_url.rstrip('/')}/connexion?verification_token={raw}"
     try:
         send_auth_email(user.email, "Vérifie ton adresse — AlgoConvertisseur",
-                        f"Bienvenue ! Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 24 heures.")
+                        f"Bienvenue ! Pour confirmer ton adresse e-mail, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 15 minutes.")
     except Exception:
         raise HTTPException(status_code=503, detail="Le compte est créé, mais l'envoi de l'e-mail a échoué. Réessaie avec le renvoi du lien.")
     return {"message": "Compte créé. Consulte ta boîte e-mail pour vérifier ton adresse.", "email_verified": False}
@@ -217,7 +217,7 @@ def request_password_reset(request: Request, data: EmailRequest, db: Session = D
         url = f"{settings.public_base_url.rstrip('/')}/connexion?reset_token={raw}"
         try:
             send_auth_email(user.email, "Réinitialise ton mot de passe — AlgoConvertisseur",
-                            f"Pour choisir un nouveau mot de passe, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 30 minutes. Si tu n'as pas demandé cette opération, ignore ce message.")
+                            f"Pour choisir un nouveau mot de passe, ouvre ce lien :\n\n{url}\n\nCe lien expire dans 15 minutes. Si tu n'as pas demandé cette opération, ignore ce message.")
         except Exception:
             # Keep the public response generic to avoid disclosing account existence.
             pass
