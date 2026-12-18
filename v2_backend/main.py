@@ -1,11 +1,20 @@
+"""Application FastAPI pour AlgoConvertisseur V2.
+
+Le moteur historique de traduction reste la source de vérité pour le code C.
+L'authentification Firebase est réservée aux fonctionnalités qui en ont besoin ;
+la traduction publique conserve le contrat HTTP de la V1.
+"""
+import json
+import re
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from converter.generator_c import generate_c
 from .auth import router as auth_router
 from .config import get_settings
 from .limits import limiter
@@ -23,6 +32,11 @@ app.add_middleware(
     allowed_hosts=["*"] if settings.environment.lower() != "production" else settings.trusted_hosts,
 )
 
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "interface"
+MAX_BODY_SIZE = 100_000
+MAX_ALGORITHM_LINES = 5_000
+
 
 @app.middleware("http")
 async def security_headers(request, call_next):
@@ -37,12 +51,27 @@ async def security_headers(request, call_next):
 
 
 app.include_router(auth_router)
-ROOT = Path(__file__).resolve().parent.parent
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def home_page():
+    return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/connexion", include_in_schema=False)
 def login_page():
-    return FileResponse(ROOT / "interface" / "connexion.html")
+    return FileResponse(WEB_DIR / "connexion.html")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    return FileResponse(ROOT / "robots.txt", media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap():
+    return FileResponse(ROOT / "sitemap.xml", media_type="application/xml")
 
 
 @app.get("/logo.svg", include_in_schema=False)
@@ -55,6 +84,65 @@ def site_favicon():
     return FileResponse(ROOT / "favicon.svg", media_type="image/svg+xml")
 
 
+@app.get("/captures/{filename}", include_in_schema=False)
+def guide_capture(filename: str):
+    allowed = {
+        "traducteur.svg",
+        "exemples.svg",
+        "guide-1-ecrire.svg",
+        "guide-2-traduire.svg",
+        "guide-3-resultat.svg",
+        "guide-4-copier.svg",
+    }
+    if filename not in allowed:
+        return JSONResponse({"error": "Fichier introuvable."}, status_code=404)
+    return FileResponse(ROOT / "captures" / filename, media_type="image/svg+xml")
+
+
+@app.post("/api/translate")
+@limiter.limit("30/minute")
+async def translate(request: Request):
+    try:
+        raw_body = await request.body()
+        if not raw_body:
+            return JSONResponse({"error": "La requête est vide."}, status_code=400)
+        if len(raw_body) > MAX_BODY_SIZE:
+            return JSONResponse({"error": "L'algorithme est trop volumineux."}, status_code=413)
+
+        payload = json.loads(raw_body.decode("utf-8"))
+        algorithm = payload.get("algorithm", "") if isinstance(payload, dict) else ""
+        if not isinstance(algorithm, str) or not algorithm.strip():
+            return JSONResponse(
+                {"error": "Écris ou ouvre un algorithme avant de traduire."},
+                status_code=400,
+            )
+        if len(algorithm.splitlines()) > MAX_ALGORITHM_LINES:
+            return JSONResponse(
+                {"error": f"L'algorithme dépasse la limite de {MAX_ALGORITHM_LINES} lignes."},
+                status_code=413,
+            )
+
+        return {"success": True, "code": generate_c(algorithm)}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JSONResponse({"error": "La requête reçue est invalide."}, status_code=400)
+    except ValueError as error:
+        message = str(error)
+        match = re.search(r"ligne\s+(\d+)", message, re.IGNORECASE)
+        return JSONResponse(
+            {
+                "success": False,
+                "error": message,
+                "line": int(match.group(1)) if match else None,
+            },
+            status_code=422,
+        )
+    except Exception:
+        return JSONResponse(
+            {"error": "Une erreur inattendue est survenue. Réessaie ou consulte la console."},
+            status_code=500,
+        )
+
+
 @app.get("/health", include_in_schema=False)
 def health():
-    return {"status": "ok", "version": "v2-auth-firebase"}
+    return {"status": "ok", "version": "v2-firebase-translator"}
