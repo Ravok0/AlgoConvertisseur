@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
+
+    # Firebase Admin credentials must remain server-side.
+    firebase_project_id: str | None = None
+    firebase_service_account_json: SecretStr | None = None
+    firebase_service_account_path: str | None = None
+
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
