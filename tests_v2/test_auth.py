@@ -152,3 +152,28 @@ def test_password_reset_response_does_not_reveal_account_existence(tmp_path, mon
     assert response.status_code == 200
     assert "Si un compte existe" in response.json()["message"]
     app.dependency_overrides.clear()
+
+
+def test_profile_update_requires_verified_user_and_saves_display_name(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch, name="Old Name")
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+
+    response = client.put("/api/auth/profile", headers=headers, json={"display_name": "New Name"})
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "New Name"
+    with sessions() as db:
+        assert db.query(User).one().display_name == "New Name"
+    app.dependency_overrides.clear()
+
+
+def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    mock_firebase(monkeypatch)
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    client.post("/api/auth/sync", headers=headers)
+    response = client.put("/api/auth/profile", headers=headers, json={"display_name": "A"})
+    assert response.status_code == 422
+    app.dependency_overrides.clear()
