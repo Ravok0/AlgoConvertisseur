@@ -109,3 +109,48 @@ def test_missing_openrouter_key_does_not_block_gemini_or_groq(monkeypatch):
     assert answer == "Réponse Groq"
     assert provider == "Groq"
     assert calls == ["Groq"]
+
+def test_gemini_request_omits_unsupported_temperature(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "candidates": [
+                    {"content": {"parts": [{"text": "Réponse de test."}]}}
+                ]
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, timeout):
+            captured["timeout"] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, headers, json):
+            captured.update({"url": url, "headers": headers, "payload": json})
+            return FakeResponse()
+
+    monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
+
+    answer = asyncio.run(
+        ai_service._gemini(
+            [{"role": "user", "content": "Explique une boucle."}],
+            "test-secret",
+            "gemini-3.8-flash",
+        )
+    )
+
+    assert answer == "Réponse de test."
+    assert captured["timeout"] == 25.0
+    assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
+    assert captured["headers"] == {"x-goog-api-key": "test-secret"}
+    assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
+    assert "temperature" not in captured["payload"]["generationConfig"]
