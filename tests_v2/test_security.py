@@ -22,3 +22,57 @@ def test_opaque_tokens_are_random_and_stored_as_hashes():
     assert len(token) >= 40
     assert hash_token(token) != token
     assert hash_token(token) == hash_token(token)
+
+
+def test_render_forwarded_ip_uses_first_valid_address():
+    from starlette.requests import Request
+    from v2_backend.limits import get_client_ip
+
+    request = Request({
+        "type": "http",
+        "method": "POST",
+        "path": "/api/translate",
+        "headers": [(b"x-forwarded-for", b"203.0.113.10, 10.0.0.5")],
+        "client": ("10.0.0.5", 12345),
+        "server": ("testserver", 80),
+        "scheme": "https",
+    })
+
+    assert get_client_ip(request) == "203.0.113.10"
+
+
+def test_render_forwarded_ip_does_not_use_invalid_value():
+    from starlette.requests import Request
+    from v2_backend.limits import get_client_ip
+
+    request = Request({
+        "type": "http",
+        "method": "POST",
+        "path": "/api/translate",
+        "headers": [(b"x-forwarded-for", b"not-an-ip, 10.0.0.5")],
+        "client": ("10.0.0.5", 12345),
+        "server": ("testserver", 80),
+        "scheme": "https",
+    })
+
+    assert get_client_ip(request) == "10.0.0.5"
+
+
+def test_different_forwarded_ips_get_different_rate_limit_keys():
+    from starlette.requests import Request
+    from v2_backend.limits import get_client_ip
+
+    def request_for(ip):
+        return Request({
+            "type": "http",
+            "method": "POST",
+            "path": "/api/translate",
+            "headers": [(b"x-forwarded-for", f"{ip}, 10.0.0.5".encode())],
+            "client": ("10.0.0.5", 12345),
+            "server": ("testserver", 80),
+            "scheme": "https",
+        })
+
+    assert get_client_ip(request_for("203.0.113.10")) != get_client_ip(
+        request_for("203.0.113.11")
+    )
