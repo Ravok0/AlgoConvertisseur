@@ -177,7 +177,7 @@ $("googleButton").addEventListener("click", async () => {
       $("resend").hidden = false;
       return;
     }
-    await api("me", credential.user);
+    await api("me", credential.user, undefined, "GET");
     showMessage("Connexion réussie. Redirection…", "ok");
     window.location.assign("/");
   } catch (error) {
