@@ -259,8 +259,27 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
 .seo-copy p,.seo-copy li{font-size:14px!important;line-height:1.75;color:#596273}
 .seo-copy ul{padding-left:22px;margin:8px 0 14px}
 @media(max-width:760px){.seo-copy{padding:17px;margin-top:24px}.seo-copy h2{font-size:19px!important}.seo-copy p,.seo-copy li{font-size:13px!important}}
+/* Assistant IA : interface légère, dans la palette du traducteur */
+.chat-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:18px}
+.chat-heading h1{margin:0 0 6px}.chat-heading p{margin:0;color:#667085}
+.chat-account{font-size:13px;color:#667085;padding-top:8px}
+.chat-shell{max-width:900px;margin:0 auto;background:#fff;border:1px solid #dfe6f1;border-radius:13px;overflow:hidden;box-shadow:0 5px 18px rgba(34,66,120,.045)}
+.chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid #e7ebf2;color:#526078;font-size:13px}
+.chat-messages{min-height:310px;max-height:55vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:13px;background:#fbfcfe}
+.chat-empty{margin:auto;max-width:560px;text-align:center;color:#758196;font-size:14px;line-height:1.7;padding:35px 15px}
+.chat-message{max-width:min(82%,700px);padding:12px 14px;border:1px solid #e0e6ef;border-radius:12px;background:#fff;color:#28364b;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message.user{align-self:flex-end;background:#edf3ff;border-color:#d5e2fb}
+.chat-message.assistant{align-self:flex-start}
+.chat-message small{display:block;margin-top:7px;color:#8490a1;font-size:11px}
+.chat-form{display:flex;align-items:flex-end;gap:10px;padding:14px;border-top:1px solid #e7ebf2;background:#fff}
+.chat-form textarea{flex:1;min-height:48px;max-height:150px;resize:vertical;border:1px solid #cfd8e6;border-radius:8px;padding:12px;font:14px/1.5 Arial;color:#26364d;outline:none}
+.chat-form textarea:focus{border-color:#8eabe0;box-shadow:0 0 0 3px rgba(36,87,173,.09)}
+.chat-form .btn{min-height:46px}.chat-footnote{margin:0;padding:0 16px 14px;color:#7a8493;font-size:12px;line-height:1.5}
+.chat-error{margin:0 14px 14px;padding:10px 12px;border:1px solid #f0c9c6;border-radius:7px;color:#a52820;background:#fff8f7;font-size:13px}
+.chat-message.pending{color:#758196;font-style:italic}
+@media(max-width:760px){.nav{flex-wrap:wrap;height:auto;min-height:42px}.nav #accountLink{font-size:11px;min-height:30px;padding:0 8px}.chat-heading{flex-direction:column}.chat-messages{max-height:60vh;padding:12px}.chat-message{max-width:94%}.chat-form{align-items:stretch;flex-direction:column}.chat-form .btn{width:100%}.chat-toolbar{padding:10px 12px}}
 </style></head><body>
-<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button></nav></header>
+<header class="topbar"><div class="brand"><img class="brand-logo" src="/logo.svg?v=4" alt="Logo AlgoConvertisseur" width="48" height="48"><span>AlgoConvertisseur</span></div><nav class="nav" aria-label="Navigation principale"><button class="active" data-page="translator">Traducteur</button><button data-page="examples">Exemples</button><button data-page="learn">Apprendre le C</button><button data-page="help">Aide</button><button data-page="chat">Assistant IA</button><a class="btn" id="accountLink" href="/connexion">Se connecter</a></nav></header>
 <main>
 <section id="translator" class="page active">
 <div class="notice">Un outil pour apprendre et gagner du temps : prends le temps de comprendre le code généré, ne te contente pas de le copier.</div>
@@ -283,6 +302,24 @@ footer{background:#fff!important;border-top:1px solid #e2e6ed!important;color:#7
   <p>Le code généré est une aide pour comprendre le lien entre un algorithme et un programme en C. Relis toujours le résultat, teste-le et assure-toi de comprendre les instructions avant de l’utiliser.</p>
   <p><strong>Langage disponible actuellement :</strong> C. La prise en charge d’autres langages de programmation et la conversion dans d’autres directions font partie des évolutions envisagées, mais ne sont pas encore proposées sur cette version.</p>
 </div>
+</section>
+<section id="chat" class="page content-page">
+  <div class="chat-heading">
+    <div><h1>Assistant IA</h1><p>Pose tes questions sur l’algorithmique, la logique et le langage C.</p></div>
+    <div class="chat-account" id="chatAccount">Vérification de la session…</div>
+  </div>
+  <div class="chat-shell">
+    <div class="chat-toolbar"><span id="chatCredits">10 crédits par jour</span><button class="btn" id="chatClear" type="button">Nouvelle conversation</button></div>
+    <div id="chatMessages" class="chat-messages" aria-live="polite">
+      <div class="chat-empty" id="chatWelcome">Bonjour ! Je peux t’aider à comprendre les algorithmes, les opérateurs logiques, les conditions, les boucles et le C. Pose-moi ta première question.</div>
+    </div>
+    <form id="chatForm" class="chat-form">
+      <textarea id="chatInput" rows="2" maxlength="4000" placeholder="Écris ta question… (Entrée pour envoyer, Maj + Entrée pour une nouvelle ligne)" aria-label="Ta question" required></textarea>
+      <button class="btn primary" id="chatSend" type="submit">Envoyer</button>
+    </form>
+    <p class="chat-footnote" id="chatFootnote">Connecte-toi avec ton compte et vérifie ton adresse e-mail pour utiliser l’assistant. 10 demandes gratuites par jour.</p>
+    <p class="chat-error" id="chatError" role="alert" hidden></p>
+  </div>
 </section>
 <section id="examples" class="page content-page"><div class="section-head"><div><h1>Exemples d’algorithmes</h1><p>Des exemples prêts à charger pour comprendre et pratiquer.</p></div><button class="btn primary" id="newExample">Créer mon exemple</button></div>
 <div id="customEditor" class="example-card hidden"><h2>Mon exemple personnalisé</h2><div class="field"><label for="customName">Nom de l’exemple</label><input id="customName" maxlength="70" placeholder="Ex. Calcul de moyenne"></div><div class="field"><label for="customCode">Algorithme</label><textarea id="customCode" placeholder="Algorithme MonExemple&#10;Début&#10;    Ecrire(&quot;Bonjour&quot;)&#10;Fin"></textarea><div class="custom-preview-wrap"><span class="custom-preview-title">Aperçu avec coloration syntaxique</span><pre id="customPreview" class="syntax-preview"></pre></div></div><div class="card-actions"><button class="btn primary" id="saveExample">Enregistrer</button><button class="btn" id="cancelExample">Annuler</button></div><p class="small-note">Tes exemples sont enregistrés dans ce navigateur. Ils restent disponibles après avoir quitté le site, mais ne sont pas synchronisés entre appareils.</p></div>
@@ -461,5 +498,167 @@ guideLightbox.addEventListener("click",event=>{if(event.target===guideLightbox)c
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightbox.classList.contains("open"))closeGuideImage()});
 
 renderBuiltins();renderCustom();renderHistory();algorithm.value=samples.parity.code;syncEditor();showCode("// Le code C apparaîtra ici.");
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",
+  authDomain: "algoconvertisseur-v2-e5930.firebaseapp.com",
+  projectId: "algoconvertisseur-v2-e5930",
+  storageBucket: "algoconvertisseur-v2-e5930.firebasestorage.app",
+  messagingSenderId: "858301682975",
+  appId: "1:858301682975:web:5040e85da3f32c4d838c2a",
+  measurementId: "G-8HTVFX2N0F"
+};
+const chatApp = initializeApp(firebaseConfig);
+const chatAuth = getAuth(chatApp);
+const chat$ = id => document.getElementById(id);
+const chatForm = chat$("chatForm");
+const chatInput = chat$("chatInput");
+const chatMessages = chat$("chatMessages");
+const chatSend = chat$("chatSend");
+const chatError = chat$("chatError");
+let chatUser = null;
+let conversation = [];
+let creditsRemaining = 10;
+let chatBusy = false;
+
+function chatNotice(message) {
+  chatError.textContent = message;
+  chatError.hidden = !message;
+}
+function renderChatMessage(role, content, provider = "") {
+  chat$("chatWelcome")?.remove();
+  const item = document.createElement("div");
+  item.className = "chat-message " + role;
+  item.textContent = content;
+  if (provider) {
+    const meta = document.createElement("small");
+    meta.textContent = "Réponse via " + provider;
+    item.append(meta);
+  }
+  chatMessages.append(item);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return item;
+}
+function updateCredits(value) {
+  creditsRemaining = Math.max(0, Number(value) || 0);
+  chat$("chatCredits").textContent = creditsRemaining + " crédit" + (creditsRemaining > 1 ? "s" : "") + " restant" + (creditsRemaining > 1 ? "s" : "") + " aujourd’hui";
+}
+async function chatApi(path, method = "POST", body = undefined) {
+  if (!chatUser) throw new Error("Connecte-toi pour utiliser l’assistant IA.");
+  const token = await chatUser.getIdToken();
+  const options = { method, headers: { Authorization: "Bearer " + token } };
+  if (body !== undefined) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.detail || "La demande n’a pas abouti.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+function setChatBusy(value) {
+  chatBusy = value;
+  chatSend.disabled = value || !chatUser || creditsRemaining <= 0;
+  chatInput.disabled = value || !chatUser || creditsRemaining <= 0;
+  chatSend.textContent = value ? "Réponse…" : "Envoyer";
+}
+async function refreshChatAccount(user) {
+  chatUser = user;
+  if (!user) {
+    chat$("chatAccount").textContent = "Non connecté";
+    chat$("chatFootnote").textContent = "Connecte-toi avec ton compte AlgoConvertisseur et vérifie ton adresse e-mail pour utiliser l’assistant.";
+    chat$("accountLink").textContent = "Se connecter";
+    chat$("accountLink").href = "/connexion?next=/";
+    chatNotice("La connexion est nécessaire pour envoyer une question.");
+    updateCredits(10);
+    setChatBusy(false);
+    return;
+  }
+  chat$("chatAccount").textContent = user.email || "Compte connecté";
+  chat$("accountLink").textContent = "Mon compte";
+  chat$("accountLink").href = "/connexion";
+  try {
+    const profile = await chatApi("/api/auth/me", "GET");
+    if (!profile.email_verified) {
+      chatNotice("Vérifie ton adresse e-mail avant d’utiliser l’assistant IA.");
+      chat$("chatFootnote").textContent = "La vérification de l’adresse e-mail est obligatoire pour accéder au chatbot.";
+      setChatBusy(false);
+      return;
+    }
+    chatNotice("");
+    chat$("chatFootnote").textContent = "10 demandes gratuites par jour. Une demande consomme un crédit, même si le système doit essayer plusieurs fournisseurs IA.";
+    chatSend.disabled = false;
+    chatInput.disabled = false;
+  } catch (error) {
+    chatNotice(error.message);
+    setChatBusy(false);
+  }
+}
+onAuthStateChanged(chatAuth, user => { refreshChatAccount(user); });
+
+chatForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const question = chatInput.value.trim();
+  if (!question || chatBusy) return;
+  if (!chatUser) {
+    chatNotice("Connecte-toi pour utiliser l’assistant IA.");
+    return;
+  }
+  if (creditsRemaining <= 0) {
+    chatNotice("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
+    return;
+  }
+  chatNotice("");
+  renderChatMessage("user", question);
+  conversation.push({ role: "user", content: question });
+  if (conversation.length > 20) conversation = conversation.slice(-20);
+  chatInput.value = "";
+  const pending = renderChatMessage("assistant pending", "Je réfléchis…");
+  setChatBusy(true);
+  try {
+    const data = await chatApi("/api/chat", "POST", { messages: conversation });
+    pending.remove();
+    conversation.push({ role: "assistant", content: data.answer });
+    if (conversation.length > 20) conversation = conversation.slice(-20);
+    renderChatMessage("assistant", data.answer, data.provider);
+    updateCredits(data.credits_remaining);
+  } catch (error) {
+    pending.remove();
+    if (error.status === 503) updateCredits(Math.max(0, creditsRemaining - 1));
+    renderChatMessage("assistant", error.message);
+    chatNotice(error.message);
+  } finally {
+    setChatBusy(false);
+  }
+});
+chatInput.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+chat$("chatClear").addEventListener("click", () => {
+  conversation = [];
+  chatMessages.replaceChildren();
+  const welcome = document.createElement("div");
+  welcome.id = "chatWelcome";
+  welcome.className = "chat-empty";
+  welcome.textContent = "Nouvelle conversation. Quelle notion veux-tu comprendre ?";
+  chatMessages.append(welcome);
+  chatNotice("");
+});
+document.querySelectorAll('.nav button[data-page="chat"]').forEach(button => {
+  button.addEventListener("click", () => {
+    if (!chatUser) chatNotice("Tu peux consulter cette page, mais connecte-toi pour envoyer une question.");
+  });
+});
 </script>
 </body></html>
