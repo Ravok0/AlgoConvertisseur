@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,6 +33,10 @@ settings = get_settings()
 
 class EmailRequest(BaseModel):
     email: EmailStr
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str = Field(min_length=2, max_length=60)
 
 
 def _claims_from_request(request: Request, *, require_verified: bool = True) -> dict:
@@ -121,6 +125,29 @@ def sync_account(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/me")
 def me(user: User = Depends(get_current_user)):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "display_name": user.display_name,
+        "role": user.role,
+        "email_verified": user.email_verified_at is not None,
+    }
+
+
+@router.put("/profile")
+@limiter.limit("10/minute")
+def update_profile(
+    request: Request,
+    data: ProfileUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    display_name = data.display_name.strip()
+    if len(display_name) < 2:
+        raise HTTPException(status_code=422, detail="Le nom doit contenir au moins 2 caractères.")
+    user.display_name = display_name
+    db.commit()
+    db.refresh(user)
     return {
         "id": user.id,
         "email": user.email,
