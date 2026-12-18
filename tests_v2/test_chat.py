@@ -105,3 +105,47 @@ def test_chat_rejects_assistant_as_last_message(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_chat_refunds_credit_when_all_ai_providers_fail(tmp_path, monkeypatch):
+    from v2_backend.ai_service import AIProviderError
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-refund.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="student@example.com", role="user", is_active=True
+    )
+
+    async def failed_reply(messages):
+        raise AIProviderError("No provider available")
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", failed_reply)
+    client = TestClient(app, client=("credit-refund-test", 50002))
+    payload = {"messages": [{"role": "user", "content": "Bonjour"}]}
+    try:
+        before = client.get("/api/chat/usage").json()
+        assert before["credits_remaining"] == 10
+
+        response = client.post("/api/chat", json=payload)
+        assert response.status_code == 503
+        assert "crédit a été conservé" in response.json()["detail"]
+
+        after = client.get("/api/chat/usage").json()
+        assert after["credits_used_today"] == 0
+        assert after["credits_remaining"] == 10
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
