@@ -376,7 +376,7 @@ $("verificationForm").addEventListener("submit", async event => {
   event.preventDefault();
   const user = auth.currentUser;
   const code = $("verificationCode").value.trim();
-  if (!user || !/^\\d{6}$/.test(code)) {
+  if (!user || !/^\d{6}$/.test(code)) {
     showMessage("Entre le code à 6 chiffres reçu par e-mail.");
     return;
   }
@@ -415,7 +415,7 @@ async function showAccountDashboard(user) {
   $("authPanel").hidden = true;
   $("accountDashboard").hidden = false;
   $("accountTitle").textContent = "Bonjour" + (user.displayName ? ", " + user.displayName.split(" ")[0] : "");
-  const avatarName = (user.displayName || user.email || "AC").trim().split(/\\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase();
+  const avatarName = (user.displayName || user.email || "AC").trim().split(/\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase();
   $("accountAvatar").textContent = avatarName || "AC";
   $("displayName").value = user.displayName || (user.email || "").split("@")[0];
   $("accountEmail").value = user.email || "";
@@ -518,8 +518,7 @@ onAuthStateChanged(auth, user => {
     $("accountDashboard").hidden = true;
     $("authPanel").hidden = false;
     if (user && !user.emailVerified && !$("message").textContent) {
-      showMessage("Ton adresse e-mail n’est pas encore vérifiée. Saisis le code reçu par e-mail ou demande un nouvel envoi.", "ok");
-      $("resend").hidden = false;
+      showVerificationForm("Ton adresse e-mail n’est pas encore vérifiée. Saisis le code reçu par e-mail ou demande un nouvel envoi.");
     }
   }
 });
