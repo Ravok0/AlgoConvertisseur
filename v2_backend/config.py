@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     session_secret: SecretStr | None = None
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
+    google_redirect_uri: str | None = None
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
