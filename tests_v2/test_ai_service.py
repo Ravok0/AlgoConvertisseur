@@ -80,7 +80,7 @@ def test_missing_openrouter_key_does_not_block_gemini_or_groq(monkeypatch):
     """OpenRouter remains optional while account creation is unavailable."""
     settings = SimpleNamespace(
         gemini_api_key=None,
-        groq_api_key=SecretStr("groq-secret"),
+        groq_api_key=SecretStr("  groq-secret \n"),
         openrouter_api_key=None,
         gemini_model="gemini-test",
         groq_model="groq-test",
@@ -149,7 +149,8 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     )
 
     assert answer == "Réponse de test."
-    assert captured["timeout"] == 25.0
+    assert captured["timeout"].connect == 10.0
+    assert captured["timeout"].read == 50.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
     assert captured["headers"] == {"x-goog-api-key": "test-secret"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
