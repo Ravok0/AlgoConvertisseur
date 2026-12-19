@@ -396,23 +396,18 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .answer-body li{margin:5px 0}
 .answer-body blockquote{margin:12px 0;padding:10px 14px;border-left:3px solid var(--blue);background:#f5f7fb;border-radius:0 10px 10px 0;color:var(--muted)}
 .answer-body strong{font-weight:700;color:var(--ink)}
+.answer-body h1,.answer-body h2,.answer-body h3,.answer-body h4{font-size:1.08em;font-weight:700}
+.answer-body table{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:14px;display:block;overflow-x:auto}
+.answer-body th,.answer-body td{padding:8px 10px;border:1px solid var(--line);text-align:left;vertical-align:top}
+.answer-body th{background:#f3f6fb;font-weight:700}
+.answer-body hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .answer-body code{font:13px/1.6 ui-monospace,Consolas,monospace;background:#edf1f8;border-radius:5px;padding:2px 5px}
 .answer-body pre{max-width:100%;overflow:auto;margin:14px 0;padding:15px 17px;border-radius:14px;background:#171b25;color:#f4f6fb}
 .answer-body pre code{padding:0;background:none;color:inherit;white-space:pre}
-#aiComposer .pill textarea{min-height:88px!important;max-height:180px}
-/* L'assistant utilise toute la hauteur disponible sans toucher aux autres pages. */
-#v-ai.on{min-height:calc(100vh - 92px)}
-#v-ai .aiwrap{height:calc(100vh - 110px);min-height:620px}
-#v-ai .ai{height:100%;min-height:0;justify-content:flex-start;padding:24px 32px 20px;gap:14px}
-#v-ai .ai .msgs{flex:1 1 auto;min-height:0;max-height:none;width:min(1120px,100%);overflow:auto}
-#v-ai #aiComposer{width:min(1120px,100%)!important;margin-top:auto}
-@media(max-width:860px){
-  body[data-view=ai] main{padding:6px 6px 88px}
-  #v-ai.on,#v-ai .aiwrap{height:calc(100dvh - 112px);min-height:540px}
-  #v-ai .ai{padding:54px 8px 10px;gap:8px}
-  #v-ai .ai .msgs{width:100%;padding:10px 6px}
-  #v-ai #aiComposer{width:100%!important}
-}
+#aiComposer .pill textarea{min-height:58px!important;max-height:150px}
+/* Zone de discussion : taille proche de l'ancienne, légèrement plus confortable. */
+.ai .msgs{max-height:44vh}
+@media(max-width:860px){.ai .msgs{max-height:46vh}}
 
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
@@ -588,20 +583,27 @@ $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);ope
 // assistant
 const mobile=()=>matchMedia("(max-width:860px)").matches;
 function appendInlineMarkdown(parent,text){
+ const value=String(text||"").replace(/\\([#|*_~\`>])/g,"$1");
  const pattern=/(\x60[^\x60]+?\x60|\*\*[^*]+?\*\*|__[^_]+?__|\*[^*]+?\*|_[^_]+?_)/g;
  let cursor=0,match;
- while((match=pattern.exec(text))){
-  if(match.index>cursor)parent.append(document.createTextNode(text.slice(cursor,match.index)));
+ while((match=pattern.exec(value))){
+  if(match.index>cursor)parent.append(document.createTextNode(value.slice(cursor,match.index)));
   const token=match[0],inlineCode=token.startsWith("\x60"),strong=token.startsWith("**")||token.startsWith("__");
   const inner=token.slice(inlineCode||!strong?1:2,inlineCode||!strong?-1:-2);
   const node=document.createElement(inlineCode?"code":strong?"strong":"em");
   node.textContent=inner;parent.append(node);cursor=pattern.lastIndex;
  }
- if(cursor<text.length)parent.append(document.createTextNode(text.slice(cursor)));
+ if(cursor<value.length)parent.append(document.createTextNode(value.slice(cursor)));
+}
+function markdownCells(line){
+ return line.trim().replace(/^\|/,"").replace(/\|$/,"").split(/(?<!\\)\|/).map(cell=>cell.trim().replace(/\\\|/g,"|"));
+}
+function isTableDivider(line){
+ return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 function renderChatMarkdown(container,source){
  container.replaceChildren();
- const lines=String(source||"").replace(/\r/g,"").split("\n");
+ const lines=String(source||"").replace(/\r/g,"").split("\n").map(line=>line.replace(/^\\(?=#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)/,""));
  let i=0;
  while(i<lines.length){
   const line=lines[i];
@@ -614,11 +616,22 @@ function renderChatMarkdown(container,source){
    if(language)node.className="language-"+language.replace(/[^a-z0-9_-]/gi,"");
    node.textContent=code.join("\n");pre.append(node);container.append(pre);continue;
   }
-  const heading=line.match(/^\s{0,3}(#{1,3})\s+(.+)$/);
-  if(heading){const h=document.createElement(heading[1].length===1?"h3":"h4");appendInlineMarkdown(h,heading[2]);container.append(h);i++;continue}
-  if(/^\s*[-*]\s+/.test(line)){
+  if(i+1<lines.length&&line.includes("|")&&isTableDivider(lines[i+1])){
+   const headers=markdownCells(line),table=document.createElement("table"),thead=document.createElement("thead"),tr=document.createElement("tr");
+   headers.forEach(cell=>{const th=document.createElement("th");appendInlineMarkdown(th,cell);tr.append(th)});
+   thead.append(tr);table.append(thead);const tbody=document.createElement("tbody");i+=2;
+   while(i<lines.length&&lines[i].includes("|")&&lines[i].trim()){
+    const cells=markdownCells(lines[i++]),row=document.createElement("tr");
+    headers.forEach((_,index)=>{const td=document.createElement("td");appendInlineMarkdown(td,cells[index]||"");row.append(td)});
+    tbody.append(row);
+   }
+   table.append(tbody);container.append(table);continue;
+  }
+  const heading=line.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
+  if(heading){const level=Math.min(4,heading[1].length);const h=document.createElement("h"+level);appendInlineMarkdown(h,heading[2]);container.append(h);i++;continue}
+  if(/^\s*[-*+]\s+/.test(line)){
    const list=document.createElement("ul");
-   while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\s*[-*]\s+/,""));list.append(li)}
+   while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\s*[-*+]\s+/,""));list.append(li)}
    container.append(list);continue;
   }
   if(/^\s*\d+[.)]\s+/.test(line)){
@@ -631,8 +644,9 @@ function renderChatMarkdown(container,source){
    while(i<lines.length&&/^\s*>\s?/.test(lines[i]))parts.push(lines[i++].replace(/^\s*>\s?/,""));
    appendInlineMarkdown(p,parts.join(" "));quote.append(p);container.append(quote);continue;
   }
+  if(/^\s*---+\s*$/.test(line)){container.append(document.createElement("hr"));i++;continue}
   const paragraph=[];
-  while(i<lines.length&&lines[i].trim()&&!/^\s*\x60{3}/.test(lines[i])&&!/^\s{0,3}#{1,3}\s+/.test(lines[i])&&!/^\s*[-*]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i])&&!/^\s*>\s?/.test(lines[i]))paragraph.push(lines[i++]);
+  while(i<lines.length&&lines[i].trim()&&!/^\s*\x60{3}/.test(lines[i])&&!/^\s{0,3}#{1,6}\s+/.test(lines[i])&&!/^\s*[-*+]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i])&&!/^\s*>\s?/.test(lines[i])&&!(i+1<lines.length&&lines[i].includes("|")&&isTableDivider(lines[i+1]))&&!/^\s*---+\s*$/.test(lines[i]))paragraph.push(lines[i++]);
   const p=document.createElement("p");appendInlineMarkdown(p,paragraph.join(" "));container.append(p);
  }
 }
