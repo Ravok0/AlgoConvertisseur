@@ -617,7 +617,7 @@ function isTableDivider(line){
  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 function highlightAlgoCode(source){
- const keywords=new Set(["algorithme","variables","variable","début","debut","fin","si","alors","sinon","finsi","pour","de","à","a","faire","finpour","tantque","fintantque","répéter","repeter","jusqu'à","jusqua","selon","cas","autrement","finselon","fonction","procédure","procedure","retourner","mod","div","et","ou","non","constante","constantes"]);
+ const keywords=new Set(["algorithme","variables","variable","début","debut","fin","si","alors","sinon","finsi","pour","de","à","faire","finpour","tantque","fintantque","répéter","repeter","jusqu'à","jusqua","selon","cas","autrement","finselon","fonction","procédure","procedure","retourner","mod","div","et","ou","non","constante","constantes"]);
  const types=new Set(["entier","réel","reel","chaîne","chaine","booléen","booleen","caractère","caractere","tableau","matrice"]);
  const builtins=new Set(["écrire","ecrire","lire","longueur","concatener","comparer","abs","racine","arrondir"]);
  const escapeHtml=value=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -628,7 +628,7 @@ function highlightAlgoCode(source){
   while((match=token.exec(line))){
    out+=escapeHtml(line.slice(last,match.index));
    const value=match[0],lower=value.toLocaleLowerCase("fr");
-   const cls=match[0].startsWith('"')||match[0].startsWith("'")?"algo-string":match[1]?"algo-comment":match[3]?"algo-number":keywords.has(lower)?"algo-keyword":types.has(lower)?"algo-type":builtins.has(lower)?"algo-builtin":"algo-variable";
+   const cls=match[0].startsWith('"')||match[0].startsWith("'")?"algo-string":match[2]?"algo-comment":match[4]?"algo-number":keywords.has(lower)?"algo-keyword":types.has(lower)?"algo-type":builtins.has(lower)?"algo-builtin":"algo-variable";
    out+='<span class="'+cls+'">'+escapeHtml(value)+'</span>';last=token.lastIndex;
   }
   return out+escapeHtml(line.slice(last));
