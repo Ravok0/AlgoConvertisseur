@@ -608,51 +608,52 @@ $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);ope
 // assistant
 const mobile=()=>matchMedia("(max-width:860px)").matches;
 function appendInlineMarkdown(parent,text){
- const pattern=/(`[^`]+?`|\\*\\*[^*]+?\\*\\*|__[^_]+?__|\\*[^*]+?\\*|_[^_]+?_)/g;
+ const pattern=/(\x60[^\x60]+?\x60|\*\*[^*]+?\*\*|__[^_]+?__|\*[^*]+?\*|_[^_]+?_)/g;
  let cursor=0,match;
  while((match=pattern.exec(text))){
   if(match.index>cursor)parent.append(document.createTextNode(text.slice(cursor,match.index)));
-  const token=match[0],inner=token.slice(token.startsWith("`")?1:2,token.startsWith("`")?-1:-2);
-  const node=document.createElement(token.startsWith("`")?"code":token.startsWith("**")||token.startsWith("__")?"strong":"em");
+  const token=match[0],inlineCode=token.startsWith("\x60"),strong=token.startsWith("**")||token.startsWith("__");
+  const inner=token.slice(inlineCode||!strong?1:2,inlineCode||!strong?-1:-2);
+  const node=document.createElement(inlineCode?"code":strong?"strong":"em");
   node.textContent=inner;parent.append(node);cursor=pattern.lastIndex;
  }
  if(cursor<text.length)parent.append(document.createTextNode(text.slice(cursor)));
 }
 function renderChatMarkdown(container,source){
  container.replaceChildren();
- const lines=String(source||"").replace(/\\r/g,"").split("\\n");
+ const lines=String(source||"").replace(/\r/g,"").split("\n");
  let i=0;
  while(i<lines.length){
   const line=lines[i];
   if(!line.trim()){i++;continue}
-  if(/^\\s*```/.test(line)){
+  if(/^\s*\x60{3}/.test(line)){
    const language=line.trim().slice(3).trim();i++;const code=[];
-   while(i<lines.length&&!/^\\s*```/.test(lines[i]))code.push(lines[i++]);
+   while(i<lines.length&&!/^\s*\x60{3}/.test(lines[i]))code.push(lines[i++]);
    if(i<lines.length)i++;
    const pre=document.createElement("pre"),node=document.createElement("code");
    if(language)node.className="language-"+language.replace(/[^a-z0-9_-]/gi,"");
-   node.textContent=code.join("\\n");pre.append(node);container.append(pre);continue;
+   node.textContent=code.join("\n");pre.append(node);container.append(pre);continue;
   }
-  const heading=line.match(/^\\s{0,3}(#{1,3})\\s+(.+)$/);
+  const heading=line.match(/^\s{0,3}(#{1,3})\s+(.+)$/);
   if(heading){const h=document.createElement(heading[1].length===1?"h3":"h4");appendInlineMarkdown(h,heading[2]);container.append(h);i++;continue}
-  if(/^\\s*[-*]\\s+/.test(line)){
+  if(/^\s*[-*]\s+/.test(line)){
    const list=document.createElement("ul");
-   while(i<lines.length&&/^\\s*[-*]\\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\\s*[-*]\\s+/,""));list.append(li)}
+   while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\s*[-*]\s+/,""));list.append(li)}
    container.append(list);continue;
   }
-  if(/^\\s*\\d+[.)]\\s+/.test(line)){
+  if(/^\s*\d+[.)]\s+/.test(line)){
    const list=document.createElement("ol");
-   while(i<lines.length&&/^\\s*\\d+[.)]\\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\\s*\\d+[.)]\\s+/,""));list.append(li)}
+   while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){const li=document.createElement("li");appendInlineMarkdown(li,lines[i++].replace(/^\s*\d+[.)]\s+/,""));list.append(li)}
    container.append(list);continue;
   }
   const paragraph=[];
-  while(i<lines.length&&lines[i].trim()&&!/^\\s*```/.test(lines[i])&&!/^\\s{0,3}#{1,3}\\s+/.test(lines[i])&&!/^\\s*[-*]\\s+/.test(lines[i])&&!/^\\s*\\d+[.)]\\s+/.test(lines[i]))paragraph.push(lines[i++]);
+  while(i<lines.length&&lines[i].trim()&&!/^\s*\x60{3}/.test(lines[i])&&!/^\s{0,3}#{1,3}\s+/.test(lines[i])&&!/^\s*[-*]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i]))paragraph.push(lines[i++]);
   const p=document.createElement("p");appendInlineMarkdown(p,paragraph.join(" "));container.append(p);
  }
 }
 async function encodeChatAttachment(file){
  let upload=file;
- if(file.type==="image/svg+xml"||/\\.svg$/i.test(file.name)){
+ if(file.type==="image/svg+xml"||/\.svg$/i.test(file.name)){
   if(!window.createImageBitmap)throw new Error("Ce navigateur ne peut pas convertir ce SVG. Enregistre-le en PNG puis réessaie.");
   const bitmap=await createImageBitmap(file);
   const scale=Math.min(1,2048/Math.max(bitmap.width,bitmap.height));
@@ -663,12 +664,12 @@ async function encodeChatAttachment(file){
   bitmap.close?.();
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
   if(!blob)throw new Error("Impossible de convertir le SVG en image.");
-  upload=new File([blob],file.name.replace(/\\.svg$/i,"")+".png",{type:"image/png"});
+  upload=new File([blob],file.name.replace(/\.svg$/i,"")+".png",{type:"image/png"});
  }
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(upload)});
  return {name:upload.name,mime_type:upload.type||"application/octet-stream",data};
 }
-function msg(host,t,c,extra,attachments=[]){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));attachments.filter(f=>(f.type&&f.type.startsWith("image/"))||/\\.(jpe?g|jfif|png|webp|gif|svg)$/i.test(f.name)).forEach(file=>{const preview=el("img","attachment-preview");preview.src=URL.createObjectURL(file);preview.alt="Photo envoyée : "+file.name;preview.loading="eager";m.append(preview)});host.append(m);host.scrollTop=host.scrollHeight;return m}
+function msg(host,t,c,extra,attachments=[]){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));attachments.filter(f=>(f.type&&f.type.startsWith("image/"))||/\.(jpe?g|jfif|png|webp|gif|svg)$/i.test(f.name)).forEach(file=>{const preview=el("img","attachment-preview");preview.src=URL.createObjectURL(file);preview.alt="Photo envoyée : "+file.name;preview.loading="eager";m.append(preview)});host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
  const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
