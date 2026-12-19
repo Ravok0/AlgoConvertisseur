@@ -165,7 +165,7 @@ body.no-anim *{animation:none!important;transition:none!important}
 .compose{position:relative;display:flex;flex-direction:column;gap:6px}.compose textarea{width:100%}
 .cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sp1{flex:1}.attachment-list{display:flex;gap:6px;flex-wrap:wrap}.attachment-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 9px;border-radius:10px;background:#f0f4fb;color:var(--ink);font-size:12px}.attachment-chip button{border:0;background:none;color:#65728a;font-size:17px;cursor:pointer}.attachment-list:empty{display:none}
 .cbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s,background .2s}.cbtn:hover{background:#eef2ff;transform:scale(1.06)}.cbtn:active{transform:scale(.94)}
-.cbtn.cam{display:none}.cbtn.go{background:var(--blue);border-color:var(--blue);color:#fff}
+.cbtn.cam{display:inline-flex}.cbtn.go{background:var(--blue);border-color:var(--blue);color:#fff}
 .tray{display:flex;gap:6px;flex-wrap:wrap}.tray:empty{display:none}.fchip{display:inline-flex;align-items:center;gap:4px;background:#e6efff;color:#1747b5;border-radius:14px;padding:3px 4px 3px 12px;font-size:13px;animation:up .25s both}.fchip button{width:24px;height:24px;border:0;border-radius:50%;background:none;font-size:16px}
 .pmenu{position:absolute;left:12px;bottom:64px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 40px rgba(30,40,70,.18);padding:6px;z-index:6;animation:up .2s both}
 .pmenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;border-radius:12px;font-size:15px;white-space:nowrap}.pmenu button:hover{background:#f1f4fb}
@@ -401,35 +401,44 @@ function msg(host,t,c,extra){const m=el("div","m "+c,t);if(extra)m.append(el("sm
 function composer(host,msgs,full){
  host.className="compose";
  const ta=el("textarea");ta.placeholder="Pose une question ou joins une fiche / photo…";ta.setAttribute("aria-label","Ta question");
- const bar=el("div","cbar"),snd=el("button","cbtn go");snd.type="button";snd.setAttribute("aria-label","Envoyer");snd.innerHTML='<svg class="i"><use href="#i-send"/></svg>';
+ const bar=el("div","cbar"),plus=el("button","cbtn"),camera=el("button","cbtn cam"),snd=el("button","cbtn go");snd.type=plus.type=camera.type="button";
+ plus.setAttribute("aria-label","Ajouter une photo ou un fichier");plus.title="Ajouter une photo ou un fichier";plus.innerHTML='<svg class="i"><use href="#i-plus"/></svg>';
+ camera.setAttribute("aria-label","Prendre une photo");camera.title="Prendre une photo";camera.innerHTML='<svg class="i"><use href="#i-camera"/></svg>';
+ snd.setAttribute("aria-label","Envoyer");snd.innerHTML='<svg class="i"><use href="#i-send"/></svg>';
  const picker=el("input");picker.type="file";picker.accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.algo,.docx,image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";picker.multiple=true;picker.hidden=true;
- const attach=el("button","chip","Joindre un fichier");attach.type="button";attach.onclick=()=>picker.click();
+ const cameraPicker=el("input");cameraPicker.type="file";cameraPicker.accept="image/*";cameraPicker.setAttribute("capture","environment");cameraPicker.hidden=true;
  const selected=[];const fileList=el("div","attachment-list");fileList.setAttribute("aria-live","polite");
- function renderFiles(){fileList.replaceChildren();selected.forEach((file,index)=>{const item=el("span","attachment-chip",file.name);const remove=el("button","", "×");remove.type="button";remove.setAttribute("aria-label","Retirer "+file.name);remove.onclick=()=>{selected.splice(index,1);renderFiles()};item.append(remove);fileList.append(item)});attach.textContent=selected.length?"Ajouter ("+selected.length+"/3)":"Joindre un fichier"}
- picker.onchange=async()=>{
-  const incoming=Array.from(picker.files||[]);picker.value="";
-  if(selected.length+incoming.length>3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");return}
-  for(const file of incoming){
+ plus.onclick=()=>picker.click();camera.onclick=()=>cameraPicker.click();
+ function renderFiles(){fileList.replaceChildren();selected.forEach((file,index)=>{const item=el("span","attachment-chip",file.name);const remove=el("button","","×");remove.type="button";remove.setAttribute("aria-label","Retirer "+file.name);remove.onclick=()=>{selected.splice(index,1);renderFiles()};item.append(remove);fileList.append(item)})}
+ async function addFiles(fileCollection){
+  for(const file of Array.from(fileCollection||[])){
+   if(selected.length>=3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");break}
    if(file.size===0||file.size>4*1024*1024){msg(msgs,file.name+" dépasse la limite de 4 Mo ou est vide.","a");continue}
-   if(selected.some(x=>x.name===file.name)){continue}
-   try{const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});selected.push({name:file.name,mime_type:file.type||"application/octet-stream",data:String(dataUrl).split(",")[1]})}
-   catch(error){msg(msgs,"Impossible de lire "+file.name+".","a")}
+   if(selected.some(x=>x.name===file.name))continue;
+   try{
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
+    const entry={name:file.name,mime_type:file.type||"application/octet-stream",data:String(dataUrl).split(",")[1]};
+    const total=selected.reduce((n,x)=>n+x.data.length*0.75,0)+entry.data.length*0.75;
+    if(total>8*1024*1024){msg(msgs,"La taille totale des fichiers ne doit pas dépasser 8 Mo.","a");continue}
+    selected.push(entry);
+   }catch(error){msg(msgs,"Impossible de lire "+file.name+".","a")}
   }
-  if(selected.length>0&&selected.reduce((n,x)=>n+(x.data.length*0.75),0)>8*1024*1024){selected.pop();msg(msgs,"La taille totale des fichiers ne doit pas dépasser 8 Mo.","a")}
   renderFiles();
- };
+ }
+ picker.onchange=()=>{addFiles(picker.files);picker.value=""};
+ cameraPicker.onchange=()=>{addFiles(cameraPicker.files);cameraPicker.value=""};
  if(full)[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;ta.focus()};bar.append(c)});
- bar.append(attach,picker,el("span","sp1"),snd);host.append(ta,fileList,bar);
+ bar.append(plus,camera,picker,cameraPicker,el("span","sp1"),snd);host.append(ta,fileList,bar);
  let busy=false;
  async function send(){
   const value=ta.value.trim();if((!value&&!selected.length)||busy)return;
   if(typeof window.acSendAI!=="function"){msg(msgs,"L’assistant se prépare. Réessaie dans un instant.","a");return}
-  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;attach.disabled=true;
+  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;plus.disabled=true;camera.disabled=true;
   const prompt=value||"Analyse les fichiers joints et explique-moi leur contenu.";
   msg(msgs,prompt+(selected.length?" · "+selected.length+" fichier(s) joint(s)":""),"u");const pending=msg(msgs,selected.length?"J’analyse tes fichiers…":"Je réfléchis…","a");
   try{const result=await window.acSendAI(prompt,selected.slice());pending.textContent=result.answer;if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderFiles()}
   catch(error){pending.textContent=error.message||"La demande n’a pas abouti.";if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
-  finally{busy=false;ta.disabled=false;snd.disabled=false;attach.disabled=false;ta.focus()}
+  finally{busy=false;ta.disabled=false;snd.disabled=false;plus.disabled=false;camera.disabled=false;ta.focus()}
  }
  snd.onclick=send;ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 }
