@@ -456,6 +456,21 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
  #v-home .orbit .mini pre{font-size:clamp(10px,2.8vw,12px);line-height:1.55;overflow-wrap:anywhere}
  #v-home .orbit .bub{width:48px;height:48px;font-size:16px}
 }
+
+/* Accueil responsive : le cercle reste visible et le code est toujours centré */
+.hero .orbit{display:grid;place-items:center}
+.hero .orbit .mini{left:50%;top:50%;transform:translate(-50%,-50%);z-index:3}
+.hero .orbit .ring{inset:6%;border:1.5px dashed #8eafe4;border-radius:50%}
+@media(max-width:860px){
+ .hero{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:18px;min-height:0;padding:28px 18px 30px;overflow:hidden}
+ .hero .txt{width:100%;max-width:none}
+ .hero .txt p{font-size:16px}
+ .hero .orbit{position:relative;inset:auto;right:auto;top:auto;transform:none;width:min(78vw,340px);max-width:100%;aspect-ratio:1;margin:0 auto;display:grid;place-items:center;flex:none}
+ .hero .orbit .ring{inset:5%;display:block}
+ .hero .orbit .mini{position:absolute;left:50%;top:50%;width:72%;max-width:280px;padding:12px;transform:translate(-50%,-50%);border-radius:18px}
+ .hero .orbit .mini pre{font-size:clamp(10px,2.8vw,12px);line-height:1.55;overflow-wrap:anywhere}
+ .hero .orbit .bub{width:48px;height:48px;font-size:16px}
+}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
