@@ -397,6 +397,39 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 #imageZoom button{position:absolute;right:22px;top:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#17243b;font-size:25px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){#v-ex .card,#v-help .card{animation:none}#v-ex .card:before,#v-help .card:before,#v-ex .card pre.cc,#v-help .shot img{transition:none}}
 @media(max-width:560px){.custom-example-panel{padding:20px 16px}.custom-example-actions{flex-direction:column-reverse}.custom-example-actions .btn{width:100%;justify-content:center}}
+
+/* Correctifs finaux des références visuelles */
+#login .glass{width:min(590px,92vw);padding:48px 48px 36px;border-radius:30px}
+#login .glass h2{font-size:clamp(28px,3vw,38px);margin-bottom:26px}
+#login .fld{min-height:58px;margin-bottom:22px}
+#login .fld input{min-height:54px;font-size:18px}
+#login .row{font-size:16px;margin:0 0 24px}
+#login .full{min-height:58px;font-size:17px}
+#login .google{min-height:58px;font-size:17px}
+#login .or{margin:22px 0;font-size:15px}
+#login .glass>p:last-child{font-size:16px!important;margin-top:24px!important}
+#v-ai .aiwrap{width:100%;min-height:calc(100dvh - 82px)}
+#v-ai .ai{width:100%;height:calc(100dvh - 82px);min-height:640px}
+#v-ai .msgs{max-width:1320px;padding-left:clamp(24px,6vw,88px);padding-right:clamp(24px,6vw,88px)}
+#v-ai .m.a .answer-body{max-width:1120px}
+#v-ai .m.a pre{display:block;width:min(100%,960px);max-width:960px;margin:18px auto!important;text-align:left;background:#f5f7fb!important;color:#263246!important;border:1px solid #e1e7f0!important;border-radius:16px;padding:48px 22px 20px!important;box-shadow:0 6px 22px rgba(31,48,78,.07)!important}
+#v-ai .m.a pre code{display:block;width:100%;color:#263246!important;background:transparent!important;white-space:pre;overflow-x:auto}
+#v-ai .m.a pre code .k{color:#2457ad!important}
+#v-ai .m.a pre code .s{color:#16804a!important}
+#v-ai .m.a pre code .n{color:#a65b08!important}
+#v-ai .m.a pre code .t{color:#8750a5!important}
+#v-ai .code-lang{color:#64748b!important}
+#v-ai .code-copy{background:#fff!important;color:#2457ad!important;border:1px solid #d8e2f0!important}
+.chat-history-top{min-height:54px;background:#f8faff;border-bottom:1px solid #e6ebf3}
+.chat-history-top .history-label{color:#2457ad}
+@media(max-width:860px){
+ #login .glass{width:min(590px,calc(100vw - 32px));padding:42px 26px 30px}
+ #v-ai .aiwrap{min-height:100dvh}
+ #v-ai .ai{width:100%;height:100dvh;min-height:100dvh}
+ #v-ai .msgs{max-width:100%;padding:18px 16px 22px}
+ #v-ai .m.a .answer-body{max-width:100%}
+ #v-ai .m.a pre{width:100%;max-width:100%;margin:16px auto!important;padding:46px 14px 16px!important}
+}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
