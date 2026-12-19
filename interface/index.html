@@ -297,7 +297,7 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .m.a p{margin:0 0 12px}.m.a h1,.m.a h2,.m.a h3{line-height:1.3;margin:18px 0 9px;color:#202633}.m.a h1{font-size:23px}.m.a h2{font-size:20px}.m.a h3{font-size:17px}
 .m.a ul,.m.a ol{padding-left:24px;margin:8px 0 14px}.m.a li{margin:4px 0}
 .m.a blockquote{border-left:3px solid #8da9dd;margin:10px 0;padding:4px 12px;color:#596579}
-.m.a pre{position:relative;overflow:auto;background:#151b28;color:#e8edf7;padding:16px;border-radius:14px;margin:12px 0;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre}
+.m.a pre{position:relative;overflow:auto;background:#151b28;color:#e8edf7;padding:16px;border-radius:14px;margin:12px 0;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre}.m.a pre{padding-top:42px}.code-lang{position:absolute;left:16px;top:11px;color:#aebbd0;font:600 11px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}.m.a pre code{display:block;min-width:max-content}.m.a .answer-body h1,.m.a .answer-body h2,.m.a .answer-body h3{color:var(--ink);line-height:1.3;margin:18px 0 8px}.m.a .answer-body p{margin:8px 0;line-height:1.7}.m.a .answer-body ul,.m.a .answer-body ol{padding-left:24px;margin:8px 0}
 .m.a code.inline{background:#eef1f6;color:#26344b;border-radius:5px;padding:2px 5px;font: .9em ui-monospace,Consolas,monospace}
 .m.a pre code{font:inherit}.code-copy{position:absolute;right:8px;top:8px;border:1px solid #536078;border-radius:8px;padding:4px 8px;background:#273248;color:#fff;font-size:11px}
 .msg-files{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}.msg-image{width:min(220px,45vw);max-height:220px;object-fit:cover;border-radius:14px;border:1px solid #dce1e9}.msg-file{display:flex;align-items:center;gap:10px;max-width:260px;padding:10px 12px;border:1px solid #dce1e9;border-radius:13px;background:#fff;color:#273246;font-size:13px}.msg-file .i{color:#5273b7;flex:none}.msg-file span{overflow-wrap:anywhere}
@@ -475,11 +475,11 @@ function appendInline(parent,text){
  if(last<text.length)parent.append(document.createTextNode(text.slice(last)));
 }
 function renderRichText(parent,text){
- const lines=String(text||"").replace(/\r/g,"").split("\n");let paragraph=[],list=null,code=false,codeLines=[];
+ const lines=String(text||"").replace(/\r/g,"").split("\n");let paragraph=[],list=null,code=false,codeLines=[],codeLanguage="";
  const flush=()=>{if(paragraph.length){const p=el("p");appendInline(p,paragraph.join(" "));parent.append(p);paragraph=[]}};
  const endList=()=>{if(list){parent.append(list);list=null}};
  for(const line of lines){
-  if(line.length>=3&&line.charCodeAt(0)===96&&line.charCodeAt(1)===96&&line.charCodeAt(2)===96){flush();endList();if(code){const pre=el("pre"),c=el("code","",codeLines.join("\n"));pre.append(c);const copy=el("button","code-copy","Copier");copy.onclick=async()=>{try{await navigator.clipboard.writeText(codeLines.join("\n"));copy.textContent="Copié"}catch(e){copy.textContent="Échec"}};pre.append(copy);parent.append(pre);code=false;codeLines=[]}else{code=true;codeLines=[]}continue}
+  if(line.trim().startsWith("```")){flush();endList();if(code){const source=codeLines.join("\n"),pre=el("pre"),label=el("span","code-lang",codeLanguage||"Code"),node=el("code","");node.className=codeLanguage?"language-"+codeLanguage:"";node.innerHTML=/^(algo|algorithm|pseudo-code)$/i.test(codeLanguage)?hl(source,false):/^(c|h|cpp|c\+\+)$/i.test(codeLanguage)?hl(source,true):esc(source);pre.append(label,node);const copy=el("button","code-copy","Copier");copy.onclick=async()=>{try{await navigator.clipboard.writeText(source);copy.textContent="Copié"}catch(e){copy.textContent="Échec"}};pre.append(copy);parent.append(pre);code=false;codeLines=[];codeLanguage=""}else{code=true;codeLines=[];codeLanguage=line.trim().slice(3).trim().split(/\s+/)[0].toLowerCase()}continue}
   if(code){codeLines.push(line);continue}
   if(!line.trim()){flush();endList();continue}
   const h=line.match(/^(#{1,3})\s+(.+)$/);if(h){flush();endList();const node=el("h"+h[1].length);appendInline(node,h[2]);parent.append(node);continue}
@@ -487,7 +487,7 @@ function renderRichText(parent,text){
   if(/^>\s?/.test(line)){flush();endList();const q=el("blockquote");appendInline(q,line.replace(/^>\s?/,""));parent.append(q);continue}
   endList();paragraph.push(line.trim());
  }
- if(code){const pre=el("pre","",codeLines.join("\n"));parent.append(pre)}
+ if(code){const source=codeLines.join("\n"),pre=el("pre"),label=el("span","code-lang",codeLanguage||"Code"),node=el("code","");node.innerHTML=/^(algo|algorithm|pseudo-code)$/i.test(codeLanguage)?hl(source,false):/^(c|h|cpp|c\+\+)$/i.test(codeLanguage)?hl(source,true):esc(source);pre.append(label,node);parent.append(pre)}
  flush();endList();
 }
 let chatSessions=[];let activeChatId=null;
