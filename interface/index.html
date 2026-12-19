@@ -277,6 +277,69 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
  .ai{padding:68px 32px 28px}
 }
 .cmain h3{text-wrap:balance}
+
+/* ===== Assistant conversation mobile-first ===== */
+#v-ai{min-height:calc(100dvh - 28px)}
+#v-ai .aiwrap{min-height:calc(100dvh - 110px);display:block;position:relative}
+#v-ai .ai{height:calc(100dvh - 110px);min-height:560px;position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;text-align:left;overflow:hidden;background:#fff;border:1px solid #e5e7eb;border-radius:24px}
+.aihead{height:66px;flex:none;display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid #eceef2;background:#fff;z-index:2}
+.icon-btn{width:42px;height:42px;flex:none;border:1px solid #e5e7eb;border-radius:50%;background:#fff;display:grid;place-items:center;color:#252a33}
+.aititle{display:flex;flex-direction:column;min-width:0;flex:1}.aititle strong{font-size:16px;color:#202633}.aititle small{font-size:12px;color:#7b8493}
+#aiAccountStatus{font-size:11px;color:#718096;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.aiwelcome{flex:1;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 20px;color:#202633}
+.aiwelcome h2{font-size:clamp(24px,4vw,34px);margin:14px 0 6px}.aiwelcome p{max-width:440px;color:#788293;margin:0}
+.welcome-orb{width:54px;height:54px;border-radius:18px;background:#edf3ff;color:#2861c7;display:grid;place-items:center}.welcome-orb .i{width:28px;height:28px}
+.msgs{width:100%;max-width:900px;margin:0 auto;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:20px clamp(14px,4vw,42px) 24px;scroll-behavior:smooth}
+.m{max-width:min(82%,720px);width:fit-content;padding:13px 16px;border-radius:20px;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.65;animation:up .2s both}
+.m.u{align-self:flex-end;background:#eef2f8;color:#202633;border-bottom-right-radius:6px}
+.m.a{align-self:flex-start;background:transparent;color:#252a33;padding:4px 2px;max-width:100%;width:100%}
+.m.a .answer-body{max-width:760px}
+.m.a p{margin:0 0 12px}.m.a h1,.m.a h2,.m.a h3{line-height:1.3;margin:18px 0 9px;color:#202633}.m.a h1{font-size:23px}.m.a h2{font-size:20px}.m.a h3{font-size:17px}
+.m.a ul,.m.a ol{padding-left:24px;margin:8px 0 14px}.m.a li{margin:4px 0}
+.m.a blockquote{border-left:3px solid #8da9dd;margin:10px 0;padding:4px 12px;color:#596579}
+.m.a pre{position:relative;overflow:auto;background:#151b28;color:#e8edf7;padding:16px;border-radius:14px;margin:12px 0;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre}
+.m.a code.inline{background:#eef1f6;color:#26344b;border-radius:5px;padding:2px 5px;font: .9em ui-monospace,Consolas,monospace}
+.m.a pre code{font:inherit}.code-copy{position:absolute;right:8px;top:8px;border:1px solid #536078;border-radius:8px;padding:4px 8px;background:#273248;color:#fff;font-size:11px}
+.msg-files{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}.msg-image{width:min(220px,45vw);max-height:220px;object-fit:cover;border-radius:14px;border:1px solid #dce1e9}.msg-file{display:flex;align-items:center;gap:10px;max-width:260px;padding:10px 12px;border:1px solid #dce1e9;border-radius:13px;background:#fff;color:#273246;font-size:13px}.msg-file .i{color:#5273b7;flex:none}.msg-file span{overflow-wrap:anywhere}
+#aiComposer{flex:none;width:100%;padding:10px clamp(12px,4vw,42px) max(14px,env(safe-area-inset-bottom));background:#fff}
+#aiComposer .compose{width:100%;max-width:900px;margin:0 auto;border:1px solid #dfe3e9;border-radius:25px;padding:10px 12px;box-shadow:0 5px 24px rgba(22,34,55,.08);gap:8px}
+#aiComposer .compose textarea{min-height:42px;max-height:150px;resize:none;padding:8px 4px;font-size:16px;line-height:1.45}
+#aiComposer .cbar{gap:8px;flex-wrap:nowrap}
+#aiComposer .cbtn{width:42px;height:42px;border:0;background:#f0f2f5;color:#28313e}
+#aiComposer .cbtn.go{background:#2868d8;color:#fff}
+#aiComposer .cbtn.cam{display:none}
+#aiComposer .sp1{flex:1}
+.attach-preview{display:flex;gap:9px;flex-wrap:wrap;padding:2px 0}
+.attach-preview:empty{display:none}
+.attach-preview-card{position:relative;width:92px;height:92px;border:1px solid #e1e5eb;border-radius:13px;overflow:hidden;background:#f4f6fa;display:flex;align-items:center;justify-content:center}
+.attach-preview-card img{width:100%;height:100%;object-fit:cover}
+.attach-preview-card .doc-preview{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px;text-align:center;font-size:10px;color:#49566a;overflow-wrap:anywhere}
+.attach-preview-card .doc-preview .i{width:25px;height:25px;color:#4770b9}
+.attach-remove{position:absolute;right:4px;top:4px;width:23px;height:23px;border:0;border-radius:50%;background:#202633d9;color:#fff;font-size:16px;line-height:1}
+.plus-menu{position:absolute;left:8px;bottom:72px;z-index:12;width:min(260px,calc(100vw - 48px));padding:8px;background:#fff;border:1px solid #e4e7ed;border-radius:20px;box-shadow:0 18px 48px rgba(22,30,45,.2)}
+.plus-menu button{display:flex;align-items:center;gap:13px;width:100%;min-height:54px;border:0;border-radius:13px;background:#fff;padding:7px 12px;text-align:left;color:#252c37;font-weight:550}
+.plus-menu button:hover{background:#f2f5fa}.plus-menu .menu-ico{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#f0f2f5}
+#v-ai .aside{border-radius:0;background:#f7f7f8;border:0;position:absolute;z-index:80;top:0;bottom:0;left:0;width:min(310px,86vw);transform:translateX(-110%);transition:transform .25s;box-shadow:0 16px 50px #0002;overflow:auto}
+#v-ai .aside.open{transform:translateX(0)}
+#v-ai #aiBack{display:none}#v-ai #aiBack.on{display:block;position:absolute;inset:0;z-index:75;background:#10182866}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 18px}.drawer-head strong{font-size:19px}
+.new-chat-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 14px;border:1px solid #e1e5eb;border-radius:14px;background:#fff;text-align:left;font-weight:650}
+.chat-history{display:flex;flex-direction:column;gap:5px}.history-item{width:100%;padding:11px 12px;border:0;border-radius:11px;background:transparent;text-align:left;color:#384152;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history-item.active,.history-item:hover{background:#e9edf4}
+@media(max-width:860px){
+ body[data-view=ai] #side{display:none}
+ body[data-view=ai] main{padding:0;height:100dvh;min-height:100dvh}
+ body[data-view=ai] #v-ai{min-height:100dvh}
+ #v-ai .aiwrap{min-height:100dvh}
+ #v-ai .ai{height:100dvh;min-height:100dvh;border:0;border-radius:0}
+ .aihead{height:64px;padding:0 12px}
+ .msgs{padding:16px 16px 20px;gap:18px}
+ .m{max-width:88%}
+ #aiComposer{padding:8px 12px max(12px,env(safe-area-inset-bottom))}
+ #aiComposer .compose{border-radius:28px;padding:8px 10px}
+ #aiAccountStatus{max-width:94px}
+ .aiwelcome{padding:18px}
+}
+@media(min-width:861px){#v-ai .aiwrap{overflow:hidden;border-radius:24px}#v-ai .ai{height:calc(100vh - 110px)}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -300,7 +363,7 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7h6l2 3h10v9H3z"/></symbol>
 <symbol id="logo" viewBox="0 0 64 64"><g font-family="Didot,'Bodoni MT','Playfair Display',Georgia,serif" fill="currentColor"><text x="3" y="52" font-size="60">C</text><text x="20" y="52" font-size="44" font-weight="700" fill="#2f6bff" style="mix-blend-mode:multiply">A</text></g></symbol>
-<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C6 4 9 4 12 6c3-2 6-2 9-.5V19c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5z"/><path d="M12 6v13.5"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></symbol><symbol id="i-life" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></symbol><symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9 5l1.5 2M15 5l-1.5 2M4 12h4M16 12h4M4 18l4-2M20 18l-4-2"/></symbol><symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.5 1 .5 1.6V16h6v-.5c0-.6 0-1.2.5-1.6A6 6 0 0 0 12 3z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol><symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.5A8 8 0 1 1 21 12z"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol></defs></svg><nav id="side" aria-label="Menu principal"><div class="brand"><svg><use href="#logo"/></svg><span>Algo<br>Convertisseur</span><button class="coll" id="collapse" aria-label="Agrandir ou réduire le menu"><svg class="i"><use href="#i-back"/></svg></button></div><small class="sec">MENU</small><button class="nav on" data-go="home" data-tip="Accueil"><svg class="i"><use href="#i-home"/></svg><span>Accueil</span></button><button class="nav " data-go="trad" data-tip="Traducteur"><svg class="i"><use href="#i-code"/></svg><span>Traducteur</span></button><button class="nav " data-go="ex" data-tip="Exemples"><svg class="i"><use href="#i-grid"/></svg><span>Exemples</span></button><button class="nav " data-go="ai" data-tip="Assistant"><svg class="i"><use href="#i-spark"/></svg><span>Assistant</span></button><button class="nav" id="learnBtn" data-tip="Apprendre"><svg class="i"><use href="#i-book"/></svg><span>Apprendre</span><svg class="i chv"><use href="#i-chev"/></svg></button><div id="sub"><button class="subi ok" data-lang="C">C</button><button class="subi" disabled>Python<em>bientôt</em></button><button class="subi" disabled>Java<em>bientôt</em></button><button class="subi" disabled>JavaScript<em>bientôt</em></button><button class="subi" disabled>PHP<em>bientôt</em></button></div><button class="nav " data-go="help" data-tip="Aide"><svg class="i"><use href="#i-help"/></svg><span>Aide</span></button><div class="sp"></div><small class="sec">COMPTE</small><button class="nav" id="openSettings" data-tip="Paramètres"><svg class="i"><use href="#i-gear"/></svg><span>Paramètres</span></button><button class="nav" id="openLogin" data-tip="Mon compte"><svg class="i"><use href="#i-user"/></svg><span id="accountNavLabel">Connexion</span></button></nav><main><div class="top"><button class="btn" id="openLogin2"><svg class="i"><use href="#i-user"/></svg><span id="accountTopLabel">Connexion</span></button></div><section class="view on" id="v-home">
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C6 4 9 4 12 6c3-2 6-2 9-.5V19c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5z"/><path d="M12 6v13.5"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></symbol><symbol id="i-life" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></symbol><symbol id="i-bug" viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9 5l1.5 2M15 5l-1.5 2M4 12h4M16 12h4M4 18l4-2M20 18l-4-2"/></symbol><symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.5 1 .5 1.6V16h6v-.5c0-.6 0-1.2.5-1.6A6 6 0 0 0 12 3z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></symbol><symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.5A8 8 0 1 1 21 12z"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol></defs></svg><nav id="side" aria-label="Menu principal"><div class="brand"><svg><use href="#logo"/></svg><span>Algo<br>Convertisseur</span><button class="coll" id="collapse" aria-label="Agrandir ou réduire le menu"><svg class="i"><use href="#i-back"/></svg></button></div><small class="sec">MENU</small><button class="nav on" data-go="home" data-tip="Accueil"><svg class="i"><use href="#i-home"/></svg><span>Accueil</span></button><button class="nav " data-go="trad" data-tip="Traducteur"><svg class="i"><use href="#i-code"/></svg><span>Traducteur</span></button><button class="nav " data-go="ex" data-tip="Exemples"><svg class="i"><use href="#i-grid"/></svg><span>Exemples</span></button><button class="nav " data-go="ai" data-tip="Assistant"><svg class="i"><use href="#i-spark"/></svg><span>Assistant</span></button><button class="nav" id="learnBtn" data-tip="Apprendre"><svg class="i"><use href="#i-book"/></svg><span>Apprendre</span><svg class="i chv"><use href="#i-chev"/></svg></button><div id="sub"><button class="subi ok" data-lang="C">C</button><button class="subi" disabled>Python<em>bientôt</em></button><button class="subi" disabled>Java<em>bientôt</em></button><button class="subi" disabled>JavaScript<em>bientôt</em></button><button class="subi" disabled>PHP<em>bientôt</em></button></div><button class="nav " data-go="help" data-tip="Aide"><svg class="i"><use href="#i-help"/></svg><span>Aide</span></button><div class="sp"></div><small class="sec">COMPTE</small><button class="nav" id="openSettings" data-tip="Paramètres"><svg class="i"><use href="#i-gear"/></svg><span>Paramètres</span></button><button class="nav" id="openLogin" data-tip="Mon compte"><svg class="i"><use href="#i-user"/></svg><span id="accountNavLabel">Connexion</span></button></nav><main><div class="top"><button class="btn" id="openLogin2"><svg class="i"><use href="#i-user"/></svg><span id="accountTopLabel">Connexion</span></button></div><section class="view on" id="v-home">
     <div class="hero">
       <div class="txt">
         <h1>Traduis tes algorithmes en<br><em>langage C</em>.</h1>
@@ -316,7 +379,7 @@ Ecrire(n * 2)</pre><div class="sep"><svg class="i"><use href="#i-down"/></svg></
 printf("%d", n * 2);</pre></div>
       </div>
     </div>
-  </section><section class="view" id="v-trad"><div class="bar"><h2>Traducteur</h2><button class="btn ibtn" id="zOut" aria-label="Réduire le code"><svg class="i"><use href="#i-zout"/></svg></button><button class="btn ibtn" id="zIn" aria-label="Agrandir le code"><svg class="i"><use href="#i-zin"/></svg></button><label class="btn"><svg class="i"><use href="#i-open"/></svg>Ouvrir<input type="file" id="file" accept=".txt,.algo" hidden></label><button class="btn blue shine" id="go"><svg class="i"><use href="#i-play"/></svg><span>Traduire</span></button></div><div class="grid"><div class="pane"><div class="ph">Algorithme<button class="btn" id="clear"><svg class="i"><use href="#i-trash"/></svg>Effacer</button></div><div class="edit"><div class="gut" id="alG">1</div><div class="cw"><pre class="hlp" id="alH" aria-hidden="true"></pre><textarea class="ta" id="al" spellcheck="false" aria-label="Algorithme"></textarea></div></div></div><div class="pane"><div class="ph">Code C<button class="btn" id="copy"><svg class="i" id="copyIcon"><use href="#i-copy"/></svg><span id="copyTxt">Copier</span></button></div><div class="edit"><div class="gut" id="outG">1</div><div class="cw"><pre class="hlp" id="outH" aria-live="polite"></pre></div></div></div></div><div class="status" id="status" role="status"></div></section><section class="view" id="v-ex"><div class="bar"><h2>Exemples</h2><div class="chips" id="filters"></div></div><div class="cards" id="cards"></div></section><section class="view" id="v-ai"><div class="aiwrap"><aside class="aside" id="aside"><button class="btn dark" id="newChat"><svg class="i"><use href="#i-plus"/></svg>Nouvelle discussion</button><small class="sec">AUJOURD’HUI</small><p class="mut">Aucune discussion pour l’instant.</p></aside><div id="aiBack"></div><div class="ai"><button class="btn ibtn aimenu" id="aiMenu" aria-label="Ouvrir le menu des discussions"><svg class="i"><use href="#i-menu"/></svg></button><div class="orb"></div><h2>Bonjour, que veux-tu <em>comprendre</em> ?</h2><p class="ai-account-status" id="aiAccountStatus" role="status">Connecte-toi pour utiliser l’assistant IA. 10 crédits gratuits par jour.</p><div class="msgs" id="msgs" aria-live="polite"></div><div id="aiComposer"></div></div></div></section><section class="view" id="v-learn"><div class="bar"><h2>Apprendre le C</h2><div class="chips"><span class="chip on">C</span><span class="chip off">Python <em>bientôt</em></span><span class="chip off">Java <em>bientôt</em></span><span class="chip off">JavaScript <em>bientôt</em></span></div></div><section class="course" aria-labelledby="courseT">
+  </section><section class="view" id="v-trad"><div class="bar"><h2>Traducteur</h2><button class="btn ibtn" id="zOut" aria-label="Réduire le code"><svg class="i"><use href="#i-zout"/></svg></button><button class="btn ibtn" id="zIn" aria-label="Agrandir le code"><svg class="i"><use href="#i-zin"/></svg></button><label class="btn"><svg class="i"><use href="#i-open"/></svg>Ouvrir<input type="file" id="file" accept=".txt,.algo" hidden></label><button class="btn blue shine" id="go"><svg class="i"><use href="#i-play"/></svg><span>Traduire</span></button></div><div class="grid"><div class="pane"><div class="ph">Algorithme<button class="btn" id="clear"><svg class="i"><use href="#i-trash"/></svg>Effacer</button></div><div class="edit"><div class="gut" id="alG">1</div><div class="cw"><pre class="hlp" id="alH" aria-hidden="true"></pre><textarea class="ta" id="al" spellcheck="false" aria-label="Algorithme"></textarea></div></div></div><div class="pane"><div class="ph">Code C<button class="btn" id="copy"><svg class="i" id="copyIcon"><use href="#i-copy"/></svg><span id="copyTxt">Copier</span></button></div><div class="edit"><div class="gut" id="outG">1</div><div class="cw"><pre class="hlp" id="outH" aria-live="polite"></pre></div></div></div></div><div class="status" id="status" role="status"></div></section><section class="view" id="v-ex"><div class="bar"><h2>Exemples</h2><div class="chips" id="filters"></div></div><div class="cards" id="cards"></div></section><section class="view" id="v-ai"><div class="aiwrap"><aside class="aside" id="aside"><div class="drawer-head"><strong>Assistant algo</strong><button class="icon-btn" id="drawerClose" aria-label="Fermer le menu"><svg class="i"><use href="#i-x"/></svg></button></div><button class="new-chat-btn" id="newChat"><svg class="i"><use href="#i-plus"/></svg>Nouvelle discussion</button><small class="sec">HISTORIQUE</small><div id="chatHistory" class="chat-history"><p class="mut">Tes discussions apparaîtront ici.</p></div></aside><div id="aiBack"></div><div class="ai"><header class="aihead"><button class="icon-btn" id="aiMenu" aria-label="Ouvrir le menu des discussions"><svg class="i"><use href="#i-menu"/></svg></button><div class="aititle"><strong>Assistant algo</strong><small>Ton aide en programmation</small></div><span class="ai-account-status" id="aiAccountStatus" role="status">10 crédits gratuits par jour</span><button class="icon-btn" id="newChatTop" aria-label="Nouvelle discussion"><svg class="i"><use href="#i-edit"/></svg></button></header><div class="aiwelcome" id="aiWelcome"><div class="welcome-orb"><svg class="i"><use href="#i-spark"/></svg></div><h2>Comment puis-je t’aider ?</h2><p>Pose une question, partage un algorithme ou envoie une photo de ton exercice.</p></div><div class="msgs" id="msgs" aria-live="polite" aria-relevant="additions"></div><div id="aiComposer"></div></div></div></section><section class="view" id="v-learn"><div class="bar"><h2>Apprendre le C</h2><div class="chips"><span class="chip on">C</span><span class="chip off">Python <em>bientôt</em></span><span class="chip off">Java <em>bientôt</em></span><span class="chip off">JavaScript <em>bientôt</em></span></div></div><section class="course" aria-labelledby="courseT">
 <div class="cmain">
 <div class="ctop"><span class="cmark" aria-hidden="true">C</span><span class="cprov">RESSOURCE EXTERNE <i class="cdot"></i> OPENCLASSROOMS</span></div>
 <h3 id="courseT">Et si tu apprenais vraiment le C ?</h3>
@@ -397,50 +460,85 @@ let filt="Tous";function cards(){const w=$("cards");w.replaceChildren();SAMPLES.
 [["Le traducteur lance-t-il mon programme ?","Non. Il produit seulement le code C : compile-le ensuite avec gcc."],["Quelles instructions sont comprises ?","Variables, Lire, Ecrire, Si, Sinon, Pour, TantQue, fonctions et plus encore."],["Où signaler une erreur ?","Dans Paramètres, ouvre « Signaler un problème »."]].forEach(([q,a])=>{const d=el("details");d.append(el("summary","",q),el("p","",a));$("faq").append(d)});
 // assistant
 const mobile=()=>matchMedia("(max-width:860px)").matches;
-function msg(host,t,c,extra){const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
+function iconUse(name){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","i");const use=document.createElementNS("http://www.w3.org/2000/svg","use");use.setAttribute("href","#i-"+name);svg.append(use);return svg}
+function appendInline(parent,text){
+ const re=/(`[^`]+`|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\\[[^\\]]+\\]\\(https?:\\/\\/[^)]+\\))/g;let last=0,m;
+ while((m=re.exec(text))){if(m.index>last)parent.append(document.createTextNode(text.slice(last,m.index)));const token=m[0];let node;
+ if(token.startsWith("`")){node=el("code","inline",token.slice(1,-1))}
+ else if(token.startsWith("**")){node=el("strong","",token.slice(2,-2))}
+ else if(token.startsWith("*")){node=el("em","",token.slice(1,-1))}
+ else{const match=token.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)$/);node=el("a","",match[1]);node.href=match[2];node.target="_blank";node.rel="noopener noreferrer"}
+ parent.append(node);last=re.lastIndex;
+ }
+ if(last<text.length)parent.append(document.createTextNode(text.slice(last)));
+}
+function renderRichText(parent,text){
+ const lines=String(text||"").replace(/\\r/g,"").split("\\n");let paragraph=[],list=null,code=null,codeLines=[];
+ const flush=()=>{if(paragraph.length){const p=el("p");appendInline(p,paragraph.join(" "));parent.append(p);paragraph=[]}};
+ const endList=()=>{if(list){parent.append(list);list=null}};
+ for(const line of lines){
+  if(line.trim().startsWith("```")){flush();endList();if(code){const pre=el("pre"),c=el("code","",codeLines.join("\\n"));pre.append(c);const copy=el("button","code-copy","Copier");copy.onclick=async()=>{try{await navigator.clipboard.writeText(codeLines.join("\\n"));copy.textContent="Copié"}catch(e){copy.textContent="Échec"}};pre.append(copy);parent.append(pre);code=false;codeLines=[]}else{code=true;codeLines=[]}continue}
+  if(code){codeLines.push(line);continue}
+  if(!line.trim()){flush();endList();continue}
+  const h=line.match(/^(#{1,3})\\s+(.+)$/);if(h){flush();endList();const tag="h"+h[1].length,node=el(tag);appendInline(node,h[2]);parent.append(node);continue}
+  const li=line.match(/^\\s*([-*]|\\d+\\.)\\s+(.+)$/);if(li){flush();const ordered=/^\\d/.test(li[1]);if(!list||list.tagName.toLowerCase()!==(ordered?"ol":"ul")){endList();list=el(ordered?"ol":"ul")}const item=el("li");appendInline(item,li[2]);list.append(item);continue}
+  if(/^>\\s?/.test(line)){flush();endList();const q=el("blockquote");appendInline(q,line.replace(/^>\\s?/,""));parent.append(q);continue}
+  endList();paragraph.push(line.trim());
+ }
+ if(code){const pre=el("pre", "",codeLines.join("\\n"));parent.append(pre)}
+ flush();endList();
+}
+function msg(host,t,c,extra){const m=el("div","m "+c);if(c==="a"){const body=el("div","answer-body");renderRichText(body,t);m.append(body)}else m.textContent=t;if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
+function showAttachmentCards(container,items,preview=false){
+ if(!items||!items.length)return;const wrap=el("div","msg-files");
+ items.forEach(item=>{if(item.mime_type&&item.mime_type.startsWith("image/")&&item.previewUrl){const im=el("img","msg-image");im.src=item.previewUrl;im.alt=item.name||"Image jointe";wrap.append(im)}else{const card=el("div","msg-file");card.append(iconUse(item.mime_type&&item.mime_type.startsWith("image/")?"image":"file"));card.append(el("span","",item.name||"Document joint"));wrap.append(card)}});
+ container.append(wrap);
+}
 function composer(host,msgs,full){
  host.className="compose";
- const ta=el("textarea");ta.placeholder="Pose une question ou joins une fiche / photo…";ta.setAttribute("aria-label","Ta question");
- const bar=el("div","cbar"),plus=el("button","cbtn"),camera=el("button","cbtn cam"),snd=el("button","cbtn go");snd.type=plus.type=camera.type="button";
- plus.setAttribute("aria-label","Joindre un fichier");plus.title="Joindre un fichier (photo ou document)";plus.innerHTML='<svg class="i"><use href="#i-plus"/></svg>';
- camera.setAttribute("aria-label","Prendre une photo");camera.title="Prendre une photo";camera.innerHTML='<svg class="i"><use href="#i-camera"/></svg>';
- snd.setAttribute("aria-label","Envoyer");snd.innerHTML='<svg class="i"><use href="#i-send"/></svg>';
- const picker=el("input");picker.type="file";picker.accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.algo,.docx,image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";picker.multiple=true;picker.hidden=true;
+ const ta=el("textarea");ta.placeholder="Demander à l’assistant…";ta.setAttribute("aria-label","Ton message");ta.rows=1;
+ const bar=el("div","cbar"),plus=el("button","cbtn"),snd=el("button","cbtn go");snd.type=plus.type="button";
+ plus.setAttribute("aria-label","Joindre");plus.title="Joindre une photo ou un fichier";plus.append(iconUse("plus"));
+ snd.setAttribute("aria-label","Envoyer");snd.title="Envoyer";snd.append(iconUse("send"));
+ const imagePicker=el("input");imagePicker.type="file";imagePicker.accept="image/*";imagePicker.multiple=true;imagePicker.hidden=true;
+ const filePicker=el("input");filePicker.type="file";filePicker.accept=".pdf,.txt,.algo,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";filePicker.multiple=true;filePicker.hidden=true;
+ const menu=el("div","plus-menu hidden");
+ const addMenuItem=(icon,label,action)=>{const b=el("button");b.type="button";const badge=el("span","menu-ico");badge.append(iconUse(icon));b.append(badge,el("span","",label));b.onclick=()=>{menu.classList.add("hidden");action()};menu.append(b)};
  const cameraPicker=el("input");cameraPicker.type="file";cameraPicker.accept="image/*";cameraPicker.setAttribute("capture","environment");cameraPicker.hidden=true;
- const selected=[];const fileList=el("div","attachment-list");fileList.setAttribute("aria-live","polite");
- plus.onclick=()=>picker.click();camera.onclick=()=>cameraPicker.click();
- function renderFiles(){fileList.replaceChildren();selected.forEach((file,index)=>{const item=el("span","attachment-chip",file.name);const remove=el("button","","×");remove.type="button";remove.setAttribute("aria-label","Retirer "+file.name);remove.onclick=()=>{selected.splice(index,1);renderFiles()};item.append(remove);fileList.append(item)})}
- async function addFiles(fileCollection){
-  for(const file of Array.from(fileCollection||[])){
-   if(selected.length>=3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");break}
-   if(file.size===0||file.size>4*1024*1024){msg(msgs,file.name+" dépasse la limite de 4 Mo ou est vide.","a");continue}
+ addMenuItem("camera","Appareil photo",()=>cameraPicker.click());addMenuItem("image","Photos",()=>imagePicker.click());addMenuItem("file","Fichiers",()=>filePicker.click());
+ const selected=[],preview=el("div","attach-preview");plus.onclick=()=>menu.classList.toggle("hidden");
+ document.addEventListener("click",e=>{if(!host.contains(e.target))menu.classList.add("hidden")});
+ function renderSelected(){preview.replaceChildren();selected.forEach((item,index)=>{const card=el("div","attach-preview-card");if(item.previewUrl){const im=el("img");im.src=item.previewUrl;im.alt=item.name;card.append(im)}else{const doc=el("div","doc-preview");doc.append(iconUse("file"),el("span","",item.name));card.append(doc)}const remove=el("button","attach-remove","×");remove.type="button";remove.setAttribute("aria-label","Retirer "+item.name);remove.onclick=()=>{if(item.previewUrl)URL.revokeObjectURL(item.previewUrl);selected.splice(index,1);renderSelected()};card.append(remove);preview.append(card)})}
+ async function addFiles(files){
+  for(const file of Array.from(files||[])){
+   if(selected.length>=3){msg(msgs,"Tu peux joindre jusqu’à 3 fichiers par message.","a");break}
+   if(!file.size||file.size>4*1024*1024){msg(msgs,file.name+" est vide ou dépasse 4 Mo.","a");continue}
    if(selected.some(x=>x.name===file.name))continue;
-   try{
-    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
-    const entry={name:file.name,mime_type:file.type||"application/octet-stream",data:String(dataUrl).split(",")[1]};
-    const total=selected.reduce((n,x)=>n+x.data.length*0.75,0)+entry.data.length*0.75;
-    if(total>8*1024*1024){msg(msgs,"La taille totale des fichiers ne doit pas dépasser 8 Mo.","a");continue}
-    selected.push(entry);
-   }catch(error){msg(msgs,"Impossible de lire "+file.name+".","a")}
-  }
-  renderFiles();
+   const total=selected.reduce((n,x)=>n+x.size,0)+file.size;if(total>8*1024*1024){msg(msgs,"La taille totale des fichiers ne doit pas dépasser 8 Mo.","a");continue}
+   try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+    selected.push({name:file.name,mime_type:file.type||"application/octet-stream",data,size:file.size,file,previewUrl:file.type.startsWith("image/")?URL.createObjectURL(file):null});
+   }catch(e){msg(msgs,"Impossible de lire "+file.name+".","a")}
+  }renderSelected();
  }
- picker.onchange=()=>{addFiles(picker.files);picker.value=""};
- cameraPicker.onchange=()=>{addFiles(cameraPicker.files);cameraPicker.value=""};
- if(full)[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;ta.focus()};bar.append(c)});
- bar.append(plus,camera,picker,cameraPicker,el("span","sp1"),snd);host.append(ta,fileList,bar);
+ imagePicker.onchange=()=>{addFiles(imagePicker.files);imagePicker.value=""};filePicker.onchange=()=>{addFiles(filePicker.files);filePicker.value=""};cameraPicker.onchange=()=>{addFiles(cameraPicker.files);cameraPicker.value=""};
+ const inputWrap=el("div","compose-input");inputWrap.append(ta);
+ bar.append(plus,imagePicker,filePicker,cameraPicker,el("span","sp1"),snd);
+ host.append(menu,preview,inputWrap,bar);
  let busy=false;
  async function send(){
   const value=ta.value.trim();if((!value&&!selected.length)||busy)return;
   if(typeof window.acSendAI!=="function"){msg(msgs,"L’assistant se prépare. Réessaie dans un instant.","a");return}
-  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;plus.disabled=true;camera.disabled=true;
-  const prompt=value||"Analyse les fichiers joints et explique-moi leur contenu.";
-  msg(msgs,prompt+(selected.length?" · "+selected.length+" fichier(s) joint(s)":""),"u");const pending=msg(msgs,selected.length?"J’analyse tes fichiers…":"Je réfléchis…","a");
-  try{const result=await window.acSendAI(prompt,selected.slice());pending.textContent=result.answer;if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderFiles()}
-  catch(error){pending.textContent=error.message||"La demande n’a pas abouti.";if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
-  finally{busy=false;ta.disabled=false;snd.disabled=false;plus.disabled=false;camera.disabled=false;ta.focus()}
+  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;plus.disabled=true;
+  const prompt=value||"Analyse les images ou documents joints. Décris ce que tu observes et explique leur contenu.";
+  const userMsg=msg(msgs,prompt,"u");showAttachmentCards(userMsg,selected);
+  const pending=el("div","m a");const dots=el("span","typing-dots");dots.append(el("i"),el("i"),el("i"));pending.append(dots);msgs.append(pending);msgs.scrollTop=msgs.scrollHeight;
+  const payload=selected.map(({name,mime_type,data})=>({name,mime_type,data}));
+  try{const result=await window.acSendAI(prompt,payload);pending.replaceChildren();const body=el("div","answer-body");renderRichText(body,result.answer);pending.append(body);if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.forEach(x=>x.previewUrl&&URL.revokeObjectURL(x.previewUrl));selected.splice(0);renderSelected();if(full)saveActiveChat(prompt,result.answer,userMsg)}
+  catch(error){pending.replaceChildren();renderRichText(pending,error.message||"La demande n’a pas abouti.");if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
+  finally{busy=false;ta.disabled=false;snd.disabled=false;plus.disabled=false;ta.focus();msgs.scrollTop=msgs.scrollHeight}
  }
  snd.onclick=send;ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+ ta.addEventListener("input",()=>{ta.style.height="auto";ta.style.height=Math.min(150,ta.scrollHeight)+"px"});
 }
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
