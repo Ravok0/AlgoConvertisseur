@@ -38,13 +38,18 @@ SYSTEM_PROMPT = (
 )
 
 
-async def _gemini(messages: list[dict[str, str]], api_key: str, model: str) -> str:
+async def _gemini(messages: list[dict[str, str]], api_key: str, model: str, images: list[dict] | None = None) -> str:
     contents = []
     for message in messages:
         contents.append({
             "role": "model" if message["role"] == "assistant" else "user",
             "parts": [{"text": message["content"]}],
         })
+    if images:
+        last_user = next((item for item in reversed(contents) if item["role"] == "user"), None)
+        if last_user is not None:
+            for image in images:
+                last_user["parts"].append({"inline_data": {"mime_type": image["mime_type"], "data": image["data"]}})
     payload = {
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
@@ -109,7 +114,7 @@ async def _openai_compatible(
         raise AIProviderError(f"{provider} n'a pas répondu correctement.", provider=provider, cause=exc) from exc
 
 
-async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]:
+async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict] | None = None) -> tuple[str, str]:
     """Try Gemini, then Groq, then OpenRouter. Never expose provider errors."""
     settings = get_settings()
     attempts = [
@@ -125,7 +130,7 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
             "Gemini",
             settings.gemini_api_key,
             settings.gemini_model,
-            lambda key, model: _gemini(messages, key, model),
+            lambda key, model: _gemini(messages, key, model, images=images),
         ),
         (
             "OpenRouter",
@@ -136,6 +141,9 @@ async def generate_chat_reply(messages: list[dict[str, str]]) -> tuple[str, str]
             ),
         ),
     ]
+    if images:
+        # Only Gemini is configured here for image understanding; never send photos to text-only models.
+        attempts = [attempt for attempt in attempts if attempt[0] == "Gemini"]
     for provider, secret, model, call in attempts:
         if not secret:
             continue
