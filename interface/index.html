@@ -593,11 +593,36 @@ $("exForm").onsubmit=e=>{e.preventDefault();const t=$("exName").value.trim(),d=$
  CUSTOM.unshift({t,d,l:"Mes exemples",c});saveC();filt="Mes exemples";document.querySelectorAll("#filters .chip").forEach(x=>x.classList.toggle("on",x.textContent===filt));cards();["exName","exDesc","exCode"].forEach(i=>$(i).value="");closeX()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.contains("hidden"))closeX()});
 // historique des discussions
-function recU(t){if(!cur){cur={t:t.slice(0,40),m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}cur.m.push({c:"u",t});saveCh();renderHist()}
+function historyThumbnail(file){
+ return new Promise(resolve=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{
+   try{
+    const scale=Math.min(1,260/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round((img.naturalWidth||img.width)*scale));
+    canvas.height=Math.max(1,Math.round((img.naturalHeight||img.height)*scale));
+    const context=canvas.getContext("2d");context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(img,0,0,canvas.width,canvas.height);
+    resolve(canvas.toDataURL("image/jpeg",.56));
+   }catch(error){resolve(null)}
+   URL.revokeObjectURL(url);
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);resolve(null)};
+  img.src=url;
+ });
+}
+function recU(t,attachments=[]){
+ if(!cur){cur={t:t.slice(0,40),m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}
+ const entry={c:"u",t,images:[]};cur.m.push(entry);saveCh();renderHist();
+ const files=attachments.filter(f=>(f.type&&f.type.startsWith("image/"))||/\.(jpe?g|jfif|png|webp|gif|svg)$/i.test(f.name)).slice(0,3);
+ if(files.length)Promise.all(files.map(historyThumbnail)).then(images=>{entry.images=images.filter(Boolean);saveCh()});
+ return entry;
+}
 function recA(t){if(cur&&t){cur.m.push({c:"a",t});saveCh()}}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
- l.forEach(c=>{const b=el("button","arow"+(c===cur?" cur":""),c.t);b.onclick=()=>{cur=c;$("msgs").replaceChildren();c.m.forEach(m=>{const bubble=el("div","m "+m.c);if(m.c==="a")renderChatMarkdown(bubble,m.t);else bubble.textContent=m.t;$("msgs").append(bubble)});drawer(false);renderHist();go("ai")};h.append(b)})}
+ l.forEach(c=>{const b=el("button","arow"+(c===cur?" cur":""),c.t);b.onclick=()=>{cur=c;$("msgs").replaceChildren();c.m.forEach(m=>{const bubble=el("div","m "+m.c);if(m.c==="a")renderChatMarkdown(bubble,m.t);else bubble.textContent=m.t;(m.images||[]).forEach(src=>{const preview=el("img","attachment-preview");preview.src=src;preview.alt="Aperçu de l’image envoyée";bubble.append(preview)});$("msgs").append(bubble)});drawer(false);renderHist();go("ai")};h.append(b)})}
 $("aQ").addEventListener("input",renderHist);$("aSearch").onclick=()=>{$("aQ").classList.toggle("on");if($("aQ").classList.contains("on"))$("aQ").focus();else{$("aQ").value="";renderHist()}};
 $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);openL(false)};
 
@@ -675,7 +700,7 @@ async function encodeChatAttachment(file){
  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(upload)});
  return {name:upload.name,mime_type:upload.type||"application/octet-stream",data};
 }
-function msg(host,t,c,extra,attachments=[]){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));attachments.filter(f=>(f.type&&f.type.startsWith("image/"))||/\.(jpe?g|jfif|png|webp|gif|svg)$/i.test(f.name)).forEach(file=>{const preview=el("img","attachment-preview");preview.src=URL.createObjectURL(file);preview.alt="Photo envoyée : "+file.name;preview.loading="eager";m.append(preview)});host.append(m);host.scrollTop=host.scrollHeight;return m}
+function msg(host,t,c,extra,attachments=[]){if(host.id==="msgs"&&c==="u")recU(t,attachments);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));attachments.filter(f=>(f.type&&f.type.startsWith("image/"))||/\.(jpe?g|jfif|png|webp|gif|svg)$/i.test(f.name)).forEach(file=>{const preview=el("img","attachment-preview");preview.src=URL.createObjectURL(file);preview.alt="Photo envoyée : "+file.name;preview.loading="eager";m.append(preview)});host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
  const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
