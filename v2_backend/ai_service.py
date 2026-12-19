@@ -130,7 +130,10 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
             "Gemini",
             settings.gemini_api_key,
             settings.gemini_model,
-            lambda key, model: _gemini(messages, key, model, images=images),
+            lambda key, model: (
+                _gemini(messages, key, model, images=images)
+                if images else _gemini(messages, key, model)
+            ),
         ),
         (
             "OpenRouter",
