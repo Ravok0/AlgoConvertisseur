@@ -148,6 +148,50 @@ def test_photo_falls_back_to_groq_vision(monkeypatch):
     ]
 
 
+def test_openai_compatible_sends_image_as_base64_url(monkeypatch):
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Je vois une image."}}]}
+
+    class FakeAsyncClient:
+        def __init__(self, timeout):
+            captured["timeout"] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, headers, json):
+            captured.update(url=url, payload=json)
+            return FakeResponse()
+
+    monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
+    answer = asyncio.run(
+        ai_service._openai_compatible(
+            "https://api.groq.com/openai/v1",
+            [{"role": "user", "content": "Que vois-tu ?"}],
+            "test-secret",
+            "qwen/qwen3.6-27b",
+            "Groq",
+            images=[{"mime_type": "image/png", "data": "aW1hZ2U="}],
+        )
+    )
+
+    content = captured["payload"]["messages"][1]["content"]
+    assert answer == "Je vois une image."
+    assert content[0]["type"] == "text"
+    assert "Examine réellement chaque image" in content[0]["text"]
+    assert content[1]["type"] == "image_url"
+    assert content[1]["image_url"]["url"] == "data:image/png;base64,aW1hZ2U="
+
+
 def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     captured = {}
 
