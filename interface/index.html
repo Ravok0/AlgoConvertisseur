@@ -464,30 +464,30 @@ let filt="Tous";function cards(){const w=$("cards");w.replaceChildren();SAMPLES.
 const mobile=()=>matchMedia("(max-width:860px)").matches;
 function iconUse(name){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","i");const use=document.createElementNS("http://www.w3.org/2000/svg","use");use.setAttribute("href","#i-"+name);svg.append(use);return svg}
 function appendInline(parent,text){
- const re=/(`[^`]+`|\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\\[[^\\]]+\\]\\(https?:\\/\\/[^)]+\\))/g;let last=0,m;
+ const re=/(\x60[^\x60]+\x60|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;let last=0,m;
  while((m=re.exec(text))){if(m.index>last)parent.append(document.createTextNode(text.slice(last,m.index)));const token=m[0];let node;
- if(token.startsWith("`")){node=el("code","inline",token.slice(1,-1))}
- else if(token.startsWith("**")){node=el("strong","",token.slice(2,-2))}
- else if(token.startsWith("*")){node=el("em","",token.slice(1,-1))}
- else{const match=token.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)$/);node=el("a","",match[1]);node.href=match[2];node.target="_blank";node.rel="noopener noreferrer"}
+ if(token.charCodeAt(0)===96)node=el("code","inline",token.slice(1,-1));
+ else if(token.startsWith("**"))node=el("strong","",token.slice(2,-2));
+ else if(token.startsWith("*"))node=el("em","",token.slice(1,-1));
+ else{const match=token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);node=el("a","",match[1]);node.href=match[2];node.target="_blank";node.rel="noopener noreferrer"}
  parent.append(node);last=re.lastIndex;
  }
  if(last<text.length)parent.append(document.createTextNode(text.slice(last)));
 }
 function renderRichText(parent,text){
- const lines=String(text||"").replace(/\\r/g,"").split("\\n");let paragraph=[],list=null,code=null,codeLines=[];
+ const lines=String(text||"").replace(/\r/g,"").split("\n");let paragraph=[],list=null,code=false,codeLines=[];
  const flush=()=>{if(paragraph.length){const p=el("p");appendInline(p,paragraph.join(" "));parent.append(p);paragraph=[]}};
  const endList=()=>{if(list){parent.append(list);list=null}};
  for(const line of lines){
-  if(line.trim().startsWith("```")){flush();endList();if(code){const pre=el("pre"),c=el("code","",codeLines.join("\\n"));pre.append(c);const copy=el("button","code-copy","Copier");copy.onclick=async()=>{try{await navigator.clipboard.writeText(codeLines.join("\\n"));copy.textContent="Copié"}catch(e){copy.textContent="Échec"}};pre.append(copy);parent.append(pre);code=false;codeLines=[]}else{code=true;codeLines=[]}continue}
+  if(line.length>=3&&line.charCodeAt(0)===96&&line.charCodeAt(1)===96&&line.charCodeAt(2)===96){flush();endList();if(code){const pre=el("pre"),c=el("code","",codeLines.join("\n"));pre.append(c);const copy=el("button","code-copy","Copier");copy.onclick=async()=>{try{await navigator.clipboard.writeText(codeLines.join("\n"));copy.textContent="Copié"}catch(e){copy.textContent="Échec"}};pre.append(copy);parent.append(pre);code=false;codeLines=[]}else{code=true;codeLines=[]}continue}
   if(code){codeLines.push(line);continue}
   if(!line.trim()){flush();endList();continue}
-  const h=line.match(/^(#{1,3})\\s+(.+)$/);if(h){flush();endList();const tag="h"+h[1].length,node=el(tag);appendInline(node,h[2]);parent.append(node);continue}
-  const li=line.match(/^\\s*([-*]|\\d+\\.)\\s+(.+)$/);if(li){flush();const ordered=/^\\d/.test(li[1]);if(!list||list.tagName.toLowerCase()!==(ordered?"ol":"ul")){endList();list=el(ordered?"ol":"ul")}const item=el("li");appendInline(item,li[2]);list.append(item);continue}
-  if(/^>\\s?/.test(line)){flush();endList();const q=el("blockquote");appendInline(q,line.replace(/^>\\s?/,""));parent.append(q);continue}
+  const h=line.match(/^(#{1,3})\s+(.+)$/);if(h){flush();endList();const node=el("h"+h[1].length);appendInline(node,h[2]);parent.append(node);continue}
+  const li=line.match(/^\s*([-*]|\d+\.)\s+(.+)$/);if(li){flush();const ordered=/^\d/.test(li[1]);if(!list||list.tagName.toLowerCase()!==(ordered?"ol":"ul")){endList();list=el(ordered?"ol":"ul")}const item=el("li");appendInline(item,li[2]);list.append(item);continue}
+  if(/^>\s?/.test(line)){flush();endList();const q=el("blockquote");appendInline(q,line.replace(/^>\s?/,""));parent.append(q);continue}
   endList();paragraph.push(line.trim());
  }
- if(code){const pre=el("pre", "",codeLines.join("\\n"));parent.append(pre)}
+ if(code){const pre=el("pre","",codeLines.join("\n"));parent.append(pre)}
  flush();endList();
 }
 let chatSessions=[];let activeChatId=null;
