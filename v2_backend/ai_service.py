@@ -14,8 +14,8 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=3.0, read=9.0, write=4.0, pool=2.0)
-PROVIDER_CALL_TIMEOUT = 11.5
+PROVIDER_TIMEOUT = httpx.Timeout(18.0, connect=3.0, read=16.0, write=5.0, pool=2.0)
+PROVIDER_CALL_TIMEOUT = 18.5
 
 
 class AIProviderError(RuntimeError):
@@ -95,11 +95,33 @@ async def _openai_compatible(
     api_key: str,
     model: str,
     provider: str,
+    images: list[dict] | None = None,
 ) -> str:
     token_limit_field = "max_completion_tokens" if provider == "Groq" else "max_tokens"
+    history = [{"role": item["role"], "content": item["content"]} for item in messages]
+    if images:
+        last_user = next((item for item in reversed(history) if item["role"] == "user"), None)
+        if last_user is not None:
+            parts = [{
+                "type": "text",
+                "text": last_user["content"] + (
+                    "\\n\\nExamine réellement chaque image jointe. Décris ce qui est visible et lisible, "
+                    "réponds à la question de l'utilisateur et n'invente jamais les détails illisibles."
+                ),
+            }]
+            for image in images:
+                mime = str(image.get("mime_type") or "")
+                if mime.startswith("image/"):
+                    parts.append({
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "data:" + mime + ";base64," + image["data"]
+                        },
+                    })
+            last_user["content"] = parts
     payload = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
         "temperature": 0.3,
         token_limit_field: 2048,
     }
@@ -136,8 +158,8 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
         ("Groq", settings.groq_api_key, settings.groq_model),
         ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
-    if images:
-        # Photos/documents are never sent to text-only providers.
+    if images and any(not str(item.get("mime_type", "")).startswith("image/") for item in images):
+        # PDF pages are handled by Gemini; chat-completions image_url accepts raster images.
         attempts = [item for item in attempts if item[0] == "Gemini"]
 
     for provider, secret, model in attempts:
@@ -154,11 +176,11 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
                 )
             elif provider == "Groq":
                 pending = _openai_compatible(
-                    "https://api.groq.com/openai/v1", messages, api_key, model, "Groq"
+                    "https://api.groq.com/openai/v1", messages, api_key, model, "Groq", images=images
                 )
             else:
                 pending = _openai_compatible(
-                    "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter"
+                    "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter", images=images
                 )
             answer = await asyncio.wait_for(pending, timeout=PROVIDER_CALL_TIMEOUT)
             return answer, provider
