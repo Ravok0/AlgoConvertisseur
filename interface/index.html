@@ -711,7 +711,7 @@ function composer(host,msgs,full){
  const ta=el("textarea");ta.rows=1;ta.placeholder="Demander à l’assistant…";ta.setAttribute("aria-label","Ta question");
  const mP=mi("image","Ajouter une image"),mF=mi("clip","Ajouter un fichier");menu.append(mF,mP);
  const fp=document.createElement("input");fp.type="file";fp.accept="image/*,.svg,.jfif";fp.setAttribute("capture","environment");fp.hidden=true;
- const ff=document.createElement("input");ff.type="file";ff.multiple=true;ff.accept="image/*,.svg,.jfif,.txt,.c,.algo,.pdf,.docx";ff.hidden=true;
+ const ff=document.createElement("input");ff.type="file";ff.multiple=true;ff.accept=".jpg,.jpeg,.jfif,.png,.webp,.svg,.txt,.c,.algo,.pdf,.docx";ff.hidden=true;
  const refresh=()=>{ta.style.height="auto";const h=ta.scrollHeight;ta.style.height=Math.min(Math.max(h,96),240)+"px";snd.classList.toggle("on",!!ta.value.trim()||files.length>0)};
  ta.addEventListener("input",refresh);
  plus.onclick=e=>{e.stopPropagation();if(mobile())ff.click();else menu.classList.toggle("hidden")};
