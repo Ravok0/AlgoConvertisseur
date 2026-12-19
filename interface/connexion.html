@@ -382,7 +382,9 @@ $("verificationForm").addEventListener("submit", async event => {
 
 
 onAuthStateChanged(auth, user => {
-  if (user && user.emailVerified) {
+  // Une session déjà ouverte retourne à l'accueil. Pendant une connexion en cours,
+  // on laisse syncAndContinue terminer la synchronisation avant la redirection.
+  if (user && user.emailVerified && !busy) {
     window.location.replace("/");
     return;
   }
