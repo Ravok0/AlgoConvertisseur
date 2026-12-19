@@ -465,15 +465,15 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a",measurementId:"G-8HTVFX2N0F"};
 const auth=getAuth(initializeApp(firebaseConfig));
-let currentUser=null,conversation=[],conversationAttachments=[];
+let currentUser=null,conversation=[],conversationAttachments=[],profileVerified=null;
 let readyResolve;const authReady=new Promise(resolve=>{readyResolve=resolve});
 const byId=id=>document.getElementById(id);
 function setCredits(remaining,total=10){const n=Math.max(0,Number(remaining)||0);const label=n+" crédit"+(n>1?"s":"")+" restant"+(n>1?"s":"")+" aujourd’hui";const status=byId("aiAccountStatus");if(status)status.textContent=label+" · 10 réponses gratuites par jour."}
 async function api(path,method="GET",body){
  if(!currentUser)throw Object.assign(new Error("Connecte-toi pour utiliser l’assistant IA."),{code:"LOGIN_REQUIRED"});
- const token=await currentUser.getIdToken(true),options={method,headers:{Authorization:"Bearer "+token}};
+ const token=await currentUser.getIdToken(),options={method,headers:{Authorization:"Bearer "+token}};
  if(body!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
- const response=await fetch(path,options),data=await response.json().catch(()=>({}));
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),path==="/api/chat"?50000:15000);let response;try{response=await fetch(path,{...options,signal:controller.signal})}catch(error){if(error.name==="AbortError")throw new Error(path==="/api/chat"?"L’IA met trop de temps à répondre. Réessaie dans quelques instants.":"La connexion au serveur prend trop de temps. Réessaie.");throw error}finally{clearTimeout(timeout)}const data=await response.json().catch(()=>({}));
  if(!response.ok){const error=new Error(data.detail||"La demande n’a pas abouti.");error.status=response.status;throw error}
  return data;
 }
@@ -492,11 +492,12 @@ async function refreshAccountStatus(user){
  if(!user)return;
  try{
   const profile=await api("/api/auth/me");
-  if(!profile.email_verified){const status=byId("aiAccountStatus");if(status)status.textContent="Vérifie ton adresse e-mail depuis ton compte pour utiliser l’assistant.";return}
+  profileVerified=!!profile.email_verified;
+  if(!profileVerified){const status=byId("aiAccountStatus");if(status)status.textContent="Vérifie ton adresse e-mail depuis ton compte pour utiliser l’assistant.";return}
   const usage=await api("/api/chat/usage");setCredits(usage.credits_remaining);
  }catch(error){const status=byId("aiAccountStatus");if(status)status.textContent=error.message}
 }
-onAuthStateChanged(auth,async user=>{currentUser=user;window.acIsLoggedIn=!!user;updateAccountUI(user);readyResolve();await refreshAccountStatus(user)});
+onAuthStateChanged(auth,async user=>{currentUser=user;profileVerified=null;window.acIsLoggedIn=!!user;updateAccountUI(user);readyResolve();await refreshAccountStatus(user)});
 function instantReply(question){
  const q=question.toLocaleLowerCase("fr").trim().replace(/[!?.,;:]+$/g,"");
  if(/^(bonjour|bonsoir|salut|coucou|hello|hi|hey|salam)(\s+(assistant|algo))?$/.test(q))return "Bonjour ! Je suis ton Assistant algo. Je peux t’aider à comprendre les variables, les conditions, les boucles et les erreurs de ton algorithme. Qu’aimerais-tu apprendre aujourd’hui ?";
@@ -506,13 +507,10 @@ function instantReply(question){
 window.acSendAI=async (question,attachments=[])=>{
  await authReady;
  if(!currentUser)throw Object.assign(new Error("Tu dois te connecter pour utiliser l’assistant. Je t’ouvre la page de connexion…"),{code:"LOGIN_REQUIRED"});
- const profile=await api("/api/auth/me");
- if(!profile.email_verified)throw new Error("Ton adresse e-mail n’est pas encore vérifiée. Termine la vérification depuis ton compte.");
+ if(profileVerified!==true){const profile=await api("/api/auth/me");profileVerified=!!profile.email_verified;if(!profileVerified)throw new Error("Ton adresse e-mail n’est pas encore vérifiée. Termine la vérification depuis ton compte.");}
  if(attachments.length)conversationAttachments=attachments;
  const instant=conversationAttachments.length?null:instantReply(question);
  if(instant){conversation.push({role:"user",content:question},{role:"assistant",content:instant});return {answer:instant,provider:"réponse instantanée"}}
- const usage=await api("/api/chat/usage");setCredits(usage.credits_remaining);
- if(Number(usage.credits_remaining)<=0)throw new Error("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
  const messages=[...conversation,{role:"user",content:question}].slice(-20);
  const algorithm=(byId("al")?.value||"").trim().slice(0,12000);
  const result=await api("/api/chat","POST",{messages,algorithm,translation_error:"",attachments:conversationAttachments});
