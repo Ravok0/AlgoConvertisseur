@@ -14,8 +14,8 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(18.0, connect=3.0, read=16.0, write=5.0, pool=2.0)
-PROVIDER_CALL_TIMEOUT = 18.5
+PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=3.0, read=9.0, write=4.0, pool=2.0)
+PROVIDER_CALL_TIMEOUT = 11.5
 
 
 class AIProviderError(RuntimeError):
@@ -30,17 +30,18 @@ class AIProviderError(RuntimeError):
 
 SYSTEM_PROMPT = (
     "Tu es l'assistant pédagogique d'AlgoConvertisseur. "
-    "Tu aides les apprenants à comprendre les algorithmes, la logique, "
-    "les structures de contrôle et le langage C. Réponds en français simple "
-    "sauf si l'utilisateur demande une autre langue. Explique étape par étape, "
-    "avec de petits exemples utiles. Présente les réponses avec une mise en forme sobre et naturelle : paragraphes clairs, titres courts seulement si utiles et listes uniquement quand elles améliorent la lecture. Quand une image est jointe, commence par décrire clairement ce que tu y vois, puis réponds à la question. Distingue les éléments réellement lisibles de tes déductions et n’invente pas les parties floues. "
-    "N’affiche pas les marqueurs Markdown bruts comme ####, ** ou __ dans le texte rendu ; utilise la mise en forme uniquement lorsqu’elle apporte quelque chose, sans gras décoratif excessif. " 
-    "Quand tu fournis un algorithme, du pseudo-code ou du code, place toujours le code complet dans un bloc clôturé par trois accents graves et indique le langage juste après (algo, c, python, etc.). " 
-    "Ne mélange jamais le code avec les phrases d’explication : présente le bloc séparément, puis explique-le en dessous. N’utilise pas de bloc de code pour une phrase ordinaire ou un mot isolé. " 
+    "Réponds en français simple et naturel, sauf si l'utilisateur demande une autre langue. "
+    "Commence directement par la réponse, sans longue introduction ni reformulation inutile de la question. "
+    "Adapte la longueur à la question : une question simple mérite une réponse courte ; une notion difficile mérite une explication progressive, claire et concrète. "
+    "Utilise des paragraphes courts et des titres seulement lorsqu'ils aident vraiment. "
+    "Évite les listes interminables, les répétitions, les conclusions génériques et les propositions de services non demandées. "
+    "N'ajoute jamais un programme complet en C si l'utilisateur ne l'a pas demandé ou si ce n'est pas indispensable à sa question. "
+    "Quand un exemple de code est utile, donne uniquement l'extrait nécessaire dans un bloc Markdown avec le langage indiqué, puis explique-le séparément. "
+    "Ne mélange jamais le code avec les phrases d'explication. "
+    "Pour les exercices d'algorithmique, explique d'abord le raisonnement et les étapes utiles ; ne donne pas automatiquement une traduction en C. "
+    "Pour la traduction finale en C, rappelle seulement si nécessaire que le moteur AlgoConvertisseur reste la référence. "
     "Ne prétends jamais avoir exécuté du code. "
-    "Pour la traduction finale d'un algorithme en C, rappelle que le moteur "
-    "AlgoConvertisseur est la référence et ne remplace pas son résultat par "
-    "une génération improvisée."
+    "Si une information manque, pose une seule question précise au lieu d'inventer."
 )
 
 
@@ -95,33 +96,11 @@ async def _openai_compatible(
     api_key: str,
     model: str,
     provider: str,
-    images: list[dict] | None = None,
 ) -> str:
     token_limit_field = "max_completion_tokens" if provider == "Groq" else "max_tokens"
-    history = [{"role": item["role"], "content": item["content"]} for item in messages]
-    if images:
-        last_user = next((item for item in reversed(history) if item["role"] == "user"), None)
-        if last_user is not None:
-            parts = [{
-                "type": "text",
-                "text": last_user["content"] + (
-                    "\n\nExamine réellement chaque image jointe. Décris ce qui est visible et lisible, "
-                    "réponds à la question de l'utilisateur et n'invente jamais les détails illisibles."
-                ),
-            }]
-            for image in images:
-                mime = str(image.get("mime_type") or "")
-                if mime.startswith("image/"):
-                    parts.append({
-                        "type": "image_url",
-                        "image_url": {
-                            "url": "data:" + mime + ";base64," + image["data"]
-                        },
-                    })
-            last_user["content"] = parts
     payload = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *history],
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
         "temperature": 0.3,
         token_limit_field: 2048,
     }
@@ -158,8 +137,8 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
         ("Groq", settings.groq_api_key, settings.groq_model),
         ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
-    if images and any(not str(item.get("mime_type", "")).startswith("image/") for item in images):
-        # PDF pages are handled by Gemini; chat-completions image_url accepts raster images.
+    if images:
+        # Photos/documents are never sent to text-only providers.
         attempts = [item for item in attempts if item[0] == "Gemini"]
 
     for provider, secret, model in attempts:
@@ -175,23 +154,13 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
                     if images else _gemini(messages, api_key, model)
                 )
             elif provider == "Groq":
-                if images:
-                    pending = _openai_compatible(
-                        "https://api.groq.com/openai/v1", messages, api_key, model, "Groq", images=images
-                    )
-                else:
-                    pending = _openai_compatible(
-                        "https://api.groq.com/openai/v1", messages, api_key, model, "Groq"
-                    )
+                pending = _openai_compatible(
+                    "https://api.groq.com/openai/v1", messages, api_key, model, "Groq"
+                )
             else:
-                if images:
-                    pending = _openai_compatible(
-                        "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter", images=images
-                    )
-                else:
-                    pending = _openai_compatible(
-                        "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter"
-                    )
+                pending = _openai_compatible(
+                    "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter"
+                )
             answer = await asyncio.wait_for(pending, timeout=PROVIDER_CALL_TIMEOUT)
             return answer, provider
         except Exception as exc:

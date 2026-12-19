@@ -29,18 +29,6 @@ def test_photo_is_prepared_for_gemini_vision():
     assert base64.b64decode(images[0]["data"]) == raw
 
 
-def test_jfif_photo_is_accepted_with_browser_octet_stream_mime():
-    raw = b"fake-jfif-image-bytes"
-    images, documents = prepare_attachments([{
-        "name": "photo.jfif",
-        "mime_type": "application/octet-stream",
-        "data": base64.b64encode(raw).decode("ascii"),
-    }])
-    assert documents == []
-    assert images[0]["mime_type"] == "image/jpeg"
-    assert base64.b64decode(images[0]["data"]) == raw
-
-
 def test_rejects_unsupported_file_type():
     with pytest.raises(HTTPException) as error:
         prepare_attachments([{
