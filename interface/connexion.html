@@ -327,7 +327,7 @@ async function syncAndContinue(user) {
     return false;
   }
   await api("me", user, undefined, "GET");
-  showAccountDashboard(user);
+  window.location.replace("/");
   return true;
 }
 
@@ -382,7 +382,7 @@ $("googleButton").addEventListener("click", async () => {
       return;
     }
     await api("me", credential.user, undefined, "GET");
-    showAccountDashboard(credential.user);
+    window.location.replace("/");
   } catch (error) {
     showMessage(friendlyError(error));
   } finally {
