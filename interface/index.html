@@ -419,7 +419,7 @@ function composer(host,msgs,full){
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
 $("aiMenu").onclick=()=>drawer(true);$("aiBack").onclick=()=>drawer(false);
-$("newChat").onclick=()=>{$("msgs").replaceChildren();drawer(false)};
+$("newChat").onclick=()=>{$("msgs").replaceChildren();$("mmsgs").replaceChildren();window.acClearAI?.();drawer(false)};
 const mini=$("aiMini");$("aiFab").onclick=()=>mini.classList.toggle("hidden");$("miniClose").onclick=()=>mini.classList.add("hidden");$("miniFull").onclick=()=>{mini.classList.add("hidden");go("ai")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){mini.classList.add("hidden");drawer(false)}});
 // paramètres
