@@ -105,7 +105,7 @@ async def _openai_compatible(
             parts = [{
                 "type": "text",
                 "text": last_user["content"] + (
-                    "\\n\\nExamine réellement chaque image jointe. Décris ce qui est visible et lisible, "
+                    "\n\nExamine réellement chaque image jointe. Décris ce qui est visible et lisible, "
                     "réponds à la question de l'utilisateur et n'invente jamais les détails illisibles."
                 ),
             }]
