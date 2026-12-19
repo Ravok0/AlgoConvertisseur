@@ -5,6 +5,7 @@ answers educational chat questions. Provider keys are read from server settings.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import httpx
@@ -13,7 +14,8 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(8.0, connect=3.0, read=6.0)
+PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=2.5, read=9.0, write=4.0, pool=2.0)
+PROVIDER_CALL_TIMEOUT = 11.5
 
 
 class AIProviderError(RuntimeError):
@@ -115,56 +117,46 @@ async def _openai_compatible(
 
 
 async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict] | None = None) -> tuple[str, str]:
-    """Try Gemini, then Groq, then OpenRouter. Never expose provider errors."""
+    """Try configured providers in order, with a hard timeout and safe fallback."""
     settings = get_settings()
     attempts = [
-        (
-            "Groq",
-            settings.groq_api_key,
-            settings.groq_model,
-            lambda key, model: _openai_compatible(
-                "https://api.groq.com/openai/v1", messages, key, model, "Groq"
-            ),
-        ),
-        (
-            "Gemini",
-            settings.gemini_api_key,
-            settings.gemini_model,
-            lambda key, model: (
-                _gemini(messages, key, model, images=images)
-                if images else _gemini(messages, key, model)
-            ),
-        ),
-        (
-            "OpenRouter",
-            settings.openrouter_api_key,
-            settings.openrouter_model,
-            lambda key, model: _openai_compatible(
-                "https://openrouter.ai/api/v1", messages, key, model, "OpenRouter"
-            ),
-        ),
+        ("Groq", settings.groq_api_key, settings.groq_model),
+        ("Gemini", settings.gemini_api_key, settings.gemini_model),
+        ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
     if images:
-        # Only Gemini is configured here for image understanding; never send photos to text-only models.
-        attempts = [attempt for attempt in attempts if attempt[0] == "Gemini"]
-    for provider, secret, model, call in attempts:
+        # Photos/documents are never sent to text-only providers.
+        attempts = [item for item in attempts if item[0] == "Gemini"]
+
+    for provider, secret, model in attempts:
         if not secret:
             continue
+        api_key = "".join(secret.get_secret_value().split())
+        if not api_key:
+            continue
         try:
-            api_key = "".join(secret.get_secret_value().split())
-            if not api_key:
-                continue
-            answer = await call(api_key, model)
+            if provider == "Gemini":
+                pending = (
+                    _gemini(messages, api_key, model, images=images)
+                    if images else _gemini(messages, api_key, model)
+                )
+            elif provider == "Groq":
+                pending = _openai_compatible(
+                    "https://api.groq.com/openai/v1", messages, api_key, model, "Groq"
+                )
+            else:
+                pending = _openai_compatible(
+                    "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter"
+                )
+            answer = await asyncio.wait_for(pending, timeout=PROVIDER_CALL_TIMEOUT)
             return answer, provider
         except Exception as exc:
-            # Log only provider name, exception class and HTTP status; never secrets or payloads.
+            # Log provider metadata only; never log prompts, files, or credentials.
             response = getattr(exc, "response", None)
             status = getattr(response, "status_code", None)
             logger.warning(
                 "AI provider failed: provider=%s exception=%s status=%s",
-                getattr(exc, "provider", None) or provider,
-                getattr(exc, "cause_type", None) or type(exc).__name__,
-                getattr(exc, "status_code", None) or status,
+                provider, type(exc).__name__, status,
             )
             continue
     raise AIProviderError("Les services IA sont momentanément indisponibles. Réessaie plus tard.")
