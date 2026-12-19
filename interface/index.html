@@ -430,6 +430,15 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
  #v-ai .m.a .answer-body{max-width:100%}
  #v-ai .m.a pre{width:100%;max-width:100%;margin:16px auto!important;padding:46px 14px 16px!important}
 }
+
+/* Fix menu hamburger : le tiroir doit rester affichable quand il reçoit .open */
+#v-ai .aiwrap{position:relative}
+#v-ai .aside{display:flex!important;position:absolute;top:0;bottom:0;left:0;width:min(320px,86vw);z-index:90;transform:translateX(-110%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;box-shadow:0 16px 50px rgba(20,28,44,.18);overflow-y:auto}
+#v-ai .aside.open{display:flex!important;transform:translateX(0);visibility:visible;transition:transform .25s ease,visibility 0s}
+#v-ai #aiBack{display:none;position:absolute;inset:0;z-index:85;background:rgba(16,24,40,.35)}
+#v-ai #aiBack.on{display:block}
+#v-ai .drawer-head,#v-ai .new-chat-btn,#v-ai .chat-history{flex:none}
+#v-ai .chat-history{overflow-y:auto;min-height:0;flex:1}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
