@@ -189,8 +189,8 @@ def submit_feedback(request: Request, payload: FeedbackPayload):
     ]
     if payload.algorithm and payload.reason == "bug":
         lines.extend(["", "Algorithme joint :", payload.algorithm[:12000]])
-    text_body = "\\n".join(lines)
-    safe_body = html.escape(text_body).replace("\\n", "<br>")
+    text_body = "\n".join(lines)
+    safe_body = html.escape(text_body).replace("\n", "<br>")
     try:
         send_auth_email(
             settings.email_from,
