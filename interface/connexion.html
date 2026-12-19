@@ -129,14 +129,14 @@
 .auth .field{position:relative;margin:0 0 20px;gap:0}
 .auth .field>label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .auth .field input{height:58px;border:0;border-bottom:2px solid #16233c;border-radius:0;padding:0 48px 0 4px;background:transparent;color:#16233c;font-size:18px}
-.auth .field input::placeholder{color:#34435d;opacity:1}
+.auth .field input::placeholder{color:#34435d;opacity:1}#form .field:first-child:after{content:"✉";position:absolute;right:5px;bottom:13px;color:#16233c;font-size:22px;pointer-events:none}
 .auth .field input:focus{border-color:#2457ad;box-shadow:0 2px 0 #2457ad}
 .auth .field .between{position:relative;display:block}
 .auth .field .between label{display:none}
 .auth .field .between .link{position:absolute;right:0;top:0;transform:translateY(-100%);font-size:13px}
 .auth .password-control{position:relative}
 .auth .password-toggle{right:0;width:44px;height:44px;color:#16233c}
-.auth .remember{justify-content:flex-start;color:#26324a;margin:0 0 20px;font-size:15px}
+.auth .remember{justify-content:space-between;color:#26324a;margin:0 0 20px;font-size:15px;gap:12px}.auth .remember .link{font-size:14px;white-space:nowrap;padding:0}
 .auth .remember input{accent-color:#2457ad}
 .auth .primary{height:58px;border-radius:13px;background:#16233c;font-size:17px}
 .auth .divider{margin:20px 0;font-size:14px}
@@ -162,8 +162,8 @@
 <button class="link" id="resend" type="button" hidden>Renvoyer un code</button>
 <form id="form">
 <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="Adresse e-mail" maxlength="320" required></div>
-<div class="field"><div class="between"><label for="password">Mot de passe</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><div class="password-control"><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="Mot de passe" required><button class="password-toggle" id="passwordToggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/></svg></button></div></div>
-<div class="remember"><label for="remember"><input id="remember" type="checkbox" checked> Se souvenir de moi</label></div>
+<div class="field"><div class="between"><label for="password">Mot de passe</label></div><div class="password-control"><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="Mot de passe" required><button class="password-toggle" id="passwordToggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/></svg></button></div></div>
+<div class="remember"><label for="remember"><input id="remember" type="checkbox" checked> Se souvenir de moi</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div>
 <button class="primary" id="submit" type="submit">Se connecter</button>
 </form>
 <form id="verificationForm" hidden style="margin-top:20px">
