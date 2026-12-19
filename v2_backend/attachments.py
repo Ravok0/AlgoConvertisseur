@@ -34,6 +34,11 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         name = str(item.get("name") or "fichier").replace("\\", "/").split("/")[-1][:120]
         mime = str(item.get("mime_type") or "").lower()
         extension = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        # Normalize common browser-specific JPEG MIME types, including JFIF.
+        if extension in {".jpg", ".jpeg", ".jfif"} and mime in {
+            "application/octet-stream", "image/jfif", "image/jpg", "image/pjpeg"
+        }:
+            mime = "image/jpeg"
         # Browsers often report custom .algo files as application/octet-stream.
         # Treat that extension as plain text before validating and extracting it.
         if extension == ".algo" and mime == "application/octet-stream":
