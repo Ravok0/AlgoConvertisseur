@@ -175,13 +175,23 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
                     if images else _gemini(messages, api_key, model)
                 )
             elif provider == "Groq":
-                pending = _openai_compatible(
-                    "https://api.groq.com/openai/v1", messages, api_key, model, "Groq", images=images
-                )
+                if images:
+                    pending = _openai_compatible(
+                        "https://api.groq.com/openai/v1", messages, api_key, model, "Groq", images=images
+                    )
+                else:
+                    pending = _openai_compatible(
+                        "https://api.groq.com/openai/v1", messages, api_key, model, "Groq"
+                    )
             else:
-                pending = _openai_compatible(
-                    "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter", images=images
-                )
+                if images:
+                    pending = _openai_compatible(
+                        "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter", images=images
+                    )
+                else:
+                    pending = _openai_compatible(
+                        "https://openrouter.ai/api/v1", messages, api_key, model, "OpenRouter"
+                    )
             answer = await asyncio.wait_for(pending, timeout=PROVIDER_CALL_TIMEOUT)
             return answer, provider
         except Exception as exc:
