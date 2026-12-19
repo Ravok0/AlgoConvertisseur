@@ -400,19 +400,36 @@ const mobile=()=>matchMedia("(max-width:860px)").matches;
 function msg(host,t,c,extra){const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";
- const ta=el("textarea");ta.placeholder="Pose une question sur ton algorithme…";ta.setAttribute("aria-label","Ta question");
+ const ta=el("textarea");ta.placeholder="Pose une question ou joins une fiche / photo…";ta.setAttribute("aria-label","Ta question");
  const bar=el("div","cbar"),snd=el("button","cbtn go");snd.type="button";snd.setAttribute("aria-label","Envoyer");snd.innerHTML='<svg class="i"><use href="#i-send"/></svg>';
+ const picker=el("input");picker.type="file";picker.accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.algo,.docx,image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";picker.multiple=true;picker.hidden=true;
+ const attach=el("button","chip","Joindre un fichier");attach.type="button";attach.onclick=()=>picker.click();
+ const selected=[];const fileList=el("div","attachment-list");fileList.setAttribute("aria-live","polite");
+ function renderFiles(){fileList.replaceChildren();selected.forEach((file,index)=>{const item=el("span","attachment-chip",file.name);const remove=el("button","", "×");remove.type="button";remove.setAttribute("aria-label","Retirer "+file.name);remove.onclick=()=>{selected.splice(index,1);renderFiles()};item.append(remove);fileList.append(item)});attach.textContent=selected.length?"Ajouter ("+selected.length+"/3)":"Joindre un fichier"}
+ picker.onchange=async()=>{
+  const incoming=Array.from(picker.files||[]);picker.value="";
+  if(selected.length+incoming.length>3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");return}
+  for(const file of incoming){
+   if(file.size===0||file.size>4*1024*1024){msg(msgs,file.name+" dépasse la limite de 4 Mo ou est vide.","a");continue}
+   if(selected.some(x=>x.name===file.name)){continue}
+   try{const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});selected.push({name:file.name,mime_type:file.type||"application/octet-stream",data:String(dataUrl).split(",")[1]})}
+   catch(error){msg(msgs,"Impossible de lire "+file.name+".","a")}
+  }
+  if(selected.length>0&&selected.reduce((n,x)=>n+(x.data.length*0.75),0)>8*1024*1024){selected.pop();msg(msgs,"La taille totale des fichiers ne doit pas dépasser 8 Mo.","a")}
+  renderFiles();
+ };
  if(full)[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;ta.focus()};bar.append(c)});
- bar.append(el("span","sp1"),snd);host.append(ta,bar);
+ bar.append(attach,picker,el("span","sp1"),snd);host.append(ta,fileList,bar);
  let busy=false;
  async function send(){
-  const value=ta.value.trim();if(!value||busy)return;
+  const value=ta.value.trim();if((!value&&!selected.length)||busy)return;
   if(typeof window.acSendAI!=="function"){msg(msgs,"L’assistant se prépare. Réessaie dans un instant.","a");return}
-  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;
-  msg(msgs,value,"u");const pending=msg(msgs,"Je réfléchis…","a");
-  try{const result=await window.acSendAI(value);pending.textContent=result.answer;if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider))}
+  busy=true;ta.value="";ta.disabled=true;snd.disabled=true;attach.disabled=true;
+  const prompt=value||"Analyse les fichiers joints et explique-moi leur contenu.";
+  msg(msgs,prompt+(selected.length?" · "+selected.length+" fichier(s) joint(s)":""),"u");const pending=msg(msgs,selected.length?"J’analyse tes fichiers…":"Je réfléchis…","a");
+  try{const result=await window.acSendAI(prompt,selected.slice());pending.textContent=result.answer;if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderFiles()}
   catch(error){pending.textContent=error.message||"La demande n’a pas abouti.";if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
-  finally{busy=false;ta.disabled=false;snd.disabled=false;ta.focus()}
+  finally{busy=false;ta.disabled=false;snd.disabled=false;attach.disabled=false;ta.focus()}
  }
  snd.onclick=send;ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 }
@@ -486,7 +503,7 @@ function instantReply(question){
  if(/^(merci|merci beaucoup|thanks)$/.test(q))return "Avec plaisir ! Envoie-moi ton algorithme ou pose-moi une autre question.";
  return null;
 }
-window.acSendAI=async question=>{
+window.acSendAI=async (question,attachments=[])=>{
  await authReady;
  if(!currentUser)throw Object.assign(new Error("Tu dois te connecter pour utiliser l’assistant. Je t’ouvre la page de connexion…"),{code:"LOGIN_REQUIRED"});
  const profile=await api("/api/auth/me");
@@ -497,7 +514,7 @@ window.acSendAI=async question=>{
  if(Number(usage.credits_remaining)<=0)throw new Error("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
  const messages=[...conversation,{role:"user",content:question}].slice(-20);
  const algorithm=(byId("al")?.value||"").trim().slice(0,12000);
- const result=await api("/api/chat","POST",{messages,algorithm,translation_error:""});
+ const result=await api("/api/chat","POST",{messages,algorithm,translation_error:"",attachments});
  conversation.push({role:"user",content:question},{role:"assistant",content:result.answer});
  if(conversation.length>20)conversation=conversation.slice(-20);
  setCredits(result.credits_remaining);
