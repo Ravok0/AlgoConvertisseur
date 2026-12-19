@@ -171,7 +171,7 @@ def submit_feedback(request: Request, payload: FeedbackPayload):
         claims = _claims_from_request(request, require_verified=False)
     if not contact_email and claims:
         contact_email = str(claims.get("email", ""))[:320]
-    if contact_email and not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", contact_email):
+    if contact_email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email):
         return JSONResponse({"detail": "Adresse e-mail invalide."}, status_code=422)
     settings = get_settings()
     if not settings.email_from:
