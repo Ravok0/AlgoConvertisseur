@@ -340,6 +340,8 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
  .aiwelcome{padding:18px}
 }
 @media(min-width:861px){#v-ai .aiwrap{overflow:hidden;border-radius:24px}#v-ai .ai{height:calc(100vh - 110px)}}
+
+.typing-dots{display:inline-flex;align-items:center;gap:5px;height:22px}.typing-dots i{width:7px;height:7px;border-radius:50%;background:#7b8799;animation:dot 1s infinite}.typing-dots i:nth-child(2){animation-delay:.15s}.typing-dots i:nth-child(3){animation-delay:.3s}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -488,6 +490,23 @@ function renderRichText(parent,text){
  if(code){const pre=el("pre", "",codeLines.join("\\n"));parent.append(pre)}
  flush();endList();
 }
+let chatSessions=[];let activeChatId=null;
+try{chatSessions=JSON.parse(localStorage.getItem("ac.chat.history")||"[]");if(!Array.isArray(chatSessions))chatSessions=[]}catch(e){chatSessions=[]}
+function persistChats(){try{localStorage.setItem("ac.chat.history",JSON.stringify(chatSessions.slice(0,30)))}catch(e){}}
+function renderHistory(){const host=$("chatHistory");if(!host)return;host.replaceChildren();if(!chatSessions.length){host.append(el("p","mut","Tes discussions apparaîtront ici."));return}chatSessions.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(chat=>{const b=el("button","history-item"+(chat.id===activeChatId?" active":""),chat.title||"Nouvelle discussion");b.type="button";b.onclick=()=>openSavedChat(chat.id);host.append(b)})}
+function saveActiveChat(question,answer,userNode){
+ let chat=chatSessions.find(x=>x.id===activeChatId);
+ if(!chat){activeChatId=String(Date.now())+"-"+Math.random().toString(36).slice(2,7);chat={id:activeChatId,title:question.slice(0,48)||"Nouvelle discussion",updatedAt:Date.now(),messages:[]};chatSessions.unshift(chat)}
+ const files=userNode?Array.from(userNode.querySelectorAll(".msg-file,.msg-image")).map(node=>({name:node.alt||node.textContent||"Fichier joint",type:node.classList.contains("msg-image")?"image":"file"})):[];
+ chat.messages.push({role:"user",content:question,attachments:files},{role:"assistant",content:answer});
+ chat.updatedAt=Date.now();chatSessions=chatSessions.filter(x=>x.id!==chat.id).concat(chat).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,30);persistChats();renderHistory();$("aiWelcome").classList.add("hidden")
+}
+function openSavedChat(id){
+ const chat=chatSessions.find(x=>x.id===id);if(!chat)return;activeChatId=id;$("msgs").replaceChildren();$("aiWelcome").classList.add("hidden");conversation=chat.messages.map(m=>({role:m.role,content:m.content}));conversationAttachments=[];
+ chat.messages.forEach(item=>{const node=msg($("msgs"),item.content,item.role==="user"?"u":"a");if(item.role==="user"&&item.attachments&&item.attachments.length){const wrap=el("div","msg-files");item.attachments.forEach(file=>{const card=el("div","msg-file");card.append(iconUse(file.type==="image"?"image":"file"),el("span","",file.name));wrap.append(card)});node.append(wrap)}});
+ renderHistory();drawer(false)
+}
+function startNewChat(){activeChatId=null;conversation=[];conversationAttachments=[];$("msgs").replaceChildren();$("aiWelcome").classList.remove("hidden");renderHistory();drawer(false)}
 function msg(host,t,c,extra){const m=el("div","m "+c);if(c==="a"){const body=el("div","answer-body");renderRichText(body,t);m.append(body)}else m.textContent=t;if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
 function showAttachmentCards(container,items,preview=false){
  if(!items||!items.length)return;const wrap=el("div","msg-files");
@@ -543,7 +562,7 @@ function composer(host,msgs,full){
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
 $("aiMenu").onclick=()=>drawer(true);$("aiBack").onclick=()=>drawer(false);
-$("newChat").onclick=()=>{$("msgs").replaceChildren();$("mmsgs").replaceChildren();window.acClearAI?.();drawer(false)};
+$("newChat").onclick=startNewChat;$("newChatTop").onclick=startNewChat;$("drawerClose").onclick=()=>drawer(false);$("mmsgs").replaceChildren();
 const mini=$("aiMini");$("aiFab").onclick=()=>mini.classList.toggle("hidden");$("miniClose").onclick=()=>mini.classList.add("hidden");$("miniFull").onclick=()=>{mini.classList.add("hidden");go("ai")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){mini.classList.add("hidden");drawer(false)}});
 // paramètres
@@ -627,5 +646,6 @@ window.acSendAI=async (question,attachments=[])=>{
  return {answer:result.answer,provider:result.provider};
 };
 window.acClearAI=()=>{conversation=[];conversationAttachments=[]};
+renderHistory();if(chatSessions.length){const latest=chatSessions.slice().sort((a,b)=>b.updatedAt-a.updatedAt)[0];openSavedChat(latest.id)}
 </script>
 </body></html>
