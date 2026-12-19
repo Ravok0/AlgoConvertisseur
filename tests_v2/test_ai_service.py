@@ -116,7 +116,7 @@ def test_photo_falls_back_to_groq_vision(monkeypatch):
         groq_api_key=SecretStr("groq-secret"),
         openrouter_api_key=SecretStr("router-secret"),
         gemini_model="gemini-vision-test",
-        groq_model="qwen/qwen3.8-27b",
+        groq_model="qwen/qwen3.6-27b",
         openrouter_model="router-vision-test",
     )
     calls = []
@@ -144,7 +144,7 @@ def test_photo_falls_back_to_groq_vision(monkeypatch):
     assert provider == "Groq"
     assert calls == [
         ("Gemini", "image/png"),
-        ("Groq", "qwen/qwen3.8-27b", "image/png"),
+        ("Groq", "qwen/qwen3.6-27b", "image/png"),
     ]
 
 
