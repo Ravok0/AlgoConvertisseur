@@ -19,13 +19,82 @@
 .password-toggle[aria-pressed="true"] .eye-closed{display:block}
 </style>
 
+<style id="connexion-reference-style">
+/* Reproduction responsive de la maquette HTML fournie */
+.layout{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:0;background:#f8f7f3;overflow:hidden}
+.brand{display:flex!important;flex-direction:column;justify-content:space-between;min-width:0;padding:clamp(28px,5vw,68px);background:#14264f;color:#fff;border:0}
+.brandline{display:flex;align-items:center;gap:13px;font-size:19px;font-weight:750;color:#fff}
+.brandline img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff;padding:4px}
+.pitch{margin-top:70px}.pitch h1{max-width:520px;font:700 clamp(38px,4.4vw,58px)/1.08 Inter,Arial,sans-serif;letter-spacing:-1.8px;color:#fff;margin:0}
+.pitch p{max-width:440px;color:#c5d0e7;font-size:16px;line-height:1.65;margin:18px 0 0}
+.sample{position:relative;margin:56px 0 0;width:min(100%,540px);height:250px;border:0;background:transparent;padding:0;box-shadow:none;font:13px/1.8 "JetBrains Mono",Consolas,monospace}
+.sample-card{position:absolute;border-radius:16px;padding:16px 18px;box-shadow:0 18px 40px rgba(0,0,0,.28);font:13px/1.8 "JetBrains Mono",Consolas,monospace}
+.sample-card strong{display:block;margin-bottom:8px;font:600 11px Inter,Arial,sans-serif;letter-spacing:1px}
+.sample-card pre{margin:0;white-space:pre-wrap}
+.sample-algo{left:0;top:0;width:min(290px,64%);background:#14264f;border:1px solid #2a4177;color:#e8eefb;z-index:1}
+.sample-algo strong{color:#b9c6e6}
+.sample-algo b{color:#b8c9f4}.sample-algo em{color:#f1c28f;font-style:normal}
+.sample-c{left:min(230px,43%);top:84px;width:min(300px,60%);background:#fff;color:#1d1d1b;z-index:2}
+.sample-c strong{color:#55534d}.sample-c span{color:#1747b5}.sample-c i{color:#8a4b00;font-style:normal}
+.right{display:flex;align-items:center;justify-content:center;min-width:0;padding:clamp(24px,5vw,72px);background:#f8f7f3}
+.auth{position:relative;width:min(100%,440px);padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;text-align:left;color:#1d1d1b}
+.auth-close{position:absolute;right:0;top:-42px;border:0;background:transparent;color:#55534d;font-size:28px;cursor:pointer}
+.auth-brand{display:none}
+.tabs{display:flex;background:#e9e7e0;border:0;padding:4px;border-radius:14px;margin:0 0 30px}
+.tab{flex:1;min-height:44px;border:0;border-radius:11px;background:transparent;color:#55534d;font-size:14px;font-weight:650}
+.tab.active{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);color:#1d1d1b}
+.auth h2{font:700 36px/1.15 Inter,Arial,sans-serif;letter-spacing:-1px;color:#1d1d1b;margin:0 0 8px}
+.auth .sub{color:#55534d;font-size:15px;margin:0 0 22px}
+.auth .field{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;text-align:left}
+.auth .field label{font-size:14px;font-weight:650;color:#33312e}
+.auth .field input{height:52px;width:100%;border:1px solid #cfccc4;border-radius:10px;padding:0 14px;background:#fff;color:#1d1d1b;font:15px Inter,Arial,sans-serif}
+.auth .field input:focus{outline:0;border-color:#1747b5;box-shadow:0 0 0 3px rgba(23,71,181,.12)}
+.auth .password-control input{padding-right:54px!important}
+.auth .password-toggle{right:4px;color:#55534d}
+.auth .password-toggle:hover{background:#f0eee8;color:#1747b5}
+.auth .between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.auth .link,.auth .bottom button{color:#1747b5;font-size:13px}
+.auth .remember{display:flex;align-items:center;margin:0 0 18px;color:#55534d;font-size:14px}
+.auth .remember label{display:flex;align-items:center;gap:9px;cursor:pointer}
+.auth .remember input{width:18px;height:18px;margin:0;accent-color:#1747b5}
+.auth .primary{height:54px;width:100%;border:0;border-radius:11px;background:#1747b5;color:#fff;font-size:15px;font-weight:700;box-shadow:0 8px 20px rgba(23,71,181,.2);margin-top:4px}
+.auth .divider{display:flex;align-items:center;gap:12px;color:#66635b;font-size:13px;margin:20px 0}
+.auth .divider:before,.auth .divider:after{content:"";height:1px;background:#cfccc4;flex:1}
+.auth .google{height:52px;width:100%;display:flex;align-items:center;justify-content:center;border:1px solid #cfccc4;border-radius:11px;background:#fff;color:#1d1d1b;font-size:14px;font-weight:600}
+.auth .bottom{text-align:center;color:#55534d;font-size:14px;margin:20px 0 0}
+.auth .message{border-radius:10px}
+.auth .message.error{background:#fff0ef;color:#a1261d}
+.auth .message.ok{background:#eaf6ef;color:#17633b}
+@media(max-width:850px){
+ .layout{grid-template-columns:1fr;min-height:100svh;overflow:auto}
+ .brand{padding:24px 7vw 18px;min-height:230px}
+ .brandline{font-size:17px}.brandline img{width:38px;height:38px}
+ .pitch{margin-top:26px}.pitch h1{font-size:clamp(30px,8vw,42px);letter-spacing:-1px}
+ .pitch p{font-size:14px;line-height:1.5;margin-top:9px}
+ .sample{display:none}
+ .right{align-items:flex-start;padding:30px 7vw 42px}
+ .auth{width:min(100%,480px)}
+ .auth-close{right:0;top:-28px}
+ .auth h2{font-size:32px}
+}
+@media(max-width:420px){.auth h2{font-size:29px}.tabs{margin-bottom:24px}.auth .primary{height:52px}}
+</style>
 </head>
 <body>
 <main class="layout">
 <section class="brand">
 <div class="brandline"><img src="/logo.svg" alt="Logo AlgoConvertisseur"><span>AlgoConvertisseur</span></div>
 <div class="pitch"><h1>Écris ton algo.<br>Récupère ton C.</h1><p>Connecte-toi pour garder ton historique et retrouver tes exemples sur tous tes appareils.</p></div>
-<div class="sample"><strong>ALGORITHME</strong><br>Variables n : entier<br>Début<br>　 Lire(n)<br>　 Ecrire(n * 2)<br>Fin</div>
+<div class="sample" aria-label="Exemple d'algorithme et de code C">
+  <div class="sample-card sample-algo"><strong>ALGORITHME</strong><pre><b>Variables</b> n : entier
+<b>Début</b>
+  <em>Lire</em>(n)
+  <em>Ecrire</em>(n * 2)
+<b>Fin</b></pre></div>
+  <div class="sample-card sample-c"><strong>CODE C</strong><pre><span>int</span> n;
+scanf(<i>"%d"</i>, &amp;n);
+printf(<i>"%d"</i>, n * 2);</pre></div>
+</div>
 </section>
 <section class="right">
 <div class="auth" id="authPanel"><button class="auth-close" id="authClose" type="button" aria-label="Retour à l’accueil">×</button>
