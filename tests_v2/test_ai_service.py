@@ -150,7 +150,7 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
 
     assert answer == "Réponse de test."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 6.0
+    assert captured["timeout"].read == 9.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
     assert captured["headers"] == {"x-goog-api-key": "test-secret"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
@@ -193,7 +193,7 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     )
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 6.0
+    assert captured["timeout"].read == 9.0
     assert captured["payload"]["max_completion_tokens"] == 2048
     assert "max_tokens" not in captured["payload"]
 
