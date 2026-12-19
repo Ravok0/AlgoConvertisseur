@@ -140,7 +140,7 @@ details{background:#fff;border:1px solid var(--line);border-radius:18px;padding:
 .orb{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9bb8ff 45%,#7a6cff);box-shadow:0 14px 40px rgba(90,100,255,.35)}
 .compose{width:min(640px,100%);background:#fff;border-radius:22px;box-shadow:0 14px 40px rgba(30,40,70,.1);padding:14px;text-align:left}.compose textarea{width:100%;border:0;resize:none;min-height:64px;background:none;font-size:16px;outline:0}
 .chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:14px}.chip .i{width:18px;height:18px}
-.msgs{width:min(640px,100%);display:flex;flex-direction:column;gap:8px}.m{padding:10px 14px;border-radius:16px;max-width:85%;text-align:left;animation:up .3s both}.m.u{align-self:flex-end;background:var(--blue);color:#fff}.m.a{align-self:flex-start;background:#fff;color:var(--muted)}.m .attachment-preview{display:block;width:auto;max-width:min(260px,100%);max-height:240px;object-fit:contain;margin:10px 0 2px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:#fff}
+.msgs{width:min(640px,100%);display:flex;flex-direction:column;gap:8px}.m{padding:10px 14px;border-radius:16px;max-width:85%;text-align:left;animation:up .3s both}.m.u{align-self:flex-end;background:var(--blue);color:#fff}.m.a{align-self:flex-start;background:#fff;color:var(--muted)}
 /* paramètres : panneau sombre */
 #setWrap{position:fixed;inset:0;z-index:60;background:rgba(10,10,12,.5)}
 #setPanel{position:absolute;top:14px;bottom:14px;right:14px;width:min(340px,calc(100% - 28px));background:linear-gradient(160deg,var(--p2),var(--p));color:#f1e9e2;border:1px solid #3a3531;border-radius:28px;padding:18px 16px;overflow:auto;animation:slide .35s both;box-shadow:0 30px 70px rgba(0,0,0,.5)}
@@ -388,53 +388,20 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 #fbForm .x{color:var(--ink)}#fbForm .x .i{width:18px;height:18px;color:var(--ink)}
 .ai:has(#msgs>*) .orb,.ai:has(#msgs>*) h2{display:none}
 
-/* Navigation plus lisible : menu latéral ouvert sur ordinateur, barre mobile avec libellés */
-#side{width:248px}
-#side.open{width:248px}
-#side .brand{justify-content:flex-start}
-#side.open .brand span,#side.open .nav span{display:block}
-#side .nav{min-height:48px;border-radius:16px}
-#side .nav.on{background:#e8efff;color:#1747b5}
-#side .nav:hover{background:#fff}
-@media(max-width:860px){
- #side,#side.open{left:8px;right:8px;bottom:8px;top:auto;width:auto;height:auto;margin:0;padding:6px;gap:2px;flex-direction:row;align-items:stretch;overflow:visible;border-radius:22px;background:rgba(255,255,255,.97);box-shadow:0 10px 34px rgba(25,35,60,.18);backdrop-filter:blur(16px)}
- #side .brand,#side .sp,#side .sec,#side #openSettings,#side #openLogin,#side #sub{display:none!important}
- #side .nav{flex:1;min-width:0;min-height:58px;padding:5px 1px;gap:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:15px;font-size:10px}
- #side .nav span{display:block!important;font-size:10px;line-height:1.1;white-space:nowrap}
- #side .nav .i{width:19px;height:19px}
- #side .nav.on{background:#e8efff;color:#1747b5}
- main{padding-bottom:104px}
-}
-
-/* Assistant : vraie zone de conversation et champ de saisie confortable */
-#v-ai.on,.aiwrap{min-height:calc(100vh - 44px)}
-.ai{align-items:stretch;justify-content:flex-start;min-height:calc(100vh - 110px);padding:28px clamp(12px,3vw,38px) 22px}
-.ai .msgs{width:min(100%,1040px);max-height:none;min-height:0;flex:1 1 auto;align-self:center;overflow:auto;padding:12px 4px}
-.ai:has(#msgs>*) .msgs{min-height:180px;max-height:none;flex:1 1 auto}
-.ai #aiComposer{width:min(1040px,100%)!important;align-self:center;margin:14px auto 0!important}
-#aiComposer .compose{width:100%!important;max-width:1040px!important}
-#aiComposer .pill{width:100%;border-radius:26px;padding:10px 12px}
-#aiComposer .pill textarea{min-height:104px!important;max-height:240px!important;line-height:1.55;padding:14px 10px}
-#aiComposer .prow{align-items:flex-end}
-.msgs .m{max-width:min(88%,860px);padding:13px 16px;line-height:1.65}
-.msgs .m.a{max-width:min(96%,900px);color:var(--ink)}
-.answer-body{font-size:15.5px;line-height:1.75;overflow-wrap:anywhere}
-.answer-body p{margin:0 0 12px}.answer-body p:last-child{margin-bottom:0}
-.answer-body h3,.answer-body h4{margin:18px 0 8px;color:var(--ink);line-height:1.35}
-.answer-body ul,.answer-body ol{margin:8px 0 14px;padding-left:24px}
+/* Améliorations fonctionnelles du chat, sans modifier sa mise en page */
+.msgs .m .attachment-preview{display:block;width:auto;max-width:min(260px,100%);max-height:240px;object-fit:contain;margin:10px 0 2px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:#fff}
+.answer-body{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+.answer-body p{margin:0 0 10px}
+.answer-body h3,.answer-body h4{margin:16px 0 7px;color:var(--ink);line-height:1.35}
+.answer-body ul,.answer-body ol{margin:8px 0 12px;padding-left:24px}
 .answer-body blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--blue);background:#f5f7fb;border-radius:0 10px 10px 0;color:var(--muted)}
 .answer-body li{margin:4px 0}
-.answer-body strong{font-weight:750;color:var(--ink)}
+.answer-body strong{font-weight:700;color:var(--ink)}
 .answer-body code{font:13px/1.6 ui-monospace,Consolas,monospace;background:#edf1f8;border-radius:5px;padding:2px 5px}
 .answer-body pre{max-width:100%;overflow:auto;margin:12px 0;padding:14px 16px;border-radius:12px;background:#171b25;color:#f4f6fb}
 .answer-body pre code{padding:0;background:none;color:inherit;white-space:pre}
-@media(max-width:860px){
- #v-ai.on,.aiwrap{min-height:calc(100vh - 120px)}
- .ai{min-height:calc(100vh - 130px);padding:58px 8px 10px}
- .ai .msgs{width:100%;padding:8px 2px}
- #aiComposer .pill textarea{min-height:96px!important;max-height:220px!important}
- .msgs .m{max-width:94%}
-}
+/* Champ de saisie un peu plus haut, en conservant le style original */
+#aiComposer .pill textarea{min-height:88px!important;max-height:180px}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
