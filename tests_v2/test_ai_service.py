@@ -196,3 +196,39 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     assert captured["timeout"].read == 6.0
     assert captured["payload"]["max_completion_tokens"] == 2048
     assert "max_tokens" not in captured["payload"]
+
+
+def test_photo_requests_use_gemini_vision_only(monkeypatch):
+    settings = SimpleNamespace(
+        gemini_api_key=SecretStr("gemini-secret"),
+        groq_api_key=SecretStr("groq-secret"),
+        openrouter_api_key=SecretStr("router-secret"),
+        gemini_model="gemini-vision-test",
+        groq_model="text-model",
+        openrouter_model="router-model",
+    )
+    received = {}
+
+    async def fake_gemini(messages, key, model, images=None):
+        received["key"] = key
+        received["model"] = model
+        received["images"] = images
+        return "Je vois une photo."
+
+    async def unused_text_provider(*args, **kwargs):
+        raise AssertionError("A photo must not be sent to a text-only model")
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service, "_gemini", fake_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", unused_text_provider)
+
+    answer, provider = asyncio.run(
+        ai_service.generate_chat_reply(
+            [{"role": "user", "content": "Que vois-tu ?"}],
+            images=[{"mime_type": "image/png", "data": "aW1hZ2U="}],
+        )
+    )
+    assert answer == "Je vois une photo."
+    assert provider == "Gemini"
+    assert received["model"] == "gemini-vision-test"
+    assert received["images"][0]["mime_type"] == "image/png"
