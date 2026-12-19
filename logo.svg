@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="78" fill="#03091f"/>
-<path d="M67 342 154 164c10-21 24-31 47-31h12c23 0 38 11 50 32l69 128-67 18-31-52-72 0-38 83H94c-25 0-38-18-27-40zm125-126-29 59h60l-31-59z" fill="#fff"/>
-<path d="M274 210c31-58 89-91 151-91 54 0 96 23 126 62l-43 35c-21-25-48-39-82-39-42 0-78 21-97 57l-55-24z" fill="#2687f5"/>
-<path d="M272 298c21 38 57 60 100 60 35 0 63-14 84-40l43 34c-30 40-73 63-128 63-64 0-121-35-151-94l52-23z" fill="#2687f5"/>
-<path d="M111 383c54-74 124-113 218-119v-31l91 62-91 62v-30c-81 5-145 25-218 56z" fill="#2687f5" stroke="#03091f" stroke-width="8" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AlgoConvertisseur">
+<rect width="512" height="512" rx="76" fill="#ffffff"/>
+<text x="70" y="390" font-family="Georgia, 'Times New Roman', serif" font-size="390" font-weight="400" fill="#171717">C</text>
+<text x="222" y="378" font-family="Georgia, 'Times New Roman', serif" font-size="300" font-weight="700" fill="#2f6bff">A</text>
 </svg>
