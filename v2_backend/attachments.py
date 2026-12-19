@@ -59,6 +59,8 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
                 reader = PdfReader(io.BytesIO(raw))
                 if reader.is_encrypted:
                     raise ValueError("PDF protégé")
+                if len(reader.pages) > 40:
+                    raise ValueError("PDF trop long")
                 text = "\n".join(page.extract_text() or "" for page in reader.pages)
             except Exception:
                 raise HTTPException(status_code=422, detail=f"Je n'arrive pas à lire le texte de {name}. Essaie un PDF non protégé ou une photo.")
@@ -68,6 +70,9 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         else:
             try:
                 with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                    document_part = archive.getinfo("word/document.xml")
+                    if document_part.file_size > MAX_FILE_BYTES:
+                        raise ValueError("Document décompressé trop volumineux")
                     xml = ElementTree.fromstring(archive.read("word/document.xml"))
                 ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
                 text = "\n".join("".join(node.itertext()) for node in xml.findall(".//w:p", ns))
