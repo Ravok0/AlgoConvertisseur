@@ -14,7 +14,7 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=2.5, read=9.0, write=4.0, pool=2.0)
+PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=3.0, read=9.0, write=4.0, pool=2.0)
 PROVIDER_CALL_TIMEOUT = 11.5
 
 
