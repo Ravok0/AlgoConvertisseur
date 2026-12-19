@@ -200,3 +200,39 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_algorithm_photo_request_uses_official_converter(monkeypatch):
+    import asyncio
+    from v2_backend import chat
+
+    algorithm = "Algorithme Test\nVariables n : entier\nDébut\n    Ecrire(n)\nFin"
+    fence = chr(96) * 3
+    async def fake_vision(messages, images=None):
+        assert images
+        assert "Ne génère PAS de code C" in messages[-1]["content"]
+        return ("Voici la correction :\n" + fence + "algo\n" + algorithm + "\n" + fence, "Gemini")
+
+    monkeypatch.setattr(chat, "generate_chat_reply", fake_vision)
+    answer, provider = asyncio.run(
+        chat._answer_algorithm_photo(
+            [{"role": "user", "content": "Corrige cet algorithme sur la photo."}],
+            [{"mime_type": "image/png", "data": "aW1hZ2U="}],
+        )
+    )
+
+    assert provider == "Gemini"
+    assert "Algorithme corrigé :" in answer
+    assert fence + "algo" in answer
+    assert "Traduction générée par notre moteur :" in answer
+    assert fence + "c" in answer
+    assert "#include" in answer
+
+
+def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
+    from v2_backend.chat import _is_algorithm_photo_request
+
+    image = [{"mime_type": "image/png", "data": "aW1hZ2U="}]
+    assert _is_algorithm_photo_request("Corrige cet algorithme", image)
+    assert not _is_algorithm_photo_request("Bonjour", image)
+    assert not _is_algorithm_photo_request("Corrige cet algorithme", [])
