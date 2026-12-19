@@ -6,10 +6,12 @@ on:
       - main
       - v2
       - feature/procedures-expression-engine
+      - interface-v3
   pull_request:
     branches:
       - main
       - v2
+      - interface-v3
 
 jobs:
   v1-tests:
