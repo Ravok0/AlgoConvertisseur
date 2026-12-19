@@ -110,6 +110,44 @@ def test_missing_openrouter_key_does_not_block_gemini_or_groq(monkeypatch):
     assert provider == "Groq"
     assert calls == ["Groq"]
 
+def test_photo_falls_back_to_groq_vision(monkeypatch):
+    settings = SimpleNamespace(
+        gemini_api_key=SecretStr("gemini-secret"),
+        groq_api_key=SecretStr("groq-secret"),
+        openrouter_api_key=SecretStr("router-secret"),
+        gemini_model="gemini-vision-test",
+        groq_model="qwen/qwen3.8-27b",
+        openrouter_model="router-vision-test",
+    )
+    calls = []
+
+    async def failed_gemini(messages, key, model, images=None):
+        calls.append(("Gemini", images[0]["mime_type"]))
+        raise ai_service.AIProviderError("Gemini unavailable")
+
+    async def successful_groq(base_url, messages, key, model, provider, images=None):
+        calls.append((provider, model, images[0]["mime_type"]))
+        return "J'ai bien analysé l'image."
+
+    monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
+
+    answer, provider = asyncio.run(
+        ai_service.generate_chat_reply(
+            [{"role": "user", "content": "Que vois-tu sur cette image ?"}],
+            images=[{"mime_type": "image/png", "data": "aW1hZ2U="}],
+        )
+    )
+
+    assert answer == "J'ai bien analysé l'image."
+    assert provider == "Groq"
+    assert calls == [
+        ("Gemini", "image/png"),
+        ("Groq", "qwen/qwen3.8-27b", "image/png"),
+    ]
+
+
 def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     captured = {}
 
@@ -150,7 +188,7 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
 
     assert answer == "Réponse de test."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 9.0
+    assert captured["timeout"].read == 16.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
     assert captured["headers"] == {"x-goog-api-key": "test-secret"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
@@ -193,7 +231,7 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     )
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 3.0
-    assert captured["timeout"].read == 9.0
+    assert captured["timeout"].read == 16.0
     assert captured["payload"]["max_completion_tokens"] == 2048
     assert "max_tokens" not in captured["payload"]
 
