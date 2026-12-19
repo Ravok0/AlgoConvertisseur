@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./algoconvertisseur_v2.db"
     allowed_hosts: str = "algoconvertisseur-v2.onrender.com"
     public_base_url: str = "http://localhost:8000"
+    admin_email: str | None = None
     session_secret: SecretStr | None = None
 
     # Firebase Admin credentials stay exclusively on the server.
