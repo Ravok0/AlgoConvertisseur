@@ -14,7 +14,7 @@ MAX_TOTAL_BYTES = 8 * 1024 * 1024
 MAX_FILES = 3
 MAX_EXTRACTED_CHARS = 20000
 ALLOWED = {
-    "image/jpeg": {".jpg", ".jpeg"},
+    "image/jpeg": {".jpg", ".jpeg", ".jfif"},
     "image/png": {".png"},
     "image/webp": {".webp"},
     "application/pdf": {".pdf"},
@@ -39,7 +39,7 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         if extension == ".algo" and mime == "application/octet-stream":
             mime = "text/plain"
         if mime not in ALLOWED or extension not in ALLOWED[mime]:
-            raise HTTPException(status_code=415, detail=f"Format non accepté : {name}. Utilise JPG, PNG, WEBP, PDF, TXT ou DOCX.")
+            raise HTTPException(status_code=415, detail=f"Format non accepté : {name}. Utilise JPG, JPEG/JFIF, PNG, WEBP, PDF, TXT ou DOCX.")
         try:
             raw = base64.b64decode(item.get("data", ""), validate=True)
         except (binascii.Error, ValueError, TypeError):
