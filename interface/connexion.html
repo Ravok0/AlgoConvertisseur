@@ -20,7 +20,7 @@
 </style>
 
 <style id="connexion-reference-style">
-/* Reproduction responsive de la maquette HTML fournie */
+/* Reproduction fidèle de la maquette : fonds unis, sans feuillage ni décor derrière le formulaire */
 .layout{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:0;background:#f8f7f3;overflow:hidden}
 .brand{display:flex!important;flex-direction:column;justify-content:space-between;min-width:0;padding:clamp(28px,5vw,68px);background:#14264f;color:#fff;border:0}
 .brandline{display:flex;align-items:center;gap:13px;font-size:19px;font-weight:750;color:#fff}
@@ -78,7 +78,18 @@
  .auth h2{font-size:32px}
 }
 @media(max-width:420px){.auth h2{font-size:29px}.tabs{margin-bottom:24px}.auth .primary{height:52px}}
-</style>
+
+/* Neutralise tout ancien décor pseudo-élément ou effet végétal en arrière-plan */
+.layout::before,.layout::after,.brand::before,.brand::after,.right::before,.right::after,.auth::before,.auth::after{content:none!important;display:none!important;background-image:none!important;filter:none!important}
+.layout,.brand,.right{background-image:none!important}
+.brand{background-color:#0d1b3e!important;background:#0d1b3e!important}
+.right{background-color:#f5f4ef!important;background:#f5f4ef!important}
+.auth{background:transparent!important}
+@media(max-width:850px){
+ .layout{background:#f5f4ef!important}
+ .brand{background:#0d1b3e!important}
+ .right{background:#f5f4ef!important}
+}</style>
 </head>
 <body>
 <main class="layout">
