@@ -98,6 +98,11 @@ def _sync_user(db: Session, claims: dict) -> User:
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
 
+    # Promote only the explicitly configured, verified owner account.
+    # The email comes from server configuration, never from the browser.
+    if settings.admin_email and email == settings.admin_email.strip().lower() and claims.get("email_verified") is True:
+        user.role = "admin"
+
     # Firebase is authoritative for identity fields; SQL remains authoritative
     # for role, account status, quotas, and application data.
     user.email = email
