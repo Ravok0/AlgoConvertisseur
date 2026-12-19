@@ -149,3 +149,54 @@ def test_chat_refunds_credit_when_all_ai_providers_fail(tmp_path, monkeypatch):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
+    import base64
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-photo.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="photo@example.com", role="user", is_active=True
+    )
+    received = {}
+
+    async def fake_reply(messages, images=None):
+        received["message"] = messages[-1]["content"]
+        received["images"] = images
+        return "Je vois un algorithme sur la photo.", "Gemini"
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
+    image_data = base64.b64encode(b"sample-image").decode("ascii")
+    try:
+        response = TestClient(app, client=("photo-chat-test", 50003)).post(
+            "/api/chat",
+            json={
+                "messages": [{"role": "user", "content": "Explique cette photo."}],
+                "attachments": [{
+                    "name": "algorithme.png",
+                    "mime_type": "image/png",
+                    "data": image_data,
+                }],
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["provider"] == "Gemini"
+        assert received["message"] == "Explique cette photo."
+        assert received["images"][0]["mime_type"] == "image/png"
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
