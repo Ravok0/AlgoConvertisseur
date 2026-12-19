@@ -110,25 +110,37 @@ def main():
     account = inspect_page(
         ROOT / "interface" / "connexion.html",
         {
-            "form", "verificationForm", "verificationCode",
-            "accountDashboard", "savedExamplesList", "accountCredits",
-            "accountRemember", "accountLogout"
+            "form", "verificationForm", "verificationCode", "email",
+            "password", "passwordToggle", "remember", "forgot",
+            "googleButton", "loginTab", "registerTab"
         },
         node
     )
     if not account:
         return 1
 
-    required_account_features = {
-        "verify-email-code", 'api("examples"',
-        "/api/auth/request-password-reset"
+    required_login_features = {
+        "verify-email-code", "/api/auth/request-password-reset",
+        "signInWithEmailAndPassword", "signInWithPopup",
+        'window.location.replace("/")',
+        'id="connexion-reference-style"', "#14264f", "#f8f7f3",
+        "sample-algo", "sample-c"
     }
-    missing_account_features = sorted(item for item in required_account_features if item not in account)
-    if missing_account_features:
-        print("[ECHEC] Fonctions absentes de l’espace compte :", ", ".join(missing_account_features))
+    missing_login_features = sorted(item for item in required_login_features if item not in account)
+    if missing_login_features:
+        print("[ECHEC] Fonctions ou styles absents de la page de connexion :", ", ".join(missing_login_features))
         return 1
 
-    print("[OK] Traduction, authentification Firebase, assistant IA, crédits et espace compte contrôlés.")
+    forbidden_dashboard = {
+        "TON ESPACE PERSONNEL", "accountDashboard", "showAccountDashboard",
+        "savedExamplesList", "accountCredits", "accountRemember", "accountLogout"
+    }
+    remaining_dashboard = sorted(item for item in forbidden_dashboard if item in account)
+    if remaining_dashboard:
+        print("[ECHEC] L’ancien tableau de bord est encore présent :", ", ".join(remaining_dashboard))
+        return 1
+
+    print("[OK] Traduction, authentification Firebase, assistant IA, crédits et nouvelle page de connexion contrôlés.")
     return 0
 
 
