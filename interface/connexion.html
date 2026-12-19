@@ -19,133 +19,7 @@
 .password-toggle[aria-pressed="true"] .eye-closed{display:block}
 </style>
 
-<style id="account-dashboard-style">
-.account-dashboard{width:min(100%,760px);margin:0 auto}
-.account-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 28px;margin:0 0 18px;border:1px solid #dfe7f3;border-radius:18px;background:linear-gradient(125deg,#fff 0%,#f2f6fd 100%);box-shadow:0 8px 24px rgba(34,66,120,.055)}
-.account-hero-copy{min-width:0}.account-hero h2{margin:5px 0 7px;font-size:32px;letter-spacing:-1px}.account-hero p{margin:0;color:#718096;font-size:14px;line-height:1.55}
-.account-avatar{width:58px;height:58px;flex:none;border-radius:17px;display:grid;place-items:center;background:#174fc4;color:white;font-size:22px;font-weight:800;box-shadow:0 7px 18px #174fc433}
-.account-status{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:999px;background:#eaf6ef;color:#17633b;font-size:12px;font-weight:750;white-space:nowrap}
-.account-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 17px;padding:8px;background:#fff;border:1px solid #e2e8f1;border-radius:13px}
-.account-nav a{padding:9px 13px;border-radius:8px;color:#536176;text-decoration:none;font-size:12px;font-weight:700}
-.account-nav a:hover{background:#edf3fd;color:#2457ad}
-.account-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.account-grid .account-card{margin:0}
-.account-card.full{grid-column:1/-1}
-.account-card{scroll-margin-top:18px}
-.account-dashboard .back-link{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border:1px solid #dce5f1;border-radius:9px;background:#fff}
-.account-dashboard .back-link:hover{background:#f4f7fc}
-.account-dashboard .account-card{border-radius:14px;padding:22px;box-shadow:0 4px 15px rgba(25,48,86,.035)}
-.account-dashboard .account-card h3{font-size:16px}
-.account-dashboard .account-card-head{margin-bottom:18px}
-.account-dashboard .account-save{border-radius:10px}
-.account-dashboard .field textarea{width:100%;min-height:120px;resize:vertical;padding:13px 14px;border:1px solid #dfe6f1;border-radius:11px;background:#fff;color:#26364d;font:14px/1.6 Consolas,monospace;outline:none}
-.account-dashboard .field textarea:focus{border-color:#2457ad;box-shadow:0 0 0 3px #2457ad20}
-.saved-examples-list{display:grid;gap:10px;margin-top:12px}
-.saved-example-item{padding:14px;border:1px solid #e5eaf2;border-radius:11px;background:#fbfcff}
-.saved-example-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
-.saved-example-head strong{font-size:14px;color:#26364d}
-.saved-example-actions{display:flex;gap:7px;flex-wrap:wrap}
-.saved-example-item pre{max-height:130px;overflow:auto;margin:0;padding:11px;border-radius:8px;background:#f1f4f9;color:#3c4a60;font:12px/1.6 Consolas,monospace;white-space:pre-wrap}
-.saved-example-empty{padding:20px;border:1px dashed #d5deea;border-radius:10px;text-align:center;color:#758196;font-size:13px}
-.account-dashboard .secondary-action{border-radius:9px}
-.account-dashboard .usage-track{height:10px}
-.account-dashboard .usage-track span{background:linear-gradient(90deg,#174fc4,#4d82e5)}
-.account-dashboard .account-feedback{min-height:20px}
-@media(max-width:850px){.account-dashboard{width:100%}.account-hero{padding:20px}.account-grid{grid-template-columns:1fr}.account-card.full{grid-column:auto}}
-@media(max-width:480px){.account-hero{align-items:flex-start;gap:12px}.account-hero h2{font-size:27px}.account-avatar{width:48px;height:48px;border-radius:14px}.account-status{font-size:10px}.account-nav{gap:3px}.account-nav a{padding:8px 9px;font-size:11px}}
-.account-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}
-.account-top h2{margin:5px 0 7px;font-size:32px}
-.eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#2457ad}
-.back-link{color:#2457ad;text-decoration:none;font-size:13px;font-weight:650;white-space:nowrap;margin-top:9px}
-.account-card{background:#fff;border:1px solid #e2e8f1;border-radius:15px;padding:21px;margin:0 0 14px;box-shadow:0 5px 18px rgba(25,48,86,.045)}
-.account-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
-.account-card h3{font-size:17px;margin:0 0 5px;letter-spacing:-.2px}
-.account-card-head p,.account-help{font-size:13px;line-height:1.5;color:#758196;margin:0}
-.verified-pill{padding:6px 10px;border-radius:999px;background:#eaf6ef;color:#17633b;font-size:11px;font-weight:700;white-space:nowrap}
-.account-dashboard .field{margin:14px 0}
-.account-dashboard .field input{height:48px;font-size:15px}
-.account-dashboard .field input[readonly]{background:#f7f9fc;color:#687386}
-.account-save{height:48px;font-size:14px;margin-top:5px}
-.account-feedback{min-height:18px;margin:9px 0 0;color:#17633b;font-size:13px;line-height:1.45}
-.account-feedback.error{color:#a1261d;background:transparent}
-.usage-number{font-size:15px;font-weight:800;color:#2457ad;white-space:nowrap}
-.usage-track{height:8px;border-radius:999px;background:#edf1f7;overflow:hidden;margin:0 0 10px}
-.usage-track span{display:block;width:0;height:100%;border-radius:999px;background:#2457ad;transition:width .25s ease}
-.account-toggle{display:flex;align-items:flex-start;gap:11px;cursor:pointer}
-.account-toggle input{width:18px;height:18px;margin:2px 0 0;accent-color:#2457ad}
-.account-toggle span,.security-row>div{display:grid;gap:5px}
-.account-toggle strong,.security-row strong{font-size:14px;color:#26364d}
-.account-toggle small,.security-row small{font-size:12px;line-height:1.5;color:#758196}
-.security-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf0f5}
-.security-row:first-of-type{border-top:0}
-.secondary-action{flex:none;min-height:38px;padding:0 13px;border:1px solid #d7e1f0;border-radius:9px;background:#f8faff;color:#2457ad;font-size:12px;font-weight:700;cursor:pointer}
-.secondary-action:hover{background:#edf3ff}
-.danger-action{border-color:#f0d4d1;background:#fffafa;color:#a1261d}
-.danger-action:hover{background:#fff0ef}
-@media(max-width:850px){.account-top{flex-direction:column}.account-top h2{font-size:29px}.account-card{padding:17px}.security-row{align-items:flex-start}.secondary-action{min-height:36px}}
-
-/* Connexion V6 — reprend la maquette fournie dans index-v6.html */
-.layout{min-height:100svh;display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;overflow:hidden;padding:28px 16px;background:linear-gradient(180deg,#d4e3f5 0%,#7fa6d6 58%,#3f6ea6 100%)}
-.layout:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 12%,rgba(255,255,255,.55),transparent 52%)}
-.layout:after{content:"";position:absolute;z-index:-1;left:-3%;right:-3%;bottom:-2px;height:43%;opacity:.92;background:linear-gradient(180deg,transparent 0 52%,#16233c 52%),repeating-conic-gradient(from 150deg at 50% 100%,#4a78b0 0 8deg,transparent 8deg 19deg);clip-path:polygon(0 65%,4% 42%,8% 67%,12% 32%,16% 69%,20% 48%,24% 72%,29% 30%,34% 70%,39% 43%,44% 72%,49% 22%,54% 69%,59% 39%,64% 72%,69% 28%,74% 68%,79% 40%,84% 73%,89% 32%,94% 68%,100% 42%,100% 100%,0 100%)}
-.brand{display:none!important}
-.right{position:relative;z-index:1;width:100%;min-height:calc(100svh - 56px);display:flex;align-items:center;justify-content:center;padding:0}
-.auth{width:min(400px,92vw);padding:30px 32px 26px;border-radius:28px;background:rgba(255,255,255,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.72);box-shadow:0 24px 60px rgba(20,40,80,.3);text-align:center}
-.auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 20px;color:#16233c;font-weight:750;font-size:16px}
-.auth-brand img{width:32px;height:32px;object-fit:contain}
-.tabs{background:rgba(255,255,255,.34);padding:4px;border:1px solid rgba(255,255,255,.5);border-radius:14px;margin-bottom:22px}
-.tab{min-height:42px;color:#26324a;border-radius:11px}
-.tab.active{background:rgba(255,255,255,.82);box-shadow:0 2px 8px rgba(20,40,80,.12);color:#16233c}
-.auth h2{font-size:30px;letter-spacing:-.7px;color:#16233c;margin:0 0 7px}
-.auth .sub{color:#34435d;margin:0 0 20px;font-size:14px}
-.auth .field{margin:0 0 16px;gap:7px;text-align:left}
-.auth .field label{color:#16233c;font-size:13px}
-.auth .field input{height:46px;border:0;border-bottom:2px solid #16233c;border-radius:0;padding:0 10px;background:rgba(255,255,255,.18);color:#16233c;font-size:15px}
-.auth .field input:focus{border-color:#16233c;box-shadow:0 2px 0 #16233c}
-.auth .password-control input{padding-right:52px!important}
-.auth .password-toggle{right:2px;color:#16233c}
-.auth .password-toggle:hover{background:rgba(255,255,255,.35);color:#16233c}
-.auth .link,.auth .bottom button{color:#16233c}
-.auth .remember{color:#26324a;text-align:left}
-.auth .primary{height:50px;min-height:50px;margin-top:4px;border-radius:12px;background:#16233c;color:#fff;font-size:15px;box-shadow:0 8px 18px rgba(22,35,60,.18)}
-.auth .primary:hover{background:#243b63}
-.auth .divider{color:#26324a;margin:17px 0;font-size:13px}
-.auth .divider:before,.auth .divider:after{background:rgba(22,35,60,.32)}
-.auth .google{height:48px;min-height:48px;border-radius:12px;border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.86);color:#16233c;font-size:14px}
-.auth .bottom{margin-top:18px;color:#26324a;font-size:13px}
-.auth .message{text-align:left}
-.auth #verificationForm{margin-top:18px!important}
-.auth #verificationHint{color:#34435d}
-.account-dashboard{position:relative;z-index:1;width:min(760px,96vw);max-height:calc(100svh - 56px);overflow:auto;padding:24px;border-radius:26px;background:rgba(255,255,255,.9);backdrop-filter:blur(18px);box-shadow:0 24px 60px rgba(20,40,80,.25);border:1px solid rgba(255,255,255,.8)}
-@media(max-width:480px){.layout{padding:14px 12px}.right{min-height:calc(100svh - 28px)}.auth{padding:25px 20px 22px;border-radius:24px}.account-dashboard{max-height:calc(100svh - 28px);padding:15px;border-radius:20px}}
-
-/* Connexion : composition fidèle à la maquette forêt/verre */
-.layout{padding:24px 14px;background:linear-gradient(180deg,#d4e3f5 0%,#7fa6d6 60%,#3f6ea6 100%)}
-.right{min-height:calc(100svh - 48px)}
-.auth{position:relative;width:min(540px,94vw);padding:34px 46px 32px;border-radius:30px;background:rgba(255,255,255,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.78);box-shadow:0 24px 60px rgba(20,40,80,.3);text-align:center}
-.auth-brand,.auth .tabs{display:none!important}
-.auth h2{font-size:34px;color:#16233c;margin:4px 0 22px}
-.auth .sub{display:none}
-.auth .field{position:relative;margin:0 0 20px;gap:0}
-.auth .field>label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.auth .field input{height:58px;border:0;border-bottom:2px solid #16233c;border-radius:0;padding:0 48px 0 4px;background:transparent;color:#16233c;font-size:18px}
-.auth .field input::placeholder{color:#34435d;opacity:1}#form .field:first-child:after{content:"✉";position:absolute;right:5px;bottom:13px;color:#16233c;font-size:22px;pointer-events:none}
-.auth .field input:focus{border-color:#2457ad;box-shadow:0 2px 0 #2457ad}
-.auth .field .between{position:relative;display:block}
-.auth .field .between label{display:none}
-.auth .field .between .link{position:absolute;right:0;top:0;transform:translateY(-100%);font-size:13px}
-.auth .password-control{position:relative}
-.auth .password-toggle{right:0;width:44px;height:44px;color:#16233c}
-.auth .remember{justify-content:space-between;color:#26324a;margin:0 0 20px;font-size:15px;gap:12px}.auth .remember .link{font-size:14px;white-space:nowrap;padding:0}
-.auth .remember input{accent-color:#2457ad}
-.auth .primary{height:58px;border-radius:13px;background:#16233c;font-size:17px}
-.auth .divider{margin:20px 0;font-size:14px}
-.auth .google{height:58px;border-radius:13px;font-size:16px}
-.auth .bottom{font-size:14px;margin-top:24px}
-.auth-close{position:absolute;right:0;top:0;width:52px;height:52px;border:0;border-radius:0 29px 0 18px;background:#16233c;color:#fff;font-size:27px;display:grid;place-items:center;cursor:pointer}
-.auth-close:hover{background:#243b63}
-@media(max-width:520px){.layout{padding:12px}.right{min-height:calc(100svh - 24px)}.auth{padding:32px 22px 25px;width:min(100%,460px)}.auth h2{font-size:30px}}
-</style></head>
+</head>
 <body>
 <main class="layout">
 <section class="brand">
@@ -177,51 +51,7 @@
 <p class="bottom" id="bottom">Pas encore de compte ? <button class="link" id="switch" type="button">Créer un compte</button></p>
 </div>
 
-<section class="account-dashboard" id="accountDashboard" hidden aria-labelledby="accountTitle">
-  <div class="account-top"><a class="back-link" href="/">← Retour au traducteur</a></div>
-  <div class="account-hero">
-    <div class="account-hero-copy"><span class="eyebrow">TON ESPACE PERSONNEL</span><h2 id="accountTitle">Mon compte</h2><p>Retrouve ici tes informations, ton utilisation de l'assistant et tes paramètres de sécurité.</p></div>
-    <div style="display:grid;justify-items:center;gap:9px"><div class="account-avatar" id="accountAvatar">AC</div><span class="account-status">● Compte actif</span></div>
-  </div>
-  <nav class="account-nav" aria-label="Navigation du compte">
-    <a href="#profileCard">Profil</a><a href="#savedExamplesCard">Mes algorithmes</a><a href="#usageCard">Utilisation IA</a><a href="#preferencesCard">Préférences</a><a href="#securityCard">Sécurité</a>
-  </nav>
-  <div class="account-grid">
-  <div class="account-card account-profile-card full" id="profileCard">
-    <div class="account-card-head"><div><h3>Profil</h3><p>Les informations associées à ton compte.</p></div><span class="verified-pill" id="accountVerified">Compte vérifié</span></div>
-    <form id="profileForm">
-      <div class="field"><label for="displayName">Nom affiché</label><input id="displayName" type="text" minlength="2" maxlength="60" autocomplete="name" placeholder="Ton nom" required></div>
-      <div class="field"><label for="accountEmail">Adresse e-mail</label><input id="accountEmail" type="email" readonly aria-readonly="true"></div>
-      <button class="primary account-save" id="saveProfile" type="submit">Enregistrer les modifications</button>
-    </form>
-    <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
-  </div>
-  <div class="account-card full" id="savedExamplesCard">
-    <div class="account-card-head"><div><h3>Mes algorithmes enregistrés</h3><p>Garde tes exercices et retrouve-les depuis ton compte.</p></div><span class="usage-number" id="savedExamplesCount">0 exemple</span></div>
-    <form id="saveExampleForm">
-      <div class="field"><label for="savedExampleTitle">Nom de l'exemple</label><input id="savedExampleTitle" type="text" maxlength="120" placeholder="Ex. Calcul de moyenne" required></div>
-      <div class="field"><label for="savedExampleAlgorithm">Algorithme</label><textarea id="savedExampleAlgorithm" maxlength="12000" rows="5" placeholder="Colle ton algorithme ici…" required></textarea></div>
-      <button class="primary account-save" id="saveExampleButton" type="submit">Enregistrer cet algorithme</button>
-    </form>
-    <p class="account-feedback" id="savedExamplesFeedback" role="status" aria-live="polite"></p>
-    <div id="savedExamplesList" class="saved-examples-list"><p class="account-help">Chargement de tes exemples…</p></div>
-  </div>
-  <div class="account-card">
-    <div class="account-card-head"><div><h3>Utilisation de l’assistant IA</h3><p>Suivi de tes demandes pour aujourd’hui.</p></div><span class="usage-number" id="accountCredits">— / 10</span></div>
-    <div class="usage-track"><span id="accountUsageBar"></span></div>
-    <p class="account-help" id="accountUsageText">Chargement de ton utilisation…</p>
-  </div>
-  <div class="account-card">
-    <div class="account-card-head"><div><h3>Préférences</h3><p>Choisis comment ta session doit être conservée sur cet appareil.</p></div></div>
-    <label class="account-toggle"><input type="checkbox" id="accountRemember"><span><strong>Se souvenir de moi</strong><small>Garder ma session ouverte sur cet appareil lors de ma prochaine connexion.</small></span></label>
-  </div>
-  <div class="account-card security-card" id="securityCard">
-    <div class="account-card-head"><div><h3>Sécurité</h3><p>Protège l’accès à ton compte.</p></div></div>
-    <div class="security-row"><div><strong>Mot de passe</strong><small>Recevoir un lien sécurisé pour choisir un nouveau mot de passe.</small></div><button class="secondary-action" id="accountResetPassword" type="button">Réinitialiser</button></div>
-    <div class="security-row"><div><strong>Déconnexion</strong><small>Fermer ta session sur cet appareil.</small></div><button class="secondary-action danger-action" id="accountLogout" type="button">Se déconnecter</button></div>
-  </div>
-  <p class="account-feedback" id="accountSecurityFeedback" role="status" aria-live="polite"></p>
-</section>
+
 </section>
 </main>
 <script type="module">
@@ -229,7 +59,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, reload, setPersistence,
-  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, signOut, updateProfile
+  browserLocalPersistence, browserSessionPersistence, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 
 // Configuration publique du SDK Web Firebase. Ne jamais placer ici le fichier
@@ -251,10 +81,8 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 const $ = id => document.getElementById(id);
 $("authClose").addEventListener("click",()=>{window.location.href="/"});
 let mode = "login";
-let accountLoading = false;
 const rememberPreference = localStorage.getItem("algo.remember-session");
 if (rememberPreference !== null) $("remember").checked = rememberPreference === "true";
-$("accountRemember").checked = $("remember").checked;
 let busy = false;
 
 $("passwordToggle").addEventListener("click", () => {
@@ -372,7 +200,6 @@ $("form").addEventListener("submit", async event => {
   $("resend").hidden = true;
   try {
     localStorage.setItem("algo.remember-session", String($("remember").checked));
-    $("accountRemember").checked = $("remember").checked;
     await setPersistence(auth, $("remember").checked ? browserLocalPersistence : browserSessionPersistence);
     if (mode === "register") {
       const credential = await createUserWithEmailAndPassword(auth, email, password);
@@ -475,7 +302,7 @@ $("verificationForm").addEventListener("submit", async event => {
     if (!user.emailVerified) throw new Error("La vérification Firebase n'est pas encore actualisée. Reconnecte-toi puis réessaie.");
     hideVerificationForm();
     showMessage(result.message || "Adresse vérifiée.", "ok");
-    await showAccountDashboard(user);
+    window.location.replace("/");
   } catch (error) {
     showMessage(friendlyError(error));
   } finally {
@@ -485,216 +312,13 @@ $("verificationForm").addEventListener("submit", async event => {
 });
 
 
-async function loadSavedExamples(user = auth.currentUser) {
-  if (!user) return;
-  const list = $("savedExamplesList");
-  list.replaceChildren();
-  try {
-    const result = await api("examples", user, undefined, "GET");
-    const examples = result.examples || [];
-    $("savedExamplesCount").textContent = examples.length + (examples.length > 1 ? " exemples" : " exemple");
-    if (!examples.length) {
-      const empty = document.createElement("div");
-      empty.className = "saved-example-empty";
-      empty.textContent = "Tu n'as pas encore enregistré d'algorithme. Ajoute ton premier exercice ci-dessus.";
-      list.append(empty);
-      return;
-    }
-    for (const example of examples) {
-      const card = document.createElement("article");
-      card.className = "saved-example-item";
-      const head = document.createElement("div");
-      head.className = "saved-example-head";
-      const title = document.createElement("strong");
-      title.textContent = example.title;
-      const actions = document.createElement("div");
-      actions.className = "saved-example-actions";
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "secondary-action";
-      copy.textContent = "Copier";
-      copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(example.algorithm);
-          $("savedExamplesFeedback").textContent = "Algorithme copié dans le presse-papiers.";
-        } catch (_) {
-          $("savedExamplesFeedback").textContent = "La copie automatique n'est pas disponible dans ce navigateur.";
-        }
-      });
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "secondary-action danger-action";
-      remove.textContent = "Supprimer";
-      remove.addEventListener("click", async () => {
-        if (!window.confirm("Supprimer « " + example.title + " » de tes algorithmes enregistrés ?")) return;
-        remove.disabled = true;
-        try {
-          await api("examples/" + example.id, user, undefined, "DELETE");
-          await loadSavedExamples(user);
-          $("savedExamplesFeedback").textContent = "Algorithme supprimé.";
-        } catch (error) {
-          $("savedExamplesFeedback").textContent = friendlyError(error);
-          remove.disabled = false;
-        }
-      });
-      actions.append(copy, remove);
-      head.append(title, actions);
-      const preview = document.createElement("pre");
-      preview.textContent = example.algorithm;
-      card.append(head, preview);
-      list.append(card);
-    }
-  } catch (error) {
-    $("savedExamplesCount").textContent = "Indisponible";
-    const failed = document.createElement("p");
-    failed.className = "account-help";
-    failed.textContent = "Impossible de charger tes algorithmes pour le moment.";
-    list.append(failed);
-  }
-}
-$("saveExampleForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const user = auth.currentUser;
-  const title = $("savedExampleTitle").value.trim();
-  const algorithm = $("savedExampleAlgorithm").value.trim();
-  if (!user || !title || !algorithm) return;
-  $("saveExampleButton").disabled = true;
-  $("saveExampleButton").textContent = "Enregistrement…";
-  try {
-    await api("examples", user, { title, algorithm }, "POST");
-    $("saveExampleForm").reset();
-    $("savedExamplesFeedback").textContent = "Ton algorithme est enregistré dans ton compte.";
-    await loadSavedExamples(user);
-  } catch (error) {
-    $("savedExamplesFeedback").textContent = friendlyError(error);
-  } finally {
-    $("saveExampleButton").disabled = false;
-    $("saveExampleButton").textContent = "Enregistrer cet algorithme";
-  }
-});
-
-function setAccountFeedback(message, isError = false) {
-  const node = $("accountFeedback");
-  node.textContent = message || "";
-  node.classList.toggle("error", isError);
-}
-function setSecurityFeedback(message, isError = false) {
-  const node = $("accountSecurityFeedback");
-  node.textContent = message || "";
-  node.classList.toggle("error", isError);
-}
-async function showAccountDashboard(user) {
-  if (!user || !user.emailVerified || accountLoading) return;
-  accountLoading = true;
-  $("authPanel").hidden = true;
-  $("accountDashboard").hidden = false;
-  $("accountTitle").textContent = "Bonjour" + (user.displayName ? ", " + user.displayName.split(" ")[0] : "");
-  const avatarName = (user.displayName || user.email || "AC").trim().split(/\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase();
-  $("accountAvatar").textContent = avatarName || "AC";
-  $("displayName").value = user.displayName || (user.email || "").split("@")[0];
-  $("accountEmail").value = user.email || "";
-  $("accountVerified").textContent = "✓ Adresse vérifiée";
-  $("accountRemember").checked = localStorage.getItem("algo.remember-session") !== "false";
-  setAccountFeedback("");
-  setSecurityFeedback("");
-  try {
-    const profile = await api("me", user, undefined, "GET");
-    $("displayName").value = profile.display_name || user.displayName || (user.email || "").split("@")[0];
-    await loadSavedExamples(user);
-    const token = await user.getIdToken(true);
-    const usageResponse = await fetch("/api/chat/usage", { headers: { Authorization: "Bearer " + token } });
-    if (usageResponse.ok) {
-      const usage = await usageResponse.json();
-      const remaining = Number(usage.credits_remaining ?? 10);
-      const used = Number(usage.credits_used_today ?? (10 - remaining));
-      $("accountCredits").textContent = remaining + " / 10 crédits";
-      $("accountUsageBar").style.width = Math.max(0, Math.min(100, used * 10)) + "%";
-      $("accountUsageText").textContent = used + " demande" + (used > 1 ? "s" : "") + " utilisée" + (used > 1 ? "s" : "") + " aujourd’hui. Le compteur revient à zéro chaque jour.";
-    } else {
-      $("accountCredits").textContent = "10 / 10 crédits";
-      $("accountUsageText").textContent = "Connecte-toi à l’assistant pour consulter ton utilisation.";
-    }
-  } catch (error) {
-    setAccountFeedback("Impossible de charger toutes les informations du compte. Actualise la page pour réessayer.", true);
-  } finally {
-    accountLoading = false;
-  }
-}
-$("profileForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const user = auth.currentUser;
-  const displayName = $("displayName").value.trim();
-  if (!user || displayName.length < 2) {
-    setAccountFeedback("Entre un nom d’au moins 2 caractères.", true);
-    return;
-  }
-  $("saveProfile").disabled = true;
-  $("saveProfile").textContent = "Enregistrement…";
-  try {
-    await updateProfile(user, { displayName });
-    const profile = await api("profile", user, { display_name: displayName }, "PUT");
-    $("accountTitle").textContent = "Bonjour, " + displayName.split(" ")[0];
-    $("displayName").value = profile.display_name;
-    setAccountFeedback("Tes informations ont bien été mises à jour.");
-  } catch (error) {
-    setAccountFeedback(friendlyError(error), true);
-  } finally {
-    $("saveProfile").disabled = false;
-    $("saveProfile").textContent = "Enregistrer les modifications";
-  }
-});
-$("accountRemember").addEventListener("change", () => {
-  localStorage.setItem("algo.remember-session", String($("accountRemember").checked));
-  $("remember").checked = $("accountRemember").checked;
-  setSecurityFeedback("Préférence enregistrée. Elle sera appliquée à ta prochaine connexion.");
-});
-$("accountResetPassword").addEventListener("click", async () => {
-  const user = auth.currentUser;
-  if (!user?.email) return;
-  $("accountResetPassword").disabled = true;
-  $("accountResetPassword").textContent = "Envoi…";
-  try {
-    const response = await fetch("/api/auth/request-password-reset", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user.email })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || "Impossible d'envoyer l'e-mail pour le moment.");
-    setSecurityFeedback(result.message + " Vérifie aussi les courriers indésirables.");
-  } catch (error) {
-    setSecurityFeedback(friendlyError(error), true);
-  } finally {
-    $("accountResetPassword").disabled = false;
-    $("accountResetPassword").textContent = "Réinitialiser";
-  }
-});
-$("accountLogout").addEventListener("click", async () => {
-  $("accountLogout").disabled = true;
-  $("accountLogout").textContent = "Déconnexion…";
-  try {
-    if (auth.currentUser) {
-      try { await api("logout", auth.currentUser); } catch (_) {}
-      await signOut(auth);
-    }
-    $("accountDashboard").hidden = true;
-    $("authPanel").hidden = false;
-    showMessage("Tu es maintenant déconnecté.", "ok");
-  } catch (error) {
-    setSecurityFeedback("La déconnexion n’a pas abouti. Réessaie.", true);
-  } finally {
-    $("accountLogout").disabled = false;
-    $("accountLogout").textContent = "Se déconnecter";
-  }
-});
 onAuthStateChanged(auth, user => {
   if (user && user.emailVerified) {
-    showAccountDashboard(user);
-  } else {
-    $("accountDashboard").hidden = true;
-    $("authPanel").hidden = false;
-    if (user && !user.emailVerified && !$("message").textContent) {
-      showVerificationForm("Ton adresse e-mail n’est pas encore vérifiée. Saisis le code reçu par e-mail ou demande un nouvel envoi.");
-    }
+    window.location.replace("/");
+    return;
+  }
+  if (user && !user.emailVerified && !$("message").textContent) {
+    showVerificationForm("Ton adresse e-mail n’est pas encore vérifiée. Saisis le code reçu par e-mail ou demande un nouvel envoi.");
   }
 });
 
