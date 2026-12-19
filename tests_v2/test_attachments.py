@@ -48,3 +48,14 @@ def test_rejects_more_than_three_files():
     with pytest.raises(HTTPException) as error:
         prepare_attachments([attachment] * 4)
     assert error.value.status_code == 413
+
+
+def test_algo_file_accepts_browser_octet_stream_mime():
+    raw = "Algorithme Test\\nDébut\\nFin".encode("utf-8")
+    images, documents = prepare_attachments([{
+        "name": "fiche.algo",
+        "mime_type": "application/octet-stream",
+        "data": base64.b64encode(raw).decode("ascii"),
+    }])
+    assert images == []
+    assert documents == [{"name": "fiche.algo", "text": "Algorithme Test\\nDébut\\nFin"}]
