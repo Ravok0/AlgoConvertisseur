@@ -48,7 +48,7 @@
 .auth .field{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;text-align:left}
 .auth .field label{font-size:14px;font-weight:650;color:#33312e}
 .auth .field input{height:52px;width:100%;border:1px solid #cfccc4;border-radius:10px;padding:0 14px;background:#fff;color:#1d1d1b;font:15px Inter,Arial,sans-serif}
-.auth .field input:focus{outline:0;border-color:#1747b5;box-shadow:0 0 0 3px rgba(23,71,181,.12)}
+.auth .field input:focus{outline:0;border-color:#aaa69d;box-shadow:0 0 0 2px rgba(80,72,60,.07)}
 .auth .password-control input{padding-right:54px!important}
 .auth .password-toggle{right:4px;color:#55534d}
 .auth .password-toggle:hover{background:#f0eee8;color:#1747b5}
@@ -112,6 +112,7 @@ printf(<i>"%d"</i>, n * 2);</pre></div>
 <form id="verificationForm" hidden style="margin-top:20px">
   <div class="field"><label for="verificationCode">Code de vérification</label><input id="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-describedby="verificationHint" style="height:60px;text-align:center;font-size:26px;letter-spacing:9px;font-weight:800;color:#174fc4" required></div>
   <p class="account-help" id="verificationHint">Saisis le code à 6 chiffres reçu par e-mail. Il expire dans 10 minutes.</p>
+  <p class="account-help" style="margin:-8px 0 18px;color:#667085;font-size:13px;line-height:1.6">Tu n’as pas reçu l’e-mail ? Vérifie le dossier spam ou courriers indésirables. Tu peux aussi demander un nouveau code.</p>
   <button class="primary" id="verifyCodeButton" type="submit">Vérifier mon adresse</button>
   <p class="bottom">Tu n'as rien reçu ? <button class="link" id="resendCodeInline" type="button">Renvoyer un code</button></p>
 </form>
