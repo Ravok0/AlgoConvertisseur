@@ -86,8 +86,8 @@ def main():
             "v-home", "v-trad", "v-ex", "v-ai", "v-learn", "v-help",
             "al", "outH", "go", "cards", "lessons", "steps",
             "aiComposer", "miniComposer", "newChat",
-            "openLogin", "openLogin2", "accountNavLabel",
-            "accountTopLabel", "aiAccountStatus"
+            "openLogin", "openLogin2", "openLogin3",
+            "fbForm", "fbSend", "status"
         },
         node
     )
@@ -95,13 +95,14 @@ def main():
         return 1
 
     required_home_features = {
-        "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/me",
-        "firebase-app.js", "firebase-auth.js", "window.acSendAI",
-        "/connexion?mode=register", "Joindre un fichier", "attachments"
+        "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/sync",
+        "firebase-app.js", "firebase-auth.js", "ac:send-chat",
+        "ac:auth-submit", "/api/feedback", "window.acGetToken",
+        "attachments", "Gemini"
     }
     missing_features = sorted(item for item in required_home_features if item not in home)
     if missing_features:
-        print("[ECHEC] Fonctions absentes de l’interface principale :", ", ".join(missing_features))
+        print("[ECHEC] Fonctions absentes de la nouvelle interface :", ", ".join(missing_features))
         return 1
     if "La connexion réelle arrive à l’étape suivante" in home or "L’assistant sera relié à ton compte" in home:
         print("[ECHEC] Une action factice est encore présente dans l’interface principale.")
