@@ -120,7 +120,7 @@ def main():
         return 1
 
     required_account_features = {
-        "verify-email-code", "/api/auth/examples",
+        "verify-email-code", 'api("examples"',
         "/api/auth/request-password-reset"
     }
     missing_account_features = sorted(item for item in required_account_features if item not in account)
