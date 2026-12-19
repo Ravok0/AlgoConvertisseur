@@ -97,7 +97,7 @@ def main():
     required_home_features = {
         "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/me",
         "firebase-app.js", "firebase-auth.js", "window.acSendAI",
-        "/connexion?mode=register"
+        "/connexion?mode=register", "Joindre un fichier", "attachments"
     }
     missing_features = sorted(item for item in required_home_features if item not in home)
     if missing_features:
