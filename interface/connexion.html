@@ -262,6 +262,8 @@ function setMode(nextMode) {
   clearMessage();
   setBusy(false);
 }
+if (new URLSearchParams(window.location.search).get("mode") === "register") setMode("register");
+
 function showVerificationForm(message) {
   $("verificationForm").hidden = false;
   $("form").hidden = true;
