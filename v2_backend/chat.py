@@ -13,7 +13,7 @@ from .attachments import prepare_attachments
 from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
-from .models import DailyUsage, User
+from .models import AuditEvent, DailyUsage, User
 from converter.generator_c import generate_c
 import re
 
@@ -93,6 +93,51 @@ def _refund_one_credit(db: Session, user_id: int) -> None:
         .values(credits_used=DailyUsage.credits_used - 1)
     )
     db.commit()
+
+
+@router.post("/commands/give10credi")
+@limiter.limit("5/minute")
+def give_ten_credits(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Grant ten bonus credits to the authenticated administrator for today."""
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Cette commande est réservée à l’administrateur.")
+
+    usage_date = datetime.now(timezone.utc).date().isoformat()
+    dialect = db.get_bind().dialect.name
+    insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+    statement = (
+        insert_statement(DailyUsage)
+        .values(user_id=user.id, usage_date=usage_date, credits_used=-10)
+        .on_conflict_do_update(
+            index_elements=[DailyUsage.user_id, DailyUsage.usage_date],
+            set_={"credits_used": DailyUsage.credits_used - 10},
+        )
+        .returning(DailyUsage.credits_used)
+    )
+    try:
+        credits_used = db.execute(statement).scalar_one()
+        db.add(AuditEvent(
+            actor_user_id=user.id,
+            event_type="admin_bonus_credits_granted",
+            target_type="user",
+            target_id=str(user.id),
+            details='{"credits":10,"command":"/give10credi","scope":"utc_day"}',
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Impossible d’ajouter les crédits pour le moment.")
+
+    return {
+        "ok": True,
+        "message": "10 crédits bonus ont été ajoutés à ton compte pour aujourd’hui.",
+        "credits_remaining": max(0, DAILY_CREDIT_LIMIT - credits_used),
+        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+    }
 
 @router.get("/usage")
 def chat_usage(
