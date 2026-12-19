@@ -12,3 +12,4 @@ itsdangerous==2.2.0
 slowapi==0.1.9
 alembic==1.16.1
 firebase-admin==6.8.0
+pypdf==5.9.0
