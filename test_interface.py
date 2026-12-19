@@ -2,11 +2,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 import shutil
 import subprocess
-import sys
-import tempfile
 
 
-HTML_FILE = Path(__file__).resolve().parent / "interface" / "index.html"
+ROOT = Path(__file__).resolve().parent
 
 
 class InterfaceParser(HTMLParser):
@@ -35,52 +33,102 @@ class InterfaceParser(HTMLParser):
             self.in_script = False
 
 
-def main():
-    print("=== TEST DE L'INTERFACE WEB ===")
-    if not HTML_FILE.is_file():
-        print("[ECHEC] interface/index.html introuvable.")
-        return 1
+def inspect_page(path, required_ids, node):
+    if not path.is_file():
+        print(f"[ECHEC] {path.relative_to(ROOT)} introuvable.")
+        return False
 
-    source = HTML_FILE.read_text(encoding="utf-8")
+    source = path.read_text(encoding="utf-8")
     parser = InterfaceParser()
     parser.feed(source)
     parser.close()
 
     duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
     if duplicates:
-        print("[ECHEC] Identifiants HTML en double :", ", ".join(duplicates))
-        return 1
+        print(f"[ECHEC] Identifiants HTML en double dans {path.name} :", ", ".join(duplicates))
+        return False
 
-    required = {
-        "translator", "examples", "learn", "help", "algorithm", "output",
-        "inputHighlight", "newExample", "customList", "builtInList"
-    }
-    missing = sorted(required.difference(parser.ids))
+    missing = sorted(required_ids.difference(parser.ids))
     if missing:
-        print("[ECHEC] Éléments d'interface absents :", ", ".join(missing))
-        return 1
+        print(f"[ECHEC] Éléments absents dans {path.name} :", ", ".join(missing))
+        return False
 
     if not parser.scripts:
-        print("[ECHEC] Aucun script JavaScript trouvé.")
-        return 1
+        print(f"[ECHEC] Aucun script JavaScript dans {path.name}.")
+        return False
 
-    node = shutil.which("node")
-    if node is None:
-        print("[ATTENTION] Node.js absent : vérification syntaxique JavaScript ignorée.")
-    else:
+    if node:
         for index, script in enumerate(parser.scripts, start=1):
             checked = subprocess.run(
-                [node, "--check"],
+                [node, "--check", "--input-type=module"],
                 input=script,
                 text=True,
                 capture_output=True
             )
             if checked.returncode:
-                print(f"[ECHEC] Syntaxe JavaScript invalide dans le script {index}.")
+                print(f"[ECHEC] Syntaxe JavaScript invalide dans {path.name}, script {index}.")
                 print(checked.stderr)
-                return 1
+                return False
 
-    print("[OK] Structure HTML, identifiants et JavaScript vérifiés.")
+    print(f"[OK] {path.name} : structure, identifiants et JavaScript vérifiés.")
+    return source
+
+
+def main():
+    print("=== TEST DES INTERFACES WEB V2 ===")
+    node = shutil.which("node")
+    if node is None:
+        print("[ATTENTION] Node.js absent : vérification syntaxique JavaScript ignorée.")
+
+    home = inspect_page(
+        ROOT / "interface" / "index.html",
+        {
+            "v-home", "v-trad", "v-ex", "v-ai", "v-learn", "v-help",
+            "al", "outH", "go", "cards", "lessons", "steps",
+            "aiComposer", "miniComposer", "newChat",
+            "openLogin", "openLogin2", "accountNavLabel",
+            "accountTopLabel", "aiAccountStatus"
+        },
+        node
+    )
+    if not home:
+        return 1
+
+    required_home_features = {
+        "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/me",
+        "firebase-app.js", "firebase-auth.js", "window.acSendAI",
+        "/connexion?mode=register"
+    }
+    missing_features = sorted(item for item in required_home_features if item not in home)
+    if missing_features:
+        print("[ECHEC] Fonctions absentes de l’interface principale :", ", ".join(missing_features))
+        return 1
+    if "La connexion réelle arrive à l’étape suivante" in home or "L’assistant sera relié à ton compte" in home:
+        print("[ECHEC] Une action factice est encore présente dans l’interface principale.")
+        return 1
+
+    account = inspect_page(
+        ROOT / "interface" / "connexion.html",
+        {
+            "form", "verificationForm", "verificationCode",
+            "accountDashboard", "savedExamplesList", "accountCredits",
+            "accountRemember", "accountLogout"
+        },
+        node
+    )
+    if not account:
+        return 1
+
+    required_account_features = {
+        "verify-email-code", "/api/auth/examples",
+        "/api/auth/request-password-reset"
+    }
+    missing_account_features = sorted(item for item in required_account_features if item not in account)
+    if missing_account_features:
+        print("[ECHEC] Fonctions absentes de l’espace compte :", ", ".join(missing_account_features))
+        return 1
+
+    print("[OK] Traduction, authentification Firebase, assistant IA, crédits et espace compte contrôlés.")
     return 0
 
 
