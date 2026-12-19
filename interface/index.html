@@ -517,7 +517,7 @@ function composer(host,msgs,full){
  host.className="compose";
  const ta=el("textarea");ta.placeholder="Demander à l’assistant…";ta.setAttribute("aria-label","Ton message");ta.rows=1;
  const bar=el("div","cbar"),plus=el("button","cbtn"),snd=el("button","cbtn go");snd.type=plus.type="button";
- plus.setAttribute("aria-label","Joindre");plus.title="Joindre une photo ou un fichier";plus.append(iconUse("plus"));
+ plus.setAttribute("aria-label","Joindre un fichier");plus.title="Joindre une photo ou un fichier";plus.append(iconUse("plus"));
  snd.setAttribute("aria-label","Envoyer");snd.title="Envoyer";snd.append(iconUse("send"));
  const imagePicker=el("input");imagePicker.type="file";imagePicker.accept="image/jpeg,image/png,image/webp";imagePicker.multiple=true;imagePicker.hidden=true;
  const filePicker=el("input");filePicker.type="file";filePicker.accept=".pdf,.txt,.algo,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";filePicker.multiple=true;filePicker.hidden=true;
