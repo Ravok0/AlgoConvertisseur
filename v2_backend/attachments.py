@@ -34,6 +34,10 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         name = str(item.get("name") or "fichier").replace("\\", "/").split("/")[-1][:120]
         mime = str(item.get("mime_type") or "").lower()
         extension = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        # Browsers often report custom .algo files as application/octet-stream.
+        # Treat that extension as plain text before validating and extracting it.
+        if extension == ".algo" and mime == "application/octet-stream":
+            mime = "text/plain"
         if mime not in ALLOWED or extension not in ALLOWED[mime]:
             raise HTTPException(status_code=415, detail=f"Format non accepté : {name}. Utilise JPG, PNG, WEBP, PDF, TXT ou DOCX.")
         try:
