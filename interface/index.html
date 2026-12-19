@@ -406,6 +406,14 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .answer-body code{font:13px/1.6 ui-monospace,Consolas,monospace;background:#edf1f8;border-radius:5px;padding:2px 5px}
 .answer-body pre{max-width:100%;overflow:auto;margin:14px 0;padding:15px 17px;border-radius:14px;background:#171b25;color:#f4f6fb}
 .answer-body pre code{padding:0;background:none;color:inherit;white-space:pre}
+
+.answer-body pre code .algo-keyword{color:#8ab4ff;font-weight:700}
+.answer-body pre code .algo-type{color:#d7a6ff}
+.answer-body pre code .algo-string{color:#8bd5a8}
+.answer-body pre code .algo-number{color:#ffbd75}
+.answer-body pre code .algo-builtin{color:#78dce8}
+.answer-body pre code .algo-variable{color:#f3d58a}
+.answer-body pre code .algo-comment{color:#9aa4b2;font-style:italic}
 #aiComposer .pill textarea{min-height:58px!important;max-height:150px}
 /* Discussion un peu plus large et plus haute, sans passer en plein écran. */
 .ai .msgs,.ai .compose{width:min(760px,100%)}
@@ -608,6 +616,24 @@ function markdownCells(line){
 function isTableDivider(line){
  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
+function highlightAlgoCode(source){
+ const keywords=new Set(["algorithme","variables","variable","début","debut","fin","si","alors","sinon","finsi","pour","de","à","a","faire","finpour","tantque","fintantque","répéter","repeter","jusqu'à","jusqua","selon","cas","autrement","finselon","fonction","procédure","procedure","retourner","mod","div","et","ou","non","constante","constantes"]);
+ const types=new Set(["entier","réel","reel","chaîne","chaine","booléen","booleen","caractère","caractere","tableau","matrice"]);
+ const builtins=new Set(["écrire","ecrire","lire","longueur","concatener","comparer","abs","racine","arrondir"]);
+ const escapeHtml=value=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+ return source.split("\n").map(line=>{
+  let out="",last=0;
+  const token=/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(\/\/.*$)|([A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ_0-9]*)|(\b\d+(?:[.,]\d+)?\b)/g;
+  let match;
+  while((match=token.exec(line))){
+   out+=escapeHtml(line.slice(last,match.index));
+   const value=match[0],lower=value.toLocaleLowerCase("fr");
+   const cls=match[0].startsWith('"')||match[0].startsWith("'")?"algo-string":match[1]?"algo-comment":match[3]?"algo-number":keywords.has(lower)?"algo-keyword":types.has(lower)?"algo-type":builtins.has(lower)?"algo-builtin":"algo-variable";
+   out+='<span class="'+cls+'">'+escapeHtml(value)+'</span>';last=token.lastIndex;
+  }
+  return out+escapeHtml(line.slice(last));
+ }).join("\n");
+}
 function renderChatMarkdown(container,source){
  container.replaceChildren();
  const normalized=String(source||"").replace(/\r/g,"").replace(/\\([#|*_~\`>])/g,"$1").replace(/\|\s+\|/g,"|\n|");
@@ -621,8 +647,11 @@ function renderChatMarkdown(container,source){
    while(i<lines.length&&!/^\s*\x60{3}/.test(lines[i]))code.push(lines[i++]);
    if(i<lines.length)i++;
    const pre=document.createElement("pre"),node=document.createElement("code");
+   const lang=language.toLowerCase();
    if(language)node.className="language-"+language.replace(/[^a-z0-9_-]/gi,"");
-   node.textContent=code.join("\n");pre.append(node);container.append(pre);continue;
+   if(["algo","algorithm","algorithme","pseudocode","pseudo"].includes(lang))node.innerHTML=highlightAlgoCode(code.join("\n"));
+   else node.textContent=code.join("\n");
+   pre.append(node);container.append(pre);continue;
   }
   if(i+1<lines.length&&line.includes("|")&&isTableDivider(lines[i+1])){
    const headers=markdownCells(line),table=document.createElement("table"),thead=document.createElement("thead"),tr=document.createElement("tr");
