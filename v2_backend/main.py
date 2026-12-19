@@ -6,6 +6,9 @@ la traduction publique conserve le contrat HTTP de la V1.
 """
 import json
 import re
+import html
+
+from pydantic import BaseModel, Field
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -19,6 +22,8 @@ from .auth import router as auth_router
 from .chat import router as chat_router
 from .config import get_settings
 from .limits import limiter
+from .email_service import send_auth_email
+from .auth import _claims_from_request
 
 settings = get_settings()
 app = FastAPI(
@@ -144,6 +149,58 @@ async def translate(request: Request):
             status_code=500,
         )
 
+
+
+class FeedbackPayload(BaseModel):
+    reason: str = Field(min_length=1, max_length=20)
+    subject: str = Field(default="", max_length=80)
+    message: str = Field(min_length=10, max_length=2000)
+    email: str = Field(default="", max_length=320)
+    algorithm: str | None = Field(default=None, max_length=12000)
+
+
+@app.post("/api/feedback")
+@limiter.limit("5/hour")
+def submit_feedback(request: Request, payload: FeedbackPayload):
+    """Send a validated user feedback message to the configured site mailbox."""
+    if payload.reason not in {"bug", "idea", "help", "other"}:
+        return JSONResponse({"detail": "La catégorie du message est invalide."}, status_code=422)
+    contact_email = payload.email.strip()
+    claims = None
+    if request.headers.get("authorization"):
+        claims = _claims_from_request(request, require_verified=False)
+    if not contact_email and claims:
+        contact_email = str(claims.get("email", ""))[:320]
+    if contact_email and not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", contact_email):
+        return JSONResponse({"detail": "Adresse e-mail invalide."}, status_code=422)
+    settings = get_settings()
+    if not settings.email_from:
+        return JSONResponse({"detail": "Le formulaire de contact est momentanément indisponible."}, status_code=503)
+    categories = {"bug": "Signalement de bug", "idea": "Proposition d’idée", "help": "Demande d’aide", "other": "Autre"}
+    subject = (payload.subject.strip() or categories[payload.reason])[:80]
+    lines = [
+        "Nouveau message depuis AlgoConvertisseur",
+        "Catégorie : " + categories[payload.reason],
+        "Objet : " + subject,
+        "E-mail de réponse : " + (contact_email or "Non renseigné"),
+        "Compte : " + (str(claims.get("email")) if claims else "Visiteur"),
+        "",
+        payload.message.strip(),
+    ]
+    if payload.algorithm and payload.reason == "bug":
+        lines.extend(["", "Algorithme joint :", payload.algorithm[:12000]])
+    text_body = "\\n".join(lines)
+    safe_body = html.escape(text_body).replace("\\n", "<br>")
+    try:
+        send_auth_email(
+            settings.email_from,
+            "[AlgoConvertisseur] " + categories[payload.reason] + " — " + subject,
+            text_body,
+            "<div style='font-family:Arial,sans-serif;line-height:1.6'>" + safe_body + "</div>",
+        )
+    except Exception:
+        return JSONResponse({"detail": "Impossible d’envoyer le message pour le moment. Réessaie plus tard."}, status_code=503)
+    return {"ok": True, "message": "Ton message a bien été envoyé."}
 
 @app.get("/health", include_in_schema=False)
 def health():
