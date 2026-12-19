@@ -9,6 +9,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from .ai_service import AIProviderError, generate_chat_reply
+from .attachments import prepare_attachments
 from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
@@ -38,7 +39,14 @@ class ChatMessage(BaseModel):
         return value
 
 
+class ChatAttachment(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    mime_type: str = Field(min_length=1, max_length=120)
+    data: str = Field(min_length=1, max_length=11_200_000)
+
+
 class ChatRequest(BaseModel):
+    attachments: list[ChatAttachment] = Field(default_factory=list, max_length=3)
     messages: list[ChatMessage] = Field(min_length=1, max_length=20)
     algorithm: str | None = Field(default=None, max_length=12000)
     translation_error: str | None = Field(default=None, max_length=1500)
@@ -116,8 +124,7 @@ async def chat(
 ):
     if payload.messages[-1].role != "user":
         raise HTTPException(status_code=400, detail="Le dernier message doit être une question.")
-    # One user request consumes exactly one credit, regardless of provider fallback.
-    used, remaining = _consume_one_credit(db, user.id)
+    images, documents = prepare_attachments([item.model_dump() for item in payload.attachments])
     messages = [message.model_dump() for message in payload.messages]
     editor_context = []
     if payload.algorithm and payload.algorithm.strip():
@@ -130,14 +137,23 @@ async def chat(
             "Dernière erreur de traduction affichée :\n"
             + payload.translation_error.strip()
         )
+    for document in documents:
+        editor_context.append(
+            "Contenu extrait du document joint " + document["name"] + ":\n" + document["text"]
+        )
     if editor_context:
         messages[-1]["content"] += (
             "\n\n[Contexte de l'éditeur AlgoConvertisseur — utilise-le pour répondre précisément, "
             "sans supposer que le code a été exécuté]\n"
             + "\n\n".join(editor_context)
         )
+    # One user request consumes exactly one credit, regardless of provider fallback.
+    used, remaining = _consume_one_credit(db, user.id)
     try:
-        answer, provider = await generate_chat_reply(messages)
+        if images:
+            answer, provider = await generate_chat_reply(messages, images=images)
+        else:
+            answer, provider = await generate_chat_reply(messages)
     except AIProviderError:
         _refund_one_credit(db, user.id)
         raise HTTPException(
