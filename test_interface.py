@@ -98,7 +98,7 @@ def main():
         "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/sync",
         "firebase-app.js", "firebase-auth.js", "ac:send-chat",
         "ac:auth-submit", "/api/feedback", "window.acGetToken",
-        "attachments", "Gemini"
+        "attachments", "credits_remaining"
     }
     missing_features = sorted(item for item in required_home_features if item not in home)
     if missing_features:
