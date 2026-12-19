@@ -402,7 +402,7 @@ function composer(host,msgs,full){
  host.className="compose";
  const ta=el("textarea");ta.placeholder="Pose une question ou joins une fiche / photo…";ta.setAttribute("aria-label","Ta question");
  const bar=el("div","cbar"),plus=el("button","cbtn"),camera=el("button","cbtn cam"),snd=el("button","cbtn go");snd.type=plus.type=camera.type="button";
- plus.setAttribute("aria-label","Ajouter une photo ou un fichier");plus.title="Ajouter une photo ou un fichier";plus.innerHTML='<svg class="i"><use href="#i-plus"/></svg>';
+ plus.setAttribute("aria-label","Joindre un fichier");plus.title="Joindre un fichier (photo ou document)";plus.innerHTML='<svg class="i"><use href="#i-plus"/></svg>';
  camera.setAttribute("aria-label","Prendre une photo");camera.title="Prendre une photo";camera.innerHTML='<svg class="i"><use href="#i-camera"/></svg>';
  snd.setAttribute("aria-label","Envoyer");snd.innerHTML='<svg class="i"><use href="#i-send"/></svg>';
  const picker=el("input");picker.type="file";picker.accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.algo,.docx,image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";picker.multiple=true;picker.hidden=true;
