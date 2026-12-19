@@ -552,7 +552,7 @@ function composer(host,msgs,full){
   const userMsg=msg(msgs,prompt,"u");showAttachmentCards(userMsg,selected);
   const pending=el("div","m a");const dots=el("span","typing-dots");dots.append(el("i"),el("i"),el("i"));pending.append(dots);msgs.append(pending);msgs.scrollTop=msgs.scrollHeight;
   const payload=selected.map(({name,mime_type,data})=>({name,mime_type,data}));
-  try{const result=await window.acSendAI(prompt,payload);pending.replaceChildren();const body=el("div","answer-body");renderRichText(body,result.answer);pending.append(body);if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.forEach(x=>x.previewUrl&&URL.revokeObjectURL(x.previewUrl));selected.splice(0);renderSelected();if(full)saveActiveChat(prompt,result.answer,userMsg)}
+  try{const result=await window.acSendAI(prompt,payload);pending.replaceChildren();const body=el("div","answer-body");renderRichText(body,result.answer);pending.append(body);if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderSelected();if(full)saveActiveChat(prompt,result.answer,userMsg)}
   catch(error){pending.replaceChildren();renderRichText(pending,error.message||"La demande n’a pas abouti.");if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
   finally{busy=false;ta.disabled=false;snd.disabled=false;plus.disabled=false;ta.focus();msgs.scrollTop=msgs.scrollHeight}
  }
