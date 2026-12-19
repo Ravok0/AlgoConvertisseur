@@ -439,6 +439,23 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 #v-ai #aiBack.on{display:block}
 #v-ai .drawer-head,#v-ai .new-chat-btn,#v-ai .chat-history{flex:none}
 #v-ai .chat-history{overflow-y:auto;min-height:0;flex:1}
+
+/* ===== Accueil : illustration centrée et visible sur mobile ===== */
+#v-home .hero{position:relative}
+#v-home .orbit{display:block;right:4%;top:50%;transform:translateY(-50%);display:grid;place-items:center}
+#v-home .orbit .ring{inset:8%}
+#v-home .orbit .mini{left:50%;top:50%;width:min(300px,72%);transform:translate(-50%,-50%);z-index:2}
+@media(max-width:860px){
+ #v-home .hero{min-height:0;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;padding:30px 20px 24px}
+ #v-home .hero .txt{width:100%;max-width:none}
+ #v-home .hero h1{font-size:clamp(32px,9vw,46px)}
+ #v-home .hero p{font-size:16px}
+ #v-home .orbit{position:relative;inset:auto;right:auto;top:auto;transform:none;width:min(82vw,340px);max-width:100%;aspect-ratio:1;margin:2px auto 0;display:block;flex:none}
+ #v-home .orbit .ring{inset:5%}
+ #v-home .orbit .mini{left:50%;top:50%;width:72%;padding:12px;border-radius:18px}
+ #v-home .orbit .mini pre{font-size:clamp(10px,2.8vw,12px);line-height:1.55;overflow-wrap:anywhere}
+ #v-home .orbit .bub{width:48px;height:48px;font-size:16px}
+}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
