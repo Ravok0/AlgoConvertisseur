@@ -596,14 +596,15 @@ function appendInlineMarkdown(parent,text){
  if(cursor<value.length)parent.append(document.createTextNode(value.slice(cursor)));
 }
 function markdownCells(line){
- return line.trim().replace(/^\|/,"").replace(/\|$/,"").split(/(?<!\\)\|/).map(cell=>cell.trim().replace(/\\\|/g,"|"));
+ return line.trim().replace(/^\|/,"").replace(/\|$/,"").replace(/\\\|/g,"|").split(/\|/).map(cell=>cell.trim());
 }
 function isTableDivider(line){
  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 function renderChatMarkdown(container,source){
  container.replaceChildren();
- const lines=String(source||"").replace(/\r/g,"").split("\n").map(line=>line.replace(/^\\(?=#{1,6}\s|[-*+]\s|\d+[.)]\s|\|)/,""));
+ const normalized=String(source||"").replace(/\r/g,"").replace(/\\([#|*_~\`>])/g,"$1").replace(/\|\s+\|/g,"|\n|");
+ const lines=normalized.split("\n");
  let i=0;
  while(i<lines.length){
   const line=lines[i];
