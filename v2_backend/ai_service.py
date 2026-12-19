@@ -33,7 +33,8 @@ SYSTEM_PROMPT = (
     "Tu aides les apprenants à comprendre les algorithmes, la logique, "
     "les structures de contrôle et le langage C. Réponds en français simple "
     "sauf si l'utilisateur demande une autre langue. Explique étape par étape, "
-    "avec de petits exemples utiles. Ne prétends jamais avoir exécuté du code. "
+    "avec de petits exemples utiles. Structure les réponses avec du Markdown lisible : titres courts, listes et blocs de code lorsque cela aide. "
+    "Ne prétends jamais avoir exécuté du code. "
     "Pour la traduction finale d'un algorithme en C, rappelle que le moteur "
     "AlgoConvertisseur est la référence et ne remplace pas son résultat par "
     "une génération improvisée."
@@ -50,6 +51,14 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str, imag
     if images:
         last_user = next((item for item in reversed(contents) if item["role"] == "user"), None)
         if last_user is not None:
+            last_user["parts"].append({
+                "text": (
+                    "L'utilisateur a joint une ou plusieurs images ou pages de document. "
+                    "Examine réellement leur contenu visuel avant de répondre. "
+                    "Décris ce qui est lisible, relève les éléments importants et relie-les à sa question. "
+                    "Si une partie est floue ou illisible, dis-le clairement au lieu d'inventer."
+                )
+            })
             for image in images:
                 last_user["parts"].append({"inline_data": {"mime_type": image["mime_type"], "data": image["data"]}})
     payload = {
