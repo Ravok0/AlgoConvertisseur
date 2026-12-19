@@ -465,7 +465,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 const firebaseConfig={apiKey:"AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a",measurementId:"G-8HTVFX2N0F"};
 const auth=getAuth(initializeApp(firebaseConfig));
-let currentUser=null,conversation=[];
+let currentUser=null,conversation=[],conversationAttachments=[];
 let readyResolve;const authReady=new Promise(resolve=>{readyResolve=resolve});
 const byId=id=>document.getElementById(id);
 function setCredits(remaining,total=10){const n=Math.max(0,Number(remaining)||0);const label=n+" crédit"+(n>1?"s":"")+" restant"+(n>1?"s":"")+" aujourd’hui";const status=byId("aiAccountStatus");if(status)status.textContent=label+" · 10 réponses gratuites par jour."}
@@ -508,18 +508,19 @@ window.acSendAI=async (question,attachments=[])=>{
  if(!currentUser)throw Object.assign(new Error("Tu dois te connecter pour utiliser l’assistant. Je t’ouvre la page de connexion…"),{code:"LOGIN_REQUIRED"});
  const profile=await api("/api/auth/me");
  if(!profile.email_verified)throw new Error("Ton adresse e-mail n’est pas encore vérifiée. Termine la vérification depuis ton compte.");
- const instant=instantReply(question);
+ if(attachments.length)conversationAttachments=attachments;
+ const instant=conversationAttachments.length?null:instantReply(question);
  if(instant){conversation.push({role:"user",content:question},{role:"assistant",content:instant});return {answer:instant,provider:"réponse instantanée"}}
  const usage=await api("/api/chat/usage");setCredits(usage.credits_remaining);
  if(Number(usage.credits_remaining)<=0)throw new Error("Tu as utilisé tes 10 crédits pour aujourd’hui. Reviens demain.");
  const messages=[...conversation,{role:"user",content:question}].slice(-20);
  const algorithm=(byId("al")?.value||"").trim().slice(0,12000);
- const result=await api("/api/chat","POST",{messages,algorithm,translation_error:"",attachments});
+ const result=await api("/api/chat","POST",{messages,algorithm,translation_error:"",attachments:conversationAttachments});
  conversation.push({role:"user",content:question},{role:"assistant",content:result.answer});
  if(conversation.length>20)conversation=conversation.slice(-20);
  setCredits(result.credits_remaining);
  return {answer:result.answer,provider:result.provider};
 };
-window.acClearAI=()=>{conversation=[]};
+window.acClearAI=()=>{conversation=[];conversationAttachments=[]};
 </script>
 </body></html>
