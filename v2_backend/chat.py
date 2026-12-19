@@ -14,6 +14,8 @@ from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
 from .models import DailyUsage, User
+from converter.generator_c import generate_c
+import re
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 DAILY_CREDIT_LIMIT = 10
@@ -114,6 +116,51 @@ def chat_usage(
     }
 
 
+def _is_algorithm_photo_request(question: str, images: list[dict]) -> bool:
+    """Detect an attached algorithm photo that the user asks us to correct or translate."""
+    if not images:
+        return False
+    text = question.lower()
+    cues = ("algorith", "pseudo-code", "pseudo code", "corrige", "corriger", "correction", "traduire", "traduction", "convertis", "convertir", "code c")
+    return any(cue in text for cue in cues)
+
+
+def _extract_algorithm_block(text: str) -> str | None:
+    """Extract a complete algorithm block returned by the vision model."""
+    match = re.search(r"\x60{3}(?:algo|algorithm|pseudo[- ]?code)?\s*\n(.*?)\n\x60{3}", text, re.IGNORECASE | re.DOTALL)
+    if match:
+        return match.group(1).strip()
+    candidate = text.strip()
+    if re.search(r"(?im)^\s*d[eé]but\s*$", candidate) and re.search(r"(?im)^\s*fin\s*$", candidate):
+        return candidate
+    return None
+
+
+async def _answer_algorithm_photo(messages: list[dict], images: list[dict]) -> tuple[str, str]:
+    """Read/correct a photographed algorithm, then call the official Algo->C engine."""
+    extraction_messages = [*messages]
+    extraction_messages[-1] = {
+        "role": "user",
+        "content": (
+            messages[-1]["content"]
+            + "\n\nTÂCHE SPÉCIALE : lis l'algorithme visible dans la photo. Corrige uniquement les erreurs certaines, sans inventer les parties illisibles. Si une information essentielle est illisible, réponds en commençant par « PHOTO À CLARIFIER : » et indique ce qui manque. Sinon, réponds avec une courte explication suivie d'un seul bloc de code algo contenant l'algorithme complet corrigé. Ne génère PAS de code C : notre moteur officiel le fera."
+        ),
+    }
+    vision_answer, provider = await generate_chat_reply(extraction_messages, images=images)
+    if vision_answer.lstrip().upper().startswith("PHOTO À CLARIFIER"):
+        return vision_answer, provider
+    algorithm = _extract_algorithm_block(vision_answer)
+    if not algorithm:
+        return ("Je n'ai pas pu reconstituer un algorithme complet et fiable depuis cette photo. Envoie une image plus nette ou recopie les lignes illisibles ; je préfère ne pas inventer le code.", provider)
+    fence = chr(96) * 3
+    try:
+        c_code = generate_c(algorithm)
+    except ValueError as error:
+        return ("J'ai reconstitué l'algorithme, mais notre moteur a détecté cette erreur : " + str(error) + "\n\nAlgorithme proposé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nCorrigeons cette erreur avant de générer le C.", provider)
+    answer = ("J'ai lu l'algorithme sur ta photo et je l'ai vérifié avec le moteur AlgoConvertisseur.\n\nAlgorithme corrigé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nTraduction générée par notre moteur :\n" + fence + "c\n" + c_code + "\n" + fence)
+    return answer, provider
+
+
 @router.post("")
 @limiter.limit("30/minute")
 async def chat(
@@ -150,7 +197,9 @@ async def chat(
     # One user request consumes exactly one credit, regardless of provider fallback.
     used, remaining = _consume_one_credit(db, user.id)
     try:
-        if images:
+        if _is_algorithm_photo_request(messages[-1]["content"], images):
+            answer, provider = await _answer_algorithm_photo(messages, images)
+        elif images:
             answer, provider = await generate_chat_reply(messages, images=images)
         else:
             answer, provider = await generate_chat_reply(messages)
