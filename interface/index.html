@@ -397,17 +397,24 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .answer-body blockquote{margin:12px 0;padding:10px 14px;border-left:3px solid var(--blue);background:#f5f7fb;border-radius:0 10px 10px 0;color:var(--muted)}
 .answer-body strong{font-weight:700;color:var(--ink)}
 .answer-body h1,.answer-body h2,.answer-body h3,.answer-body h4{font-size:1.08em;font-weight:700}
-.answer-body table{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:14px;display:block;overflow-x:auto}
-.answer-body th,.answer-body td{padding:8px 10px;border:1px solid var(--line);text-align:left;vertical-align:top}
+.answer-body .table-wrap{width:100%;max-width:100%;overflow-x:auto;margin:12px 0 16px;border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+.answer-body table{width:max-content;min-width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}
+.answer-body th,.answer-body td{padding:10px 14px;border:1px solid var(--line);text-align:left;vertical-align:top;min-width:105px;white-space:normal}
+.answer-body th:first-child,.answer-body td:first-child{min-width:130px}
 .answer-body th{background:#f3f6fb;font-weight:700}
 .answer-body hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .answer-body code{font:13px/1.6 ui-monospace,Consolas,monospace;background:#edf1f8;border-radius:5px;padding:2px 5px}
 .answer-body pre{max-width:100%;overflow:auto;margin:14px 0;padding:15px 17px;border-radius:14px;background:#171b25;color:#f4f6fb}
 .answer-body pre code{padding:0;background:none;color:inherit;white-space:pre}
 #aiComposer .pill textarea{min-height:58px!important;max-height:150px}
-/* Zone de discussion : taille proche de l'ancienne, légèrement plus confortable. */
-.ai .msgs{max-height:44vh}
-@media(max-width:860px){.ai .msgs{max-height:46vh}}
+/* Discussion un peu plus large et plus haute, sans passer en plein écran. */
+.ai .msgs,.ai .compose{width:min(760px,100%)}
+.ai .msgs{max-height:54vh;overflow-y:auto;padding:4px 8px 12px}
+@media(max-width:860px){.ai .msgs{max-height:58vh}.ai .msgs,.ai .compose{width:100%}}
+.m{position:relative;padding-top:32px}
+.m-copy{position:absolute;top:6px;right:8px;min-height:23px;padding:2px 9px;border:1px solid rgba(120,130,150,.22);border-radius:9px;background:rgba(255,255,255,.82);color:#303746;font-size:11px;line-height:1.4;cursor:pointer}
+.m.u .m-copy{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:#fff}
+.m-copy:hover{filter:brightness(.96)}.m-copy.done{font-weight:700}
 
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
@@ -626,7 +633,7 @@ function renderChatMarkdown(container,source){
     headers.forEach((_,index)=>{const td=document.createElement("td");appendInlineMarkdown(td,cells[index]||"");row.append(td)});
     tbody.append(row);
    }
-   table.append(tbody);container.append(table);continue;
+   table.append(tbody);const wrap=document.createElement("div");wrap.className="table-wrap";wrap.append(table);container.append(wrap);continue;
   }
   const heading=line.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
   if(heading){const level=Math.min(4,heading[1].length);const h=document.createElement("h"+level);appendInlineMarkdown(h,heading[2]);container.append(h);i++;continue}
@@ -652,7 +659,8 @@ function renderChatMarkdown(container,source){
  }
 }
 
-function msg(host,t,c,extra){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
+function addMessageCopy(m,value){if(!value)return;const b=el("button","m-copy","Copier");b.type="button";b.setAttribute("aria-label","Copier ce message");b.onclick=async()=>{try{await navigator.clipboard.writeText(value);b.textContent="Copié";b.classList.add("done");setTimeout(()=>{b.textContent="Copier";b.classList.remove("done")},1600)}catch(e){b.textContent="Copie impossible";setTimeout(()=>b.textContent="Copier",1600)}};m.append(b)}
+function msg(host,t,c,extra){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));if(c==="u")addMessageCopy(m,t);host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
  const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
@@ -746,7 +754,7 @@ window.addEventListener("ac:auth-submit",async e=>{const {email,password,signup}
 const google=document.querySelector(".google");if(google)google.addEventListener("click",async()=>{google.disabled=true;notice("Connexion Google…");try{const result=await signInWithPopup(auth,new GoogleAuthProvider());await api("/api/auth/sync",{method:"POST"});$("login").classList.add("hidden");await refreshCredits()}catch(e){notice(e.message||"Connexion Google impossible.")}finally{google.disabled=false}});
 const forgot=document.querySelector(".row a");if(forgot)forgot.addEventListener("click",async e=>{e.preventDefault();const email=$("em").value.trim();if(!email){notice("Saisis d’abord ton adresse e-mail.");return}try{await api("/api/auth/request-password-reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})});notice("Si un compte existe, un lien de réinitialisation a été envoyé.")}catch(err){notice(err.message)}});
 const chatMemory=new Map();
-window.addEventListener("ac:send-chat",async e=>{const {text,files,host,placeholder}=e.detail;if(!currentUser){placeholder.textContent="Connecte-toi pour utiliser l’assistant IA.";return}if(!currentUser.emailVerified){placeholder.textContent="Vérifie ton adresse e-mail avant d’utiliser l’assistant.";return}if(!text.trim()&&!files.length){placeholder.textContent="Ajoute une question ou une pièce jointe.";return}try{const attachments=await Promise.all(files.slice(0,3).map(async file=>({name:file.name,mime_type:file.type||"application/octet-stream",data:(await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(file)}))})));const messages=chatMemory.get(host)||[];messages.push({role:"user",content:text||"Lis et explique le document ou l’image joint."});while(messages.length>18)messages.shift();const data=await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,attachments,algorithm:$("al")?.value||null})});messages.push({role:"assistant",content:data.answer});chatMemory.set(host,messages);placeholder.replaceChildren();const body=document.createElement("div");body.className="answer-body";renderChatMarkdown(body,data.answer);placeholder.append(body);if(data.provider){const small=document.createElement("small");small.textContent="Réponse via "+data.provider;placeholder.append(small)}credits={credits_remaining:data.credits_remaining,daily_credit_limit:data.daily_credit_limit};creditUI();if(host==="msgs"&&window.recA)window.recA(data.answer)}catch(err){placeholder.textContent=err.message||"L’assistant est momentanément indisponible.";await refreshCredits()}});
+window.addEventListener("ac:send-chat",async e=>{const {text,files,host,placeholder}=e.detail;if(!currentUser){placeholder.textContent="Connecte-toi pour utiliser l’assistant IA.";return}if(!currentUser.emailVerified){placeholder.textContent="Vérifie ton adresse e-mail avant d’utiliser l’assistant.";return}if(!text.trim()&&!files.length){placeholder.textContent="Ajoute une question ou une pièce jointe.";return}try{const attachments=await Promise.all(files.slice(0,3).map(async file=>({name:file.name,mime_type:file.type||"application/octet-stream",data:(await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(file)}))})));const messages=chatMemory.get(host)||[];messages.push({role:"user",content:text||"Lis et explique le document ou l’image joint."});while(messages.length>18)messages.shift();const data=await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages,attachments,algorithm:$("al")?.value||null})});messages.push({role:"assistant",content:data.answer});chatMemory.set(host,messages);placeholder.replaceChildren();const body=document.createElement("div");body.className="answer-body";renderChatMarkdown(body,data.answer);placeholder.append(body);addMessageCopy(placeholder,data.answer);if(data.provider){const small=document.createElement("small");small.textContent="Réponse via "+data.provider;placeholder.append(small)}credits={credits_remaining:data.credits_remaining,daily_credit_limit:data.daily_credit_limit};creditUI();if(host==="msgs"&&window.recA)window.recA(data.answer)}catch(err){placeholder.textContent=err.message||"L’assistant est momentanément indisponible.";await refreshCredits()}});
 const accountButton=$("sLogin");if(accountButton)accountButton.onclick=()=>{if(currentUser)signOut(auth);else $("openLogin").click()};
 accountUI();creditUI();
 </script></body></html>
