@@ -63,6 +63,8 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
             except Exception:
                 raise HTTPException(status_code=422, detail=f"Je n'arrive pas à lire le texte de {name}. Essaie un PDF non protégé ou une photo.")
             documents.append({"name": name, "text": text[:MAX_EXTRACTED_CHARS]})
+            # Also pass the original PDF to Gemini so scanned/image-only pages can be understood.
+            images.append({"mime_type": mime, "data": base64.b64encode(raw).decode("ascii"), "name": name})
         else:
             try:
                 with zipfile.ZipFile(io.BytesIO(raw)) as archive:
