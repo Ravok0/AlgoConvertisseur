@@ -256,7 +256,6 @@ async def chat(
         )
     return {
         "answer": answer,
-        "provider": provider,
         "credits_used_today": used,
         "credits_remaining": remaining,
         "daily_credit_limit": DAILY_CREDIT_LIMIT,
