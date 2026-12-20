@@ -100,6 +100,8 @@ def guide_capture(filename: str):
         "guide-2-traduire.svg",
         "guide-3-resultat.svg",
         "guide-4-copier.svg",
+        "guide-5-assistant.svg",
+        "guide-6-parametres.svg",
     }
     if filename not in allowed:
         return JSONResponse({"error": "Fichier introuvable."}, status_code=404)
