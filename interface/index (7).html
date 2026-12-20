@@ -1000,7 +1000,7 @@ function updateAccount(user){
  ["openLogin2","openLogin3"].forEach(id=>setTextNode(id,logged?"Mon compte":"Connexion"));
  const nav=$("openLogin");if(nav){nav.dataset.tip=logged?"Mon compte":"Connexion";const span=nav.querySelector("span");if(span)span.textContent=logged?"Mon compte":"Connexion"}
  const aLogin=$("aLogin");if(aLogin)aLogin.textContent=logged?"Se déconnecter":"Se connecter";
- const amLogin=$("amLogin");if(amLogin)amLogin.textContent=logged?"Se déconnecter":"Se connecter";
+ const amLogin=$("amLogin");if(amLogin)setTextNode("amLogin",logged?"Se déconnecter":"Se connecter");
  const amSign=$("amSign");if(amSign)amSign.hidden=logged;
  const sLogin=$("sLogin");if(sLogin)sLogin.textContent=logged?"Se déconnecter":"Se connecter";
  const sSign=$("sSign");if(sSign)sSign.hidden=logged;
@@ -1035,14 +1035,14 @@ function ensureVerifyBox(){
 function showVerification(message){
  const box=ensureVerifyBox();
  box.classList.remove("hidden");
- [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>{const node=lform.querySelector(selector);if(node)node.classList.add("hidden")});
+ [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.add("hidden")));
  $("lt").textContent="Vérifie ton adresse e-mail";
  $("verifyMsg").textContent=message||"Vérifie ton adresse e-mail.";
  $("verifyCode").focus();
 }
 function hideVerification(){
  const box=$("verifyBox");if(box)box.classList.add("hidden");
- [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>{const node=lform.querySelector(selector);if(node)node.classList.remove("hidden")});
+ [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.remove("hidden")));
  $("lt").textContent=registerMode?"Créer un compte":"Connexion";
 }
 async function sendCode(user=auth.currentUser){
@@ -1124,7 +1124,8 @@ const googleButton=login.querySelector(".google");
 if(googleButton)googleButton.onclick=async()=>{
  if(busy)return;busy=true;googleButton.disabled=true;showLoginMessage("");
  try{
-  await setPersistence(auth,browserLocalPersistence);
+  const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
+  await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
   await authApi("sync");profile=await authApi("me",undefined,"GET");
   updateAccount(credential.user);await refreshUsage();login.classList.add("hidden");
