@@ -860,7 +860,7 @@ async function copyText(value,button,label){
  catch(error){button.title="Copie indisponible";setTimeout(()=>button.title="Copier",1600)}
 }
 function renderReply(node,source){
- const root=el("div","reply"),lines=String(source||"").replace(/\r/g,"").split("\n");let i=0;
+ const normalized=String(source||"").replace(/\r/g,"").replace(/```([^\n`]*)/g,"\n```$1\n");const root=el("div","reply"),lines=normalized.split("\n");let i=0;
  while(i<lines.length){const line=lines[i],trim=line.trim();if(!trim){i++;continue}
   if(trim.startsWith("\x60\x60\x60")){
    const lang=trim.slice(3).trim()||"Code";const buffer=[];i++;
