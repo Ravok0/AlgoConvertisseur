@@ -713,7 +713,7 @@ $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);ope
 [["Le traducteur lance-t-il mon programme ?","Non. Il produit seulement le code C : compile-le ensuite avec gcc."],["Quelles instructions sont comprises ?","Variables, Lire, Ecrire, Si, Sinon, Pour, TantQue, fonctions et plus encore."],["Où signaler une erreur ?","Dans Paramètres, ouvre « Signaler un problème »."]].forEach(([q,a])=>{const d=el("details");d.append(el("summary","",q),el("p","",a));$("faq").append(d)});
 // assistant
 const mobile=()=>matchMedia("(max-width:860px)").matches;
-function msg(host,t,c,extra){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
+function msg(host,t,c,extra){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(c==="a")renderReply(m,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
  const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
