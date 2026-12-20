@@ -1035,14 +1035,16 @@ function ensureVerifyBox(){
 function showVerification(message){
  const box=ensureVerifyBox();
  box.classList.remove("hidden");
- [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.add("hidden")));
+ [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.add("hidden")));
+ $("lsw").parentElement.classList.add("hidden");
  $("lt").textContent="Vérifie ton adresse e-mail";
  $("verifyMsg").textContent=message||"Vérifie ton adresse e-mail.";
  $("verifyCode").focus();
 }
 function hideVerification(){
  const box=$("verifyBox");if(box)box.classList.add("hidden");
- [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.remove("hidden")));
+ [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.remove("hidden")));
+ $("lsw").parentElement.classList.remove("hidden");
  $("lt").textContent=registerMode?"Créer un compte":"Connexion";
 }
 async function sendCode(user=auth.currentUser){
