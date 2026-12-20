@@ -61,6 +61,8 @@ def test_chat_attachments_match_backend_limits_and_formats():
     assert "mime_type:mime,data:btoa(binary)" in page
     assert ".docx" in page and ".pdf" in page
     assert "image/webp" in page
+    assert 'amSign.classList.toggle("hidden",logged)' in page
+    assert 'sSign.classList.toggle("hidden",logged)' in page
 
 
 def test_fake_login_and_fake_assistant_responses_are_removed():
