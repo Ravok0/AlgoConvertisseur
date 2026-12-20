@@ -770,8 +770,6 @@ function composer(host,msgs,full){
    const result=await window.__algoAuth.sendChat({messages:history,attachments,algorithm:algorithm||null});
    w.textContent=result.answer||"Je n’ai pas reçu de réponse exploitable.";
    if(msgs.id==="msgs"){recA(w.textContent);addActs(w)}
-   const meta=el("small","",String(result.provider||"Assistant IA")+" · "+String(result.credits_remaining??"—")+" crédits restants");
-   w.append(meta);
    window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit);
   }catch(error){
    w.textContent=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";
