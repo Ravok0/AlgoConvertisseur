@@ -95,10 +95,11 @@ def main():
         return 1
 
     required_home_features = {
-        "/api/translate", "/api/chat", "/api/chat/usage", "/api/auth/sync",
-        "firebase-app.js", "firebase-auth.js", "ac:send-chat",
-        "ac:auth-submit", "/api/feedback", "window.acGetToken",
-        "attachments", "credits_remaining"
+        "/api/translate", "/api/chat", "/api/chat/usage",
+        "firebase-app.js", "firebase-auth.js", 'authApi("sync")',
+        "/api/feedback", "attachments", "credits_remaining",
+        "window.__algoAuth={", "ensureChatAccess:async",
+        'sendChat:payload=>request("/api/chat"'
     }
     missing_features = sorted(item for item in required_home_features if item not in home)
     if missing_features:
