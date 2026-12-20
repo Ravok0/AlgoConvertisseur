@@ -365,7 +365,10 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .ai .m.a{font-size:15.5px;line-height:1.72;letter-spacing:.005em}.ai .m.a .reply{width:100%;min-width:0}.reply p{margin:0 0 12px}.reply p:last-child{margin-bottom:0}.reply h3{font-size:1.08em;line-height:1.4;margin:18px 0 8px}.reply ul,.reply ol{margin:8px 0 14px;padding-left:24px}.reply li{padding-left:3px;margin:5px 0}.reply strong{font-weight:650}.reply code:not(pre code){font: .9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:5px}.reply .codeblock{margin:14px 0 16px;border:1px solid #d8dee9;border-radius:12px;overflow:hidden;background:#f6f8fb;color:#1d2633;box-shadow:0 8px 24px #10182810}.reply .codehead{height:38px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;background:#e9edf4;color:#435064;font-size:12px}.reply .codecopy{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:6px;border-radius:6px;padding:5px 8px;font-size:12px}.reply .codecopy:hover{background:#dce3ed}.reply{animation:replyIn .34s ease-out both}.reply .codeblock{animation:replyIn .42s ease-out both}@keyframes replyIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}.m.a.thinking{padding:10px 4px}.typing{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 2px}.typing i{width:7px;height:7px;border-radius:50%;background:#7f8998;animation:typingDot 1.1s ease-in-out infinite}.typing i:nth-child(2){animation-delay:.16s}.typing i:nth-child(3){animation-delay:.32s}@keyframes typingDot{0%,60%,100%{opacity:.38;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){.reply,.reply .codeblock,.typing i{animation-duration:.01ms!important;animation-iteration-count:1!important}}.reply pre{margin:0;padding:15px;overflow:auto;line-height:1.55;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}.macts{gap:5px}.mact{transition:background .18s,color .18s,transform .18s}.mact:hover{transform:translateY(-1px)}.mact.on{background:var(--soft);color:var(--blue);animation:actPop .24s ease-out}.mact.copied{background:#e7f7ed;color:#18794e;animation:actPop .24s ease-out}.mact .i{width:18px;height:18px}@keyframes actPop{50%{transform:scale(1.16)}}
 
 /* Défilement sans débordement et composer compact du raccourci */
-html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{min-width:0;max-width:100%;overflow-x:hidden}.ai .msgs,.mmsgs{min-width:0;max-width:100%;overflow-x:hidden}.pill textarea{overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.pill textarea::-webkit-scrollbar{display:none}#miniComposer .cam,#miniComposer .anab{display:none!important}#miniComposer .pill{padding:6px 8px}#miniComposer .pill textarea{font-size:15px;padding:8px 6px;min-height:40px!important;max-height:120px}
+html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{min-width:0;max-width:100%;overflow-x:hidden}.ai .msgs,.mmsgs{min-width:0;max-width:100%;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.ascroll{scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.ai .msgs::-webkit-scrollbar,.mmsgs::-webkit-scrollbar,.ascroll::-webkit-scrollbar{width:5px}.ai .msgs::-webkit-scrollbar-track,.mmsgs::-webkit-scrollbar-track,.ascroll::-webkit-scrollbar-track{background:transparent}.ai .msgs::-webkit-scrollbar-thumb,.mmsgs::-webkit-scrollbar-thumb,.ascroll::-webkit-scrollbar-thumb{background:#a6afbd;border-radius:8px}.ai .msgs::-webkit-scrollbar-thumb:hover,.mmsgs::-webkit-scrollbar-thumb:hover,.ascroll::-webkit-scrollbar-thumb:hover{background:#7e8998}.pill textarea{overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.pill textarea::-webkit-scrollbar{display:none}#miniComposer .cam,#miniComposer .anab{display:none!important}#miniComposer .pill{padding:6px 8px}#miniComposer .pill textarea{font-size:15px;padding:8px 6px;min-height:40px!important;max-height:120px}
+
+/* Couleurs de syntaxe sur les blocs clairs */
+.reply pre .tok-keyword{color:#7c3aed;font-weight:650}.reply pre .tok-type{color:#1d4ed8;font-weight:600}.reply pre .tok-string{color:#15803d}.reply pre .tok-number{color:#c2410c}.reply pre .tok-comment{color:#748096;font-style:italic}.reply pre .tok-operator{color:#be123c}.reply pre .tok-punct{color:#526174}
 </style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
@@ -752,6 +755,13 @@ function composer(host,msgs,full){
   if(!window.__algoAuth){msg(msgs,"Le service de connexion n’est pas encore prêt. Recharge la page puis réessaie.","a");return}
   const access=await window.__algoAuth.ensureChatAccess();
   if(!access)return;
+  if(/^\/givecredit\s*$/i.test(v)&&files.length===0){
+   ta.value="";recU(v);repaintChats();const waiting=msg(msgs,"Je prépare ma réponse…","a");snd.disabled=true;sending=true;
+   try{const result=await window.__algoAuth.giveTestCredits();const answer=result.message||"Tes crédits de test sont disponibles.";recA(answer);repaintChats();window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit)}
+   catch(error){const answer=error?.message||"Impossible d’ajouter les crédits de test.";recA(answer);repaintChats()}
+   finally{snd.disabled=false;sending=false;refresh();ta.focus()}
+   return;
+  }
   const selected=[...files];
   const question=v||"Analyse les fichiers joints et explique-moi leur contenu.";
   ta.value="";
@@ -859,13 +869,28 @@ async function copyText(value,button,label){
  try{await navigator.clipboard.writeText(value);button.classList.add("copied");button.setAttribute("aria-label","Copié");button.title="Copié";button.dataset.done="1";button.querySelector("use").setAttribute("href","#i-check");if(label)label.textContent="Copié";setTimeout(()=>{button.classList.remove("copied");button.setAttribute("aria-label","Copier");button.title="Copier";button.querySelector("use").setAttribute("href","#i-copy");if(label)label.textContent="Copier"},1500)}
  catch(error){button.title="Copie indisponible";setTimeout(()=>button.title="Copier",1600)}
 }
+function highlightCode(node,source,language){
+ const text=String(source||""),kind=String(language||"").toLowerCase(),isC=/^(c|cpp|c\+\+|h)$/.test(kind);
+ const keywords=isC?"auto|break|case|char|const|continue|default|do|double|else|enum|float|for|if|include|int|long|printf|return|scanf|short|signed|sizeof|static|struct|switch|typedef|unsigned|void|while":"algorithme|algorithm|variables?|début|debut|fin|finsi|finsi|finpour|fin tant que|tantque|pour|faire|lire|ecrire|écrire|si|alors|sinon|fonction|procédure|procedure|retourner|entier|réel|reel|booléen|booleen|chaîne|chaine|constante|mod|et|ou|non";
+ const pattern=new RegExp("(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|#include\\b|\\b(?:"+keywords+")\\b|\\b\\d+(?:\\.\\d+)?\\b|(?:==|!=|<=|>=|<-|:=|->|[+*\\/%=<>!-])|[{}()[\\];,:])","giu");
+ let last=0;for(const match of text.matchAll(pattern)){const token=match[0],index=match.index;if(index>last)node.append(document.createTextNode(text.slice(last,index)));let cls="";
+  if(token.startsWith("//")||token.startsWith("/*"))cls="tok-comment";
+  else if(token[0]==="\""||token[0]==="'")cls="tok-string";
+  else if(/^\d/.test(token))cls="tok-number";
+  else if(/^#include$/i.test(token)||new RegExp("^(?:"+keywords+")$","iu").test(token))cls=/^(?:int|char|float|double|void|entier|réel|reel|booléen|booleen)$/i.test(token)?"tok-type":"tok-keyword";
+  else if(/^[+*\/%=<>!-]|^(?:==|!=|<=|>=|<-|:=|->)$/.test(token))cls="tok-operator";
+  else cls="tok-punct";
+  const span=el("span",cls,token);node.append(span);last=index+token.length;
+ }
+ if(last<text.length)node.append(document.createTextNode(text.slice(last)));
+}
 function renderReply(node,source){
  const normalized=String(source||"").replace(/\r/g,"").replace(/```([^\n`]*)/g,"\n```$1\n");const root=el("div","reply"),lines=normalized.split("\n");let i=0;
  while(i<lines.length){const line=lines[i],trim=line.trim();if(!trim){i++;continue}
   if(trim.startsWith("\x60\x60\x60")){
    const lang=trim.slice(3).trim()||"Code";const buffer=[];i++;
    while(i<lines.length&&!lines[i].trim().startsWith("\x60\x60\x60"))buffer.push(lines[i++]);
-   if(i<lines.length)i++;const block=el("div","codeblock"),head=el("div","codehead"),name=el("span","",lang),copy=el("button","codecopy");copy.type="button";copy.innerHTML='<svg class="i"><use href="#i-copy"/></svg><span>Copier</span>';const code=el("code","",buffer.join("\n"));copy.onclick=()=>copyText(code.textContent,copy,copy.querySelector("span"));head.append(name,copy);const pre=el("pre");pre.append(code);block.append(head,pre);root.append(block);continue;
+   if(i<lines.length)i++;const block=el("div","codeblock"),head=el("div","codehead"),name=el("span","",lang),copy=el("button","codecopy");copy.type="button";copy.innerHTML='<svg class="i"><use href="#i-copy"/></svg><span>Copier</span>';const code=el("code");highlightCode(code,buffer.join("\n"),lang);copy.onclick=()=>copyText(code.textContent,copy,copy.querySelector("span"));head.append(name,copy);const pre=el("pre");pre.append(code);block.append(head,pre);root.append(block);continue;
   }
   if(/^#{1,3}\s+/.test(trim)){const title=el("h3","");inlineReply(title,trim.replace(/^#{1,3}\s+/,""));root.append(title);i++;continue}
   if(/^[-*+]\s+/.test(trim)||/^\d+[.)]\s+/.test(trim)){const ordered=/^\d+[.)]\s+/.test(trim),list=el(ordered?"ol":"ul");while(i<lines.length&&(/^[-*+]\s+/.test(lines[i].trim())||/^\d+[.)]\s+/.test(lines[i].trim()))){const li=el("li","");inlineReply(li,lines[i].trim().replace(/^([-*+]\s+|\d+[.)]\s+)/,""));list.append(li);i++}root.append(list);continue}
@@ -1192,6 +1217,7 @@ window.__algoAuth={
   return true;
  },
  sendChat:payload=>request("/api/chat",payload,"POST",true),
+ giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
 </script>
