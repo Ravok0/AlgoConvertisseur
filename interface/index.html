@@ -363,6 +363,9 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 
 /* Réponses de l’assistant, blocs de code et animations des actions */
 .ai .m.a{font-size:15.5px;line-height:1.72;letter-spacing:.005em}.ai .m.a .reply{width:100%;min-width:0}.reply p{margin:0 0 12px}.reply p:last-child{margin-bottom:0}.reply h3{font-size:1.08em;line-height:1.4;margin:18px 0 8px}.reply ul,.reply ol{margin:8px 0 14px;padding-left:24px}.reply li{padding-left:3px;margin:5px 0}.reply strong{font-weight:650}.reply code:not(pre code){font: .9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--soft);padding:2px 5px;border-radius:5px}.reply .codeblock{margin:14px 0 16px;border:1px solid #252a33;border-radius:12px;overflow:hidden;background:#11151c;color:#eef2f8;box-shadow:0 8px 24px #10182818}.reply .codehead{height:38px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;background:#1d232d;color:#c6cfdb;font-size:12px}.reply .codecopy{border:0;background:transparent;color:inherit;display:flex;align-items:center;gap:6px;border-radius:6px;padding:5px 8px;font-size:12px}.reply .codecopy:hover{background:#ffffff15}.reply pre{margin:0;padding:15px;overflow:auto;line-height:1.55;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}.macts{gap:5px}.mact{transition:background .18s,color .18s,transform .18s}.mact:hover{transform:translateY(-1px)}.mact.on{background:var(--soft);color:var(--blue);animation:actPop .24s ease-out}.mact.copied{background:#e7f7ed;color:#18794e;animation:actPop .24s ease-out}.mact .i{width:18px;height:18px}@keyframes actPop{50%{transform:scale(1.16)}}
+
+/* Défilement sans débordement et composer compact du raccourci */
+html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{min-width:0;max-width:100%;overflow-x:hidden}.ai .msgs,.mmsgs{min-width:0;max-width:100%;overflow-x:hidden}.pill textarea{overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.pill textarea::-webkit-scrollbar{display:none}#miniComposer .cam,#miniComposer .anab{display:none!important}#miniComposer .pill{padding:6px 8px}#miniComposer .pill textarea{font-size:15px;padding:8px 6px;min-height:40px!important;max-height:120px}
 </style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
@@ -698,10 +701,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.conta
 // historique des discussions
 function recU(t){if(!cur){cur={t:t.replace(/\s+/g," ").trim().slice(0,40),m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}cur.m.push({c:"u",t});saveCh();renderHist()}
 function recA(t){if(cur&&t){cur.m.push({c:"a",t});saveCh()}}
+function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c,item.t);if(item.c==="a")renderReply(d,item.t);host.append(d);if(item.c==="a")addActs(d)});host.scrollTop=host.scrollHeight});syncAi()}
 function moreRow(host,n,flag,set){const b=el("button","arow more");b.type="button";b.append(el("span","at",flag?"Afficher moins":"Afficher plus ("+n+")"));b.onclick=()=>set(!flag);host.append(b)}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
- (q||showH?l:l.slice(0,3)).forEach(c=>{const b=el("button","arow"+(c===cur?" cur":""));b.innerHTML='<svg class="i"><use href="#i-chat"/></svg>';b.append(el("span","at",c.t));b.onclick=()=>{cur=c;$("msgs").replaceChildren();c.m.forEach(m=>{const d=el("div","m "+m.c,m.t);$("msgs").append(d);if(m.c==="a")addActs(d)});drawer(false);renderHist();go("ai")};h.append(b)});
+ (q||showH?l:l.slice(0,3)).forEach(c=>{const b=el("button","arow"+(c===cur?" cur":""));b.innerHTML='<svg class="i"><use href="#i-chat"/></svg>';b.append(el("span","at",c.t));b.onclick=()=>{cur=c;repaintChats();drawer(false);renderHist();go("ai")};h.append(b)});
  if(!q&&l.length>3)moreRow(h,l.length-3,showH,v=>{showH=v;renderHist()})}
 $("aQ").addEventListener("input",renderHist);$("aSearch").onclick=()=>{$("aQ").classList.toggle("on");if($("aQ").classList.contains("on"))$("aQ").focus();else{$("aQ").value="";renderHist()}};
 $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);openL(false)};
@@ -713,7 +717,7 @@ $("aClose").onclick=()=>drawer(false);$("aLogin").onclick=()=>{drawer(false);ope
 [["Le traducteur lance-t-il mon programme ?","Non. Il produit seulement le code C : compile-le ensuite avec gcc."],["Quelles instructions sont comprises ?","Variables, Lire, Ecrire, Si, Sinon, Pour, TantQue, fonctions et plus encore."],["Où signaler une erreur ?","Dans Paramètres, ouvre « Signaler un problème »."]].forEach(([q,a])=>{const d=el("details");d.append(el("summary","",q),el("p","",a));$("faq").append(d)});
 // assistant
 const mobile=()=>matchMedia("(max-width:860px)").matches;
-function msg(host,t,c,extra){if(host.id==="msgs"&&c==="u")recU(t);const m=el("div","m "+c,t);if(c==="a")renderReply(m,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
+function msg(host,t,c,extra){const m=el("div","m "+c,t);if(c==="a")renderReply(m,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
  const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
@@ -751,7 +755,7 @@ function composer(host,msgs,full){
   const selected=[...files];
   const question=v||"Analyse les fichiers joints et explique-moi leur contenu.";
   ta.value="";
-  msg(msgs,question,"u",selected.length?"Pièces jointes : "+selected.map(f=>f.name).join(", "):"");
+  recU(question);repaintChats();
   files.length=0;draw();
   const w=msg(msgs,"Je prépare ma réponse…","a");
   snd.disabled=true;sending=true;
@@ -766,17 +770,16 @@ function composer(host,msgs,full){
     if(ext.toLowerCase()==="docx")mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     return {name:f.name,mime_type:mime,data:btoa(binary)};
    }));
-   let history=msgs.id==="msgs"&&cur?cur.m.slice(-20).map(m=>({role:m.c==="a"?"assistant":"user",content:String(m.t||"").slice(0,4000)})):[{role:"user",content:question}];
+   let history=cur?cur.m.slice(-20).map(m=>({role:m.c==="a"?"assistant":"user",content:String(m.t||"").slice(0,4000)})):[{role:"user",content:question}];
    while(history.length&&history[0].role!=="user")history.shift();
    if(!history.length||history[history.length-1].role!=="user")history.push({role:"user",content:question});
    const algorithm=msgs.id==="msgs"&&$("al")?$("al").value.slice(0,12000):"";
    const result=await window.__algoAuth.sendChat({messages:history,attachments,algorithm:algorithm||null});
    const answer=result.answer||"Je n’ai pas reçu de réponse exploitable.";renderReply(w,answer);
-   if(msgs.id==="msgs"){recA(answer);addActs(w)}
+   recA(answer);repaintChats();
    window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit);
   }catch(error){
-   w.textContent=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";
-   if(msgs.id==="msgs")addActs(w);
+   const errorText=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";recA(errorText);repaintChats();
   }finally{snd.disabled=false;sending=false;refresh();ta.focus()}
  }
  snd.onclick=send;ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
@@ -785,8 +788,8 @@ function composer(host,msgs,full){
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
 $("aiMenu").onclick=()=>drawer(true);$("aiBack").onclick=()=>drawer(false);
-$("newChat").onclick=()=>{cur=null;$("msgs").replaceChildren();drawer(false);renderHist()};
-const mini=$("aiMini");$("aiFab").onclick=()=>mini.classList.toggle("hidden");$("miniClose").onclick=()=>mini.classList.add("hidden");$("miniFull").onclick=()=>{mini.classList.add("hidden");go("ai")};
+$("newChat").onclick=()=>{cur=null;repaintChats();drawer(false);renderHist()};
+const mini=$("aiMini");$("aiFab").onclick=()=>{repaintChats();mini.classList.toggle("hidden")};$("miniClose").onclick=()=>mini.classList.add("hidden");$("miniFull").onclick=()=>{mini.classList.add("hidden");go("ai")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){mini.classList.add("hidden");drawer(false)}});
 // paramètres
 let last;function openSet(){last=document.activeElement;$("setWrap").classList.remove("hidden");$("closeSet").focus()}
@@ -825,7 +828,7 @@ function openSetPage(p){closeAcct();openSet();setPage(p)}
 $("openSettings").onclick=()=>openSetPage("general");
 $("sLogin").onclick=()=>openL(false);$("sSign").onclick=()=>openL(true);
 function ask(btn,label,fn){let on=false,t;const o=btn.innerHTML;btn.onclick=()=>{if(!on){on=true;btn.textContent="Confirmer ?";clearTimeout(t);t=setTimeout(()=>{on=false;btn.innerHTML=o},4000);return}clearTimeout(t);on=false;btn.innerHTML=o;fn()}}
-ask($("clrEx"),"",()=>{CUSTOM=[];saveC();cards()});ask($("clrChats"),"",()=>{CHATS=[];cur=null;saveCh();$("msgs").replaceChildren();renderHist()});
+ask($("clrEx"),"",()=>{CUSTOM=[];saveC();cards()});ask($("clrChats"),"",()=>{CHATS=[];cur=null;saveCh();repaintChats();renderHist()});
 $("resetSet").onclick=()=>{Object.assign(S,{size:15,lines:true,color:true,anim:true,theme:"light",accent:"blue",contrast:"off",start:"home",fab:true});applyS()};
 ask($("wipe"),"",()=>{try{["ac.set","ac.examples","ac.chats"].forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()});
 // menu du compte
@@ -838,7 +841,7 @@ am.addEventListener("click",e=>e.stopPropagation());document.addEventListener("c
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAcct()});
 $("amHead").onclick=()=>openSetPage("account");$("amLogin").onclick=()=>{closeAcct();drawer(false);openL(false)};$("amSign").onclick=()=>{closeAcct();drawer(false);openL(true)};
 $("amPerso").onclick=()=>openSetPage("theme");$("amSet").onclick=()=>openSetPage("general");$("amGuide").onclick=()=>{closeAcct();drawer(false);go("help")};
-$("amHelp").onclick=e=>{e.stopPropagation();mobile()?$("amSub").classList.toggle("open"):$("amSub").classList.add("open")};$("amSub").addEventListener("mouseenter",()=>{if(!mobile())$("amSub").classList.add("open")});
+$("amHelp").onclick=e=>{e.stopPropagation();const sub=$("amSub"),opening=!sub.classList.contains("open");sub.classList.toggle("open",opening);e.currentTarget.setAttribute("aria-expanded",String(opening))};
 setPage("general");
 
 // ===== Mise en forme des réponses et actions de message =====
