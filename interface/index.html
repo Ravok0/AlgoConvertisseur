@@ -52,7 +52,7 @@ main{flex:1;min-width:0;padding:14px 22px 22px;display:flex;flex-direction:colum
 .hero h1{font-size:clamp(34px,4.7vw,68px)}
 .orbit{right:2%;width:min(40vw,500px)}
 #v-help .shot{position:relative}
-.shot-zoom{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.96);color:var(--ink);display:grid;place-items:center;box-shadow:0 5px 18px rgba(20,30,50,.2)}
+.shot-zoom{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 5px 18px rgba(20,30,50,.2)}
 #guideLightbox{position:fixed;inset:0;z-index:100;background:rgba(12,16,24,.82);display:none;align-items:center;justify-content:center;padding:24px}
 #guideLightbox.open{display:flex}
 .guide-lightbox-card{position:relative;width:min(1100px,96vw);max-height:94vh;padding:18px;background:var(--card);border-radius:22px;display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -575,6 +575,30 @@ html[data-theme=dark] .cside{background:linear-gradient(155deg,var(--soft),#171d
 html[data-theme=dark] .ctopic{background:var(--card);box-shadow:none}
 html[data-theme=dark] .ctags span{background:var(--soft);border-color:var(--line)}
 html[data-theme=dark] .cprov{color:var(--muted)}
+/* Mode sombre : connexion, zoom et retours d’action */
+html[data-theme=dark] #login{background:radial-gradient(ellipse at 50% 0,#26344e 0,#171c26 48%,#0c0e12 100%)}
+html[data-theme=dark] #login .glass{background:rgba(27,29,35,.96);color:var(--ink);border-color:#3b3e47;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+html[data-theme=dark] #login .glass h2{color:var(--ink)}
+html[data-theme=dark] #login .fld{border-bottom-color:#727987}
+html[data-theme=dark] #login .fld input{color:var(--ink)}
+html[data-theme=dark] #login .fld input::placeholder{color:var(--muted)}
+html[data-theme=dark] #login .fld button{color:var(--muted)}
+html[data-theme=dark] #login .row,html[data-theme=dark] #login .or{color:var(--muted)}
+html[data-theme=dark] #login .row a,html[data-theme=dark] #login .glass a{color:#a9c4ff}
+html[data-theme=dark] #login #lmsg,html[data-theme=dark] #login .glass>p{color:var(--muted)}
+html[data-theme=dark] #login .full{background:var(--blue);color:#fff}
+html[data-theme=dark] #login .google{background:#24262c;color:var(--ink);border-color:#3b3e47}
+html[data-theme=dark] #login .x{background:#30343d;color:#fff}
+html[data-theme=dark] .shot-zoom{background:#272a31;color:#f0f1f5;border-color:#464a54;box-shadow:0 5px 18px rgba(0,0,0,.5)}
+html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
+#appToast{position:fixed;z-index:120;left:50%;bottom:26px;transform:translate(-50%,16px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 28px));padding:12px 18px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 14px 40px rgba(20,30,50,.2);font-weight:600;transition:opacity .22s,transform .22s}
+#appToast.show{opacity:1;transform:translate(-50%,0);animation:up .25s both}
+#appToast.error{border-color:var(--bad);color:var(--bad)}
+#appToast .i{width:19px;height:19px}
+#appToast.success .i{color:var(--ok)}
+.signout-busy{opacity:.72;pointer-events:none}
+.signout-busy .i{animation:spin .7s linear infinite}
+@media(prefers-reduced-motion:reduce){#appToast{transition:none}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -1041,6 +1065,8 @@ async function request(url,body,method="POST",authenticated=true){
 }
 const authApi=(path,body,method="POST")=>request("/api/auth/"+path,body,method,true);
 function showLoginMessage(message){lmsg.textContent=message||""}
+let toastTimer;
+function showToast(message,error=false){const toast=$("appToast");if(!toast)return;clearTimeout(toastTimer);toast.classList.remove("show","error","success");toast.classList.add(error?"error":"success");$("appToastText").textContent=message;toast.querySelector("use").setAttribute("href",error?"#i-info":"#i-check");requestAnimationFrame(()=>toast.classList.add("show"));toastTimer=setTimeout(()=>toast.classList.remove("show"),3600)}
 function friendly(error){
  const code=error&&error.code||"";
  const map={
@@ -1198,8 +1224,16 @@ async function openAuth(signup=false){
  login.classList.remove("hidden");
 }
 async function signOutUser(){
- try{await signOut(auth);profile=null;usage=null;closeAcct();login.classList.add("hidden");updateAccount(null);await refreshUsage()}
- catch(error){showLoginMessage(friendly(error))}
+ const button=document.activeElement;
+ if(button instanceof HTMLButtonElement){button.disabled=true;button.classList.add("signout-busy")}
+ try{
+  await signOut(auth);profile=null;usage=null;closeAcct();login.classList.add("hidden");updateAccount(null);await refreshUsage();
+  showToast("Tu es bien déconnecté.");
+ }catch(error){
+  showToast(friendly(error),true);
+ }finally{
+  if(button instanceof HTMLButtonElement&&button.isConnected){button.disabled=false;button.classList.remove("signout-busy")}
+ }
 }
 ["openLogin2","openLogin3"].forEach(id=>{if($(id))$(id).onclick=()=>auth.currentUser&&auth.currentUser.emailVerified?openAcct($(id)):openAuth(false)});
 if($("aLogin"))$("aLogin").onclick=()=>auth.currentUser?signOutUser():openAuth(false);
@@ -1271,4 +1305,4 @@ window.__algoAuth={
  updateCredits
 };
 </script>
-</body></html>
+<div id="appToast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span id="appToastText"></span></div></body></html>
