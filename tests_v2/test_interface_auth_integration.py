@@ -77,3 +77,17 @@ def test_fake_login_and_fake_assistant_responses_are_removed():
     assert "La connexion réelle arrive à l’étape suivante" not in page
     assert "L’assistant sera relié à ton compte dans la prochaine étape" not in page
     assert "setTimeout(()=>{const x=" not in page
+
+def test_assistant_settings_match_actual_attachment_limits():
+    page = read_page()
+    assert '<span class="val">3 fichiers, 4 Mo chacun · 8 Mo au total</span>' in page
+    assert "files.length>=3" in page
+    assert "f.size>4194304" in page
+    assert "total>8388608" in page
+
+
+def test_feedback_form_displays_server_errors():
+    page = read_page()
+    assert 'fetch("/api/feedback"' in page
+    assert "data.detail||data.message" in page
+    assert "Le formulaire n’est pas encore relié au serveur" not in page
