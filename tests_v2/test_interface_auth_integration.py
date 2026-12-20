@@ -67,6 +67,11 @@ def test_chat_attachments_match_backend_limits_and_formats():
     assert '$("lsw").parentElement.classList.add("hidden")' in page
 
 
+def test_settings_signup_uses_firebase_registration_mode():
+    page = read_page()
+    assert 'if($("sSign"))$("sSign").onclick=()=>openAuth(true);' in page
+
+
 def test_fake_login_and_fake_assistant_responses_are_removed():
     page = read_page()
     assert "La connexion réelle arrive à l’étape suivante" not in page
