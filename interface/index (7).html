@@ -1099,7 +1099,7 @@ if($("sSign"))$("sSign").onclick=()=>openAuth(true);
 if($("amLogin"))$("amLogin").onclick=()=>auth.currentUser?signOutUser():openAuth(false);
 if($("amSign"))$("amSign").onclick=()=>openAuth(true);
 if($("lform"))lform.onsubmit=async event=>{
- event.preventDefault();if(busy)return;busy=true;
+ event.preventDefault();if($("verifyBox")&&!$("verifyBox").classList.contains("hidden")){await verifyCode();return}if(busy)return;busy=true;
  const email=$("em").value.trim(),password=$("pw").value;
  const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
  const submit=$("lgo");submit.disabled=true;showLoginMessage("");
