@@ -63,6 +63,8 @@ def test_chat_attachments_match_backend_limits_and_formats():
     assert "image/webp" in page
     assert 'amSign.classList.toggle("hidden",logged)' in page
     assert 'sSign.classList.toggle("hidden",logged)' in page
+    assert ':scope > .fld' in page
+    assert '$("lsw").parentElement.classList.add("hidden")' in page
 
 
 def test_fake_login_and_fake_assistant_responses_are_removed():
