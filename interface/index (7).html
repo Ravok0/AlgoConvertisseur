@@ -1001,9 +1001,9 @@ function updateAccount(user){
  const nav=$("openLogin");if(nav){nav.dataset.tip=logged?"Mon compte":"Connexion";const span=nav.querySelector("span");if(span)span.textContent=logged?"Mon compte":"Connexion"}
  const aLogin=$("aLogin");if(aLogin)aLogin.textContent=logged?"Se déconnecter":"Se connecter";
  const amLogin=$("amLogin");if(amLogin)setTextNode("amLogin",logged?"Se déconnecter":"Se connecter");
- const amSign=$("amSign");if(amSign)amSign.hidden=logged;
+ const amSign=$("amSign");if(amSign)amSign.classList.toggle("hidden",logged);
  const sLogin=$("sLogin");if(sLogin)sLogin.textContent=logged?"Se déconnecter":"Se connecter";
- const sSign=$("sSign");if(sSign)sSign.hidden=logged;
+ const sSign=$("sSign");if(sSign)sSign.classList.toggle("hidden",logged);
  const note=document.querySelector("#sp-account .snote");
  if(note)note.textContent=logged?"Ton compte est connecté. Tes 10 crédits IA sont gérés côté serveur.":"Connecte-toi pour retrouver ton compte et utiliser l’assistant IA.";
 }
