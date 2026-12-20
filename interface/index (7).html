@@ -756,7 +756,7 @@ function composer(host,msgs,full){
    const attachments=await Promise.all(selected.map(async f=>{
     const buffer=await f.arrayBuffer(),bytes=new Uint8Array(buffer);let binary="";
     for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-    const ext=(f.name.match(/\\.([^.]+)$/)||[])[1]||"";
+    const ext=(f.name.split(".").pop()||"").toLowerCase();
     let mime=f.type||"";
     if(ext.toLowerCase()==="algo"||ext.toLowerCase()==="txt")mime="text/plain";
     if(ext.toLowerCase()==="pdf")mime="application/pdf";
@@ -1021,29 +1021,29 @@ async function refreshUsage(){
  try{const data=await request("/api/chat/usage",undefined,"GET");updateCredits(data.credits_remaining,data.daily_credit_limit)}
  catch(error){const label=$("aiCredits");if(label)label.textContent=error.message}
 }
+let registerMode=false;
 function ensureVerifyBox(){
  let box=$("verifyBox");if(box)return box;
  box=document.createElement("div");box.id="verifyBox";box.className="hidden";
  box.style.cssText="margin-top:14px;text-align:left";
  box.innerHTML='<p style="margin:0 0 12px;font-size:14px;color:#16233c">Saisis le code à 6 chiffres reçu par e-mail.</p><div class="fld"><input id="verifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Code de vérification"></div><button type="button" class="full" id="verifySubmit">Vérifier mon adresse</button><button type="button" class="link" id="verifyResend" style="margin-top:12px">Renvoyer le code</button><p id="verifyMsg" role="status" style="min-height:22px;font-size:14px;color:#16233c"></p>';
- lform.insertAdjacentElement("afterend",box);
+ lform.append(box);
  $("verifySubmit").onclick=verifyCode;
  $("verifyResend").onclick=resendCode;
  return box;
 }
 function showVerification(message){
  const box=ensureVerifyBox();
- lform.classList.add("hidden");box.classList.remove("hidden");
- const google=login.querySelector(".google"),divider=login.querySelector(".or");
- if(google)google.classList.add("hidden");if(divider)divider.classList.add("hidden");
+ box.classList.remove("hidden");
+ [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>{const node=lform.querySelector(selector);if(node)node.classList.add("hidden")});
+ $("lt").textContent="Vérifie ton adresse e-mail";
  $("verifyMsg").textContent=message||"Vérifie ton adresse e-mail.";
  $("verifyCode").focus();
 }
 function hideVerification(){
  const box=$("verifyBox");if(box)box.classList.add("hidden");
- lform.classList.remove("hidden");
- const google=login.querySelector(".google"),divider=login.querySelector(".or");
- if(google)google.classList.remove("hidden");if(divider)divider.classList.remove("hidden");
+ [".fld",".row","#lgo",".google",".or","#lmsg","p:last-child"].forEach(selector=>{const node=lform.querySelector(selector);if(node)node.classList.remove("hidden")});
+ $("lt").textContent=registerMode?"Créer un compte":"Connexion";
 }
 async function sendCode(user=auth.currentUser){
  if(!user)throw new Error("Reconnecte-toi pour recevoir un code.");
@@ -1084,7 +1084,7 @@ async function verifyCode(){
 }
 async function openAuth(signup=false){
  if(auth.currentUser&&auth.currentUser.emailVerified){openAcct(document.activeElement);return}
- closeAcct();hideVerification();showLoginMessage("");
+ registerMode=!!signup;closeAcct();hideVerification();showLoginMessage("");
  if(typeof window.openL==="function")window.openL(signup);
  login.classList.remove("hidden");
 }
@@ -1092,7 +1092,8 @@ async function signOutUser(){
  try{await signOut(auth);profile=null;usage=null;closeAcct();login.classList.add("hidden");updateAccount(null);await refreshUsage()}
  catch(error){showLoginMessage(friendly(error))}
 }
-["openLogin2","openLogin3","aLogin"].forEach(id=>{if($(id))$(id).onclick=()=>auth.currentUser?openAcct($(id)):openAuth(false)});
+["openLogin2","openLogin3"].forEach(id=>{if($(id))$(id).onclick=()=>auth.currentUser&&auth.currentUser.emailVerified?openAcct($(id)):openAuth(false)});
+if($("aLogin"))$("aLogin").onclick=()=>auth.currentUser?signOutUser():openAuth(false);
 if($("sLogin"))$("sLogin").onclick=()=>auth.currentUser?signOutUser():openAuth(false);
 if($("sSign"))$("sSign").onclick=()=>openAuth(true);
 if($("amLogin"))$("amLogin").onclick=()=>auth.currentUser?signOutUser():openAuth(false);
@@ -1105,7 +1106,7 @@ if($("lform"))lform.onsubmit=async event=>{
  try{
   if(!email||! /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error("Saisis une adresse e-mail valide.");
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
-  if(window.signup){
+  if(registerMode){
    if(password.length<8)throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
    const credential=await createUserWithEmailAndPassword(auth,email,password);
    await authApi("sync");
@@ -1137,7 +1138,7 @@ if(forgot)forgot.onclick=async event=>{
  try{const result=await request("/api/auth/request-password-reset",{email},"POST",false);showLoginMessage(result.message||"Si un compte correspond à cette adresse, un e-mail de réinitialisation sera envoyé.")}
  catch(error){showLoginMessage(friendly(error))}
 };
-if($("lsw"))$("lsw").addEventListener("click",event=>{event.preventDefault();hideVerification();showLoginMessage("");});
+if($("lsw"))$("lsw").addEventListener("click",event=>{event.preventDefault();registerMode=!registerMode;hideVerification();showLoginMessage("");});
 if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
 onAuthStateChanged(auth,async user=>{
  profile=null;updateAccount(user);
