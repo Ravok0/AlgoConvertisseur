@@ -71,6 +71,16 @@ def login_page():
     return FileResponse(WEB_DIR / "connexion.html")
 
 
+@app.get("/confidentialite", include_in_schema=False)
+def privacy_page():
+    return FileResponse(WEB_DIR / "confidentialite.html")
+
+
+@app.get("/conditions-utilisation", include_in_schema=False)
+def terms_page():
+    return FileResponse(WEB_DIR / "conditions-utilisation.html")
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
     return FileResponse(ROOT / "robots.txt", media_type="text/plain; charset=utf-8")
