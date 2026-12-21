@@ -68,15 +68,16 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     usage = [{"date": day, "credits_used": max(0, int(count or 0))} for day, count in usage_rows]
     recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
     recent_events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(12)).all()
+    credits_used_today = db.scalar(
+        select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)
+    ) or 0
     return {
         "admin": {"id": admin.id, "email": admin.email, "display_name": admin.display_name},
         "stats": {
             "total_users": total_users, "active_users": active_users,
             "verified_users": verified_users, "new_today": new_today,
             "total_examples": total_examples,
-            "credits_used_today": sum(max(0, int(row.credits_used)) for row in db.scalars(
-                select(DailyUsage).where(DailyUsage.usage_date == today)
-            ).all()),
+            "credits_used_today": max(0, int(credits_used_today)),
         },
         "daily_usage": usage,
         "recent_users": [{
