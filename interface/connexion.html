@@ -79,7 +79,7 @@
 }
 @media(max-width:420px){.auth h2{font-size:29px}.tabs{margin-bottom:24px}.auth .primary{height:52px}}
 </style>
-</head>
+<style>.terms-consent{display:none;align-items:flex-start;gap:9px;margin:14px 0;padding:12px 14px;border:1px solid #d8dee9;border-radius:13px;color:#606b7b;font-size:13px;line-height:1.55}.terms-consent.visible{display:flex}.terms-consent input{margin-top:4px;accent-color:#159b68;flex:none}.terms-consent a{color:#13885b;text-decoration:underline}.terms-consent span{min-width:0}</style></head>
 <body>
 <main class="layout">
 <section class="brand">
@@ -106,7 +106,7 @@ printf(<i>"%d"</i>, n * 2);</pre></div>
 <form id="form">
 <div class="field"><label for="email">Adresse e-mail</label><input id="email" type="email" autocomplete="email" placeholder="Adresse e-mail" maxlength="320" required></div>
 <div class="field"><div class="between"><label for="password">Mot de passe</label></div><div class="password-control"><input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" placeholder="Mot de passe" required><button class="password-toggle" id="passwordToggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.1 0 2.1-.2 3-.5"/></svg></button></div></div>
-<div class="remember"><label for="remember"><input id="remember" type="checkbox" checked> Se souvenir de moi</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div>
+<div class="remember"><label for="remember"><input id="remember" type="checkbox" checked> Se souvenir de moi</label><button class="link" id="forgot" type="button">Mot de passe oublié ?</button></div><label class="terms-consent" id="termsConsent"><input id="acceptTerms" type="checkbox"><span>J’accepte les <a href="/conditions-utilisation" target="_blank" rel="noopener">conditions d’utilisation</a> et reconnais avoir lu la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
 <button class="primary" id="submit" type="submit">Se connecter</button>
 </form>
 <form id="verificationForm" hidden style="margin-top:20px">
@@ -217,6 +217,8 @@ function setMode(nextMode) {
   $("sub").textContent = registering ? "Quelques informations pour commencer." : "Entre tes informations pour continuer.";
   $("password").autocomplete = registering ? "new-password" : "current-password";
   $("forgot").hidden = registering;
+  $("termsConsent").classList.toggle("visible", registering);
+  $("acceptTerms").checked = false;
   $("bottom").firstChild.textContent = registering ? "Tu as déjà un compte ? " : "Pas encore de compte ? ";
   $("switch").textContent = registering ? "Se connecter" : "Créer un compte";
   $("resend").hidden = true;
@@ -271,6 +273,7 @@ $("form").addEventListener("submit", async event => {
     localStorage.setItem("algo.remember-session", String($("remember").checked));
     await setPersistence(auth, $("remember").checked ? browserLocalPersistence : browserSessionPersistence);
     if (mode === "register") {
+      if (!$("acceptTerms").checked) throw new Error("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       try {
         await api("sync", credential.user);
@@ -294,6 +297,7 @@ $("form").addEventListener("submit", async event => {
 
 $("googleButton").addEventListener("click", async () => {
   if (busy) return;
+  if (mode === "register" && !$("acceptTerms").checked) { showMessage("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte."); return; }
   setBusy(true);
   clearMessage();
   try {
