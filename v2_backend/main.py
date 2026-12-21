@@ -32,7 +32,6 @@ app = FastAPI(
     redoc_url=None,
 )
 app.state.limiter = limiter
-app.add_middleware(ChatBodyLimitMiddleware, max_body_size=MAX_CHAT_BODY_SIZE)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     TrustedHostMiddleware,
@@ -105,6 +104,9 @@ class ChatBodyLimitMiddleware:
             "headers": [(b"content-type", b"application/json; charset=utf-8"), (b"content-length", str(len(body)).encode())],
         })
         await send({"type": "http.response.body", "body": body})
+
+
+app.add_middleware(ChatBodyLimitMiddleware, max_body_size=MAX_CHAT_BODY_SIZE)
 
 
 @app.middleware("http")
