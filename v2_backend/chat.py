@@ -44,7 +44,7 @@ class ChatMessage(BaseModel):
 class ChatAttachment(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     mime_type: str = Field(min_length=1, max_length=120)
-    data: str = Field(min_length=1, max_length=11_200_000)
+    data: str = Field(min_length=1, max_length=5_600_000)
 
 
 class ChatRequest(BaseModel):
