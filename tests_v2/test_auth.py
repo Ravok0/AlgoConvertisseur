@@ -276,3 +276,37 @@ def test_admin_role_is_revoked_when_firebase_email_changes_away_from_owner(tmp_p
     with sessions() as db:
         assert db.query(User).one().role == "user"
     app.dependency_overrides.clear()
+
+
+
+def test_password_reset_delivery_failure_is_logged_without_revealing_account(tmp_path, monkeypatch, caplog):
+    client, _ = make_client(tmp_path)
+    account = type("FirebaseAccount", (), {"disabled": False, "email_verified": True})()
+    monkeypatch.setattr(
+        "v2_backend.auth.firebase_auth.get_user_by_email",
+        lambda email, app: account,
+    )
+    monkeypatch.setattr("v2_backend.auth.get_firebase_app", lambda: object())
+    monkeypatch.setattr(
+        "v2_backend.auth.create_password_reset_link",
+        lambda email, continue_url: "https://example.firebaseapp.com/action?mode=resetPassword&oobCode=sample&apiKey=sample",
+    )
+    monkeypatch.setattr(
+        "v2_backend.auth.settings.public_base_url",
+        "https://algoconvertisseur-interface-v3.onrender.com",
+    )
+
+    def fail_delivery(*args, **kwargs):
+        raise RuntimeError("simulated email provider outage")
+
+    monkeypatch.setattr("v2_backend.auth.send_auth_email", fail_delivery)
+    response = client.post(
+        "/api/auth/request-password-reset",
+        json={"email": "student@example.com"},
+    )
+
+    assert response.status_code == 200
+    assert "Si un compte existe" in response.json()["message"]
+    assert "Password reset email delivery failed" in caplog.text
+    assert "simulated email provider outage" not in response.json()["message"]
+    app.dependency_overrides.clear()
