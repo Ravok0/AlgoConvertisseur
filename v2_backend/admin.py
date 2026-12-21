@@ -14,7 +14,7 @@ from .chat import DAILY_CREDIT_LIMIT
 from .database import get_db
 from .limits import limiter
 from .config import get_settings
-from .models import AuditEvent, DailyUsage, User, UserExample
+from .models import AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
 
 settings = get_settings()
 
@@ -219,4 +219,75 @@ def list_events(
             "target_id": e.target_id, "details": e.details,
             "created_at": e.created_at.isoformat(),
         } for e in events],
+    }
+
+
+class FeedbackStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(new|resolved)$")
+
+
+@router.get("/messages")
+@limiter.limit("60/minute")
+def list_messages(
+    request: Request,
+    status: str = Query(default="all", pattern="^(all|new|resolved)$"),
+    q: str = Query(default="", max_length=200),
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=25, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    stmt = select(FeedbackMessage)
+    count_stmt = select(func.count(FeedbackMessage.id))
+    if status != "all":
+        stmt = stmt.where(FeedbackMessage.status == status)
+        count_stmt = count_stmt.where(FeedbackMessage.status == status)
+    if q.strip():
+        term = f"%{q.strip().lower()}%"
+        condition = or_(
+            func.lower(FeedbackMessage.subject).like(term),
+            func.lower(FeedbackMessage.message).like(term),
+            func.lower(FeedbackMessage.email).like(term),
+            func.lower(FeedbackMessage.reason).like(term),
+        )
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
+    total = db.scalar(count_stmt) or 0
+    rows = db.scalars(
+        stmt.order_by(FeedbackMessage.created_at.desc(), FeedbackMessage.id.desc())
+        .offset(offset).limit(limit)
+    ).all()
+    return {
+        "total": total, "offset": offset, "limit": limit, "status": status,
+        "messages": [{
+            "id": item.id, "user_id": item.user_id, "reason": item.reason,
+            "subject": item.subject, "message": item.message, "email": item.email,
+            "algorithm": item.algorithm, "status": item.status,
+            "created_at": item.created_at.isoformat(),
+            "resolved_at": item.resolved_at.isoformat() if item.resolved_at else None,
+        } for item in rows],
+    }
+
+
+@router.patch("/messages/{message_id}")
+@limiter.limit("30/minute")
+def update_message_status(
+    request: Request,
+    message_id: int,
+    data: FeedbackStatusUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    item = db.get(FeedbackMessage, message_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Message introuvable.")
+    if item.status != data.status:
+        item.status = data.status
+        item.resolved_at = datetime.now(timezone.utc) if data.status == "resolved" else None
+        item.resolved_by_user_id = admin.id if data.status == "resolved" else None
+        _audit(db, admin, "admin_feedback_status_updated", "feedback", str(item.id), {"status": data.status})
+        db.commit()
+    return {
+        "id": item.id, "status": item.status,
+        "resolved_at": item.resolved_at.isoformat() if item.resolved_at else None,
     }
