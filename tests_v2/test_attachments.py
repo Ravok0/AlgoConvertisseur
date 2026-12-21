@@ -18,7 +18,7 @@ def test_plain_text_fiche_is_extracted():
 
 
 def test_photo_is_prepared_for_gemini_vision():
-    raw = b"\\x89PNG\\r\\n\\x1a\\nfake-image-bytes"
+    raw = b"\x89PNG\r\n\x1a\nfake-image-bytes"
     images, documents = prepare_attachments([{
         "name": "algorithme.png",
         "mime_type": "image/png",
