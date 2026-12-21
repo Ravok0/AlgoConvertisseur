@@ -789,14 +789,20 @@ function composer(host,msgs,full){
  function add(l){[...l].forEach(f=>{if(files.length>=3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");return}if(f.size>4194304){msg(msgs,"« "+f.name+" » dépasse 4 Mo.","a");return}const total=files.reduce((n,x)=>n+x.size,0)+f.size;if(total>8388608){msg(msgs,"La taille totale des fichiers dépasse 8 Mo.","a");return}files.push(f)});draw()}
  fp.onchange=ff.onchange=e=>{add(e.target.files);e.target.value=""};
  ana.onclick=()=>{const c=($("al")&&$("al").value||"").trim();ta.value=c?"Analyse cet algorithme et dis-moi s’il y a des erreurs :\n\n"+c.slice(0,3000):"Donne-moi des conseils pour bien écrire un algorithme.";refresh();ta.focus()};
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
- const stopRec=()=>{mic.classList.remove("live");mic.setAttribute("aria-pressed","false");rec=null};
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,permissionStream=null;
+ const stopRec=()=>{mic.classList.remove("live","mic-requesting");mic.setAttribute("aria-pressed","false");if(permissionStream){permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null}rec=null};
+ const micError=(error)=>{const name=error?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")return "Chrome a déjà bloqué le microphone pour ce site. Clique sur l’icône à gauche de l’adresse du site, ouvre les paramètres du site, autorise le microphone, puis actualise la page.";if(name==="NotFoundError"||name==="DevicesNotFoundError")return "Aucun microphone n’a été trouvé. Branche ou active un microphone, puis réessaie.";if(name==="NotReadableError"||name==="TrackStartError")return "Le microphone est utilisé ou bloqué par une autre application. Ferme cette application, puis réessaie.";return "Impossible d’accéder au microphone. Vérifie les réglages de Chrome et de Windows, puis réessaie."};
  if(!SR){mic.disabled=true;mic.title="La dictée vocale n’est pas disponible dans ce navigateur."}
  else mic.title="Dicter un message";
- mic.onclick=()=>{if(!SR)return;if(rec){rec.stop();return}try{rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;const base=ta.value?ta.value+" ":"";let reported=false;mic.classList.add("live");mic.setAttribute("aria-pressed","true");
-  rec.onresult=e=>{ta.value=base+[...e.results].map(r=>r[0].transcript).join("");refresh()};
-  rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Le navigateur bloque le microphone. Autorise-le pour ce site dans ses réglages, puis réessaie.","service-not-allowed":"Le navigateur bloque le service de dictée vocale. Vérifie l’autorisation du microphone.","no-speech":"Je n’ai pas entendu de voix. Réessaie en parlant près du microphone.","audio-capture":"Aucun microphone n’est disponible. Vérifie qu’il est connecté et autorisé."};showToast(messages[e.error]||"La dictée vocale a rencontré un problème. Vérifie l’accès au microphone, puis réessaie.",true);stopRec()};
-  rec.onend=stopRec;rec.start()}catch(error){stopRec();showToast("Impossible de démarrer la dictée vocale. Vérifie l’autorisation du microphone dans ton navigateur.",true)}};
+ mic.onclick=async()=>{if(!SR)return;if(rec){try{rec.stop()}catch(error){stopRec()}return}
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){showToast("La dictée vocale nécessite une page sécurisée et un navigateur qui prend en charge le microphone.",true);return}
+  mic.classList.add("mic-requesting");mic.title="Autorise le microphone dans Chrome…";
+  try{permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null;rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;const base=ta.value?ta.value+" ":"";let reported=false;mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");
+   rec.onresult=e=>{ta.value=base+[...e.results].map(r=>r[0].transcript).join("");refresh()};
+   rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Chrome bloque encore la dictée. Ouvre les paramètres du site à gauche de l’adresse, autorise le microphone, puis actualise la page.","service-not-allowed":"Le navigateur bloque son service de dictée vocale. Vérifie l’autorisation du microphone et les services vocaux Chrome.","no-speech":"Je n’ai pas entendu de voix. Parle près du microphone, puis réessaie.","audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé."};showToast(messages[e.error]||"La dictée vocale a rencontré un problème. Réessaie.",true);stopRec()};
+   rec.onend=stopRec;rec.start()
+  }catch(error){stopRec();showToast(micError(error),true)}finally{if(!rec)mic.title="Dicter un message"}
+ };
  let sending=false,activeRequest=null;
  function setSendingState(value){sending=value;snd.classList.toggle("is-stopping",value);snd.setAttribute("aria-label",value?"Arrêter la réponse":"Envoyer");snd.title=value?"Arrêter la réponse":"Envoyer";snd.querySelector("use").setAttribute("href",value?"#i-stop":"#i-send")}
  function cancelReply(){if(activeRequest&&sending)activeRequest.abort()}
