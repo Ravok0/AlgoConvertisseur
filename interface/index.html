@@ -170,7 +170,7 @@ details{background:var(--card);border:1px solid var(--line);border-radius:18px;p
 body.no-anim *{animation:none!important;transition:none!important}
 
 .mini .sep{display:flex;justify-content:center;margin:8px 0}.mini .sep .i{width:18px;height:18px;color:var(--blue)}.mini pre{padding:0 4px}
-.coll{width:26px;height:26px;border-radius:9px}.coll .i{width:14px;height:14px}
+.coll{width:34px;height:34px;min-width:34px;border:1px solid var(--line);border-radius:50%;background:var(--soft);color:var(--ink);box-shadow:0 2px 9px rgba(20,26,38,.12);display:grid;place-items:center;transition:background .18s ease,color .18s ease,transform .22s ease,box-shadow .18s ease}.coll:hover{background:var(--green);color:#fff;box-shadow:0 4px 14px rgba(22,158,103,.25)}.coll .i{width:18px;height:18px;stroke-width:2.5}html[data-theme="dark"] .coll{background:#292c33;border-color:#484c56;color:#f2f3f6;box-shadow:0 2px 10px rgba(0,0,0,.3)}html[data-theme="dark"] .coll:hover{background:var(--green);color:#fff}
 .aside .btn{white-space:nowrap;justify-content:center;width:100%}
 .ai{position:relative}.aimenu{display:none;position:absolute;top:14px;left:14px}#aiBack{display:none}
 .compose{position:relative;display:flex;flex-direction:column;gap:6px}.compose textarea{width:100%}
@@ -1200,7 +1200,7 @@ async function finishLogin(user){
  }
  profile=await authApi("me",undefined,"GET");
  updateAccount(user);await refreshUsage();
- hideVerification();login.classList.add("hidden");return true;
+ hideVerification();login.classList.add("hidden");openSetPage("account");showToast("Connexion réussie. Ton compte est ouvert.");return true;
 }
 async function verifyCode(){
  const button=$("verifySubmit"),code=$("verifyCode").value.trim(),user=auth.currentUser;
@@ -1212,7 +1212,7 @@ async function verifyCode(){
   if(!user.emailVerified)throw new Error("Firebase n’a pas encore actualisé la vérification. Reconnecte-toi puis réessaie.");
   profile=await authApi("me",undefined,"GET");
   updateAccount(user);await refreshUsage();
-  hideVerification();login.classList.add("hidden");
+  hideVerification();login.classList.add("hidden");openSetPage("account");showToast("Adresse vérifiée. Ton compte est connecté.");
   if($("verifyMsg"))$("verifyMsg").textContent=result.message||"Adresse e-mail vérifiée.";
  }catch(error){$("verifyMsg").textContent=friendly(error)}
  finally{button.disabled=false;button.textContent="Vérifier mon adresse"}
@@ -1271,7 +1271,7 @@ if(googleButton)googleButton.onclick=async()=>{
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
   await authApi("sync");profile=await authApi("me",undefined,"GET");
-  updateAccount(credential.user);await refreshUsage();login.classList.add("hidden");
+  updateAccount(credential.user);await refreshUsage();login.classList.add("hidden");openSetPage("account");showToast("Connexion Google réussie. Ton compte est ouvert.");
  }catch(error){showLoginMessage(friendly(error))}
  finally{busy=false;googleButton.disabled=false}
 };
