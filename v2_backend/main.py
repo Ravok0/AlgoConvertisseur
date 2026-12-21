@@ -19,6 +19,7 @@ from slowapi.errors import RateLimitExceeded
 
 from converter.generator_c import generate_c
 from .auth import router as auth_router
+from .admin import router as admin_router
 from .chat import router as chat_router
 from .config import get_settings
 from .limits import limiter
@@ -122,6 +123,7 @@ async def security_headers(request, call_next):
 
 
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(chat_router)
 
 
@@ -129,6 +131,11 @@ app.include_router(chat_router)
 @app.get("/index.html", include_in_schema=False)
 def home_page():
     return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(WEB_DIR / "admin.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/connexion", include_in_schema=False)
