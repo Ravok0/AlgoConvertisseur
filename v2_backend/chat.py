@@ -54,8 +54,8 @@ class ChatRequest(BaseModel):
     translation_error: str | None = Field(default=None, max_length=1500)
 
 
-def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
-    """Atomically reserve one credit; safe when two requests arrive together."""
+def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int, str]:
+    """Atomically reserve one credit and return its UTC date for an exact refund."""
     usage_date = datetime.now(timezone.utc).date().isoformat()
     dialect = db.get_bind().dialect.name
     insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
@@ -77,12 +77,11 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int]:
             detail="Tu as utilisé tes 10 crédits gratuits pour aujourd'hui. Reviens demain.",
         )
     db.commit()
-    return result, DAILY_CREDIT_LIMIT - result
+    return result, DAILY_CREDIT_LIMIT - result, usage_date
 
 
-def _refund_one_credit(db: Session, user_id: int) -> None:
-    """Refund a reserved credit when every AI provider fails."""
-    usage_date = datetime.now(timezone.utc).date().isoformat()
+def _refund_one_credit(db: Session, user_id: int, usage_date: str) -> None:
+    """Refund the reserved credit on the original UTC date, even across midnight."""
     db.execute(
         update(DailyUsage)
         .where(
@@ -286,7 +285,7 @@ async def chat(
             + "\n\n".join(editor_context)
         )
     # One user request consumes exactly one credit, regardless of provider fallback.
-    used, remaining = _consume_one_credit(db, user.id)
+    used, remaining, reservation_date = _consume_one_credit(db, user.id)
     try:
         if _is_algorithm_photo_request(messages[-1]["content"], images):
             answer, provider = await _answer_algorithm_photo(messages, images)
@@ -295,7 +294,7 @@ async def chat(
         else:
             answer, provider = await generate_chat_reply(messages)
     except AIProviderError:
-        _refund_one_credit(db, user.id)
+        _refund_one_credit(db, user.id, reservation_date)
         raise HTTPException(
             status_code=503,
             detail="Les services IA ne répondent pas pour le moment. Ton crédit a été conservé. Réessaie dans quelques instants.",
