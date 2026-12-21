@@ -32,6 +32,7 @@ app = FastAPI(
     redoc_url=None,
 )
 app.state.limiter = limiter
+app.add_middleware(ChatBodyLimitMiddleware, max_body_size=MAX_CHAT_BODY_SIZE)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     TrustedHostMiddleware,
@@ -42,6 +43,68 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "interface"
 MAX_BODY_SIZE = 100_000
 MAX_ALGORITHM_LINES = 5_000
+MAX_CHAT_BODY_SIZE = 12 * 1024 * 1024
+
+
+class ChatBodyLimitMiddleware:
+    """Bound chatbot request bodies, including requests without Content-Length."""
+
+    def __init__(self, app, max_body_size: int):
+        self.app = app
+        self.max_body_size = max_body_size
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http" or scope.get("method") != "POST" or scope.get("path") != "/api/chat":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers", []))
+        raw_length = headers.get(b"content-length")
+        if raw_length:
+            try:
+                if int(raw_length) > self.max_body_size:
+                    await self._too_large(send)
+                    return
+            except ValueError:
+                await self._too_large(send)
+                return
+
+        chunks = []
+        total = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > self.max_body_size:
+                await self._too_large(send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+
+        body = b"".join(chunks)
+        delivered = False
+
+        async def replay_receive():
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        await self.app(scope, replay_receive, send)
+
+    @staticmethod
+    async def _too_large(send):
+        body = b'{"detail":"La requete de l’assistant est trop volumineuse. Reduis la taille des fichiers joints."}'
+        await send({
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [(b"content-type", b"application/json; charset=utf-8"), (b"content-length", str(len(body)).encode())],
+        })
+        await send({"type": "http.response.body", "body": body})
 
 
 @app.middleware("http")
