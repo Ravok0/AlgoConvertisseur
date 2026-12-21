@@ -406,6 +406,36 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 .verify-hint{margin:10px 0 0;color:#53647c;font-size:13px}
 @media(max-width:480px){#login .glass:has(#verifyBox:not(.hidden)){width:calc(100vw - 28px);padding:24px 16px 22px;border-radius:25px}#login .glass:has(#verifyBox:not(.hidden)) h2{font-size:27px;margin-top:20px}.verify-icon{width:68px;height:68px;margin-bottom:18px}.verify-digits{gap:6px;margin-bottom:24px}.verify-digit{width:min(13vw,52px);height:62px;border-radius:13px;font-size:25px}.verify-intro{font-size:15px;margin-bottom:22px}#verifySubmit{min-height:54px}}
 @media(max-width:350px){.verify-digits{gap:4px}.verify-digit{width:12.4vw;height:56px;font-size:22px}}
+
+/* Ajustements correctifs après retour visuel sur téléphone */
+#login:has(#verifyBox:not(.hidden)){overflow-y:auto!important;align-items:center!important;justify-content:center!important;padding:16px!important;box-sizing:border-box}
+#login .glass:has(#verifyBox:not(.hidden)){box-sizing:border-box!important;width:min(480px,calc(100vw - 32px))!important;max-width:480px!important;min-width:0!important;max-height:calc(100dvh - 32px)!important;overflow-y:auto!important;padding:26px 28px 22px!important;background:rgba(250,252,255,.96)!important;color:#16233c!important;border:1px solid rgba(255,255,255,.9)!important}
+#login .glass:has(#verifyBox:not(.hidden)) h2{color:#16233c!important;font-size:29px!important;line-height:1.2!important;margin:4px 34px 18px!important}
+#login .glass:has(#verifyBox:not(.hidden)) .x{z-index:2}
+#verifyBox{width:100%;box-sizing:border-box}
+.verify-icon{width:68px!important;height:68px!important;margin:0 auto 17px!important}
+.verify-intro{font-size:16px!important;line-height:1.45!important;margin:0 auto 22px!important;color:#34445d!important}
+.verify-digits{width:100%;gap:8px!important;margin:0 auto 24px!important}
+.verify-digit{box-sizing:border-box!important;flex:0 1 52px!important;width:52px!important;max-width:52px!important;height:64px!important;padding:0!important;border:2px solid #c3cfdd!important;border-radius:14px!important;background:#fff!important;color:#16233c!important;font-size:26px!important}
+#verifySubmit,#verifySubmit:enabled{width:100%!important;min-height:54px!important;background:#16233c!important;color:#fff!important;border-radius:13px!important}
+.verify-resend{font-size:13px!important;line-height:1.6!important;margin:16px 0 8px!important;color:#34445d!important}
+.verify-edit{margin:5px 0 10px!important}
+#verifyMsg{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;white-space:normal!important;padding:8px 10px;border-radius:10px;background:rgba(22,35,60,.055);color:#34445d!important;font-size:12px!important;line-height:1.5!important}
+.verify-hint{font-size:12px!important}
+@media(max-width:480px){
+ #login:has(#verifyBox:not(.hidden)){padding:12px!important}
+ #login .glass:has(#verifyBox:not(.hidden)){width:calc(100vw - 24px)!important;max-height:calc(100dvh - 24px)!important;padding:22px 16px 18px!important;border-radius:24px!important}
+ #login .glass:has(#verifyBox:not(.hidden)) h2{font-size:25px!important;margin:2px 30px 16px!important}
+ .verify-icon{width:60px!important;height:60px!important;margin-bottom:14px!important}
+ .verify-digits{gap:6px!important;margin-bottom:20px!important}
+ .verify-digit{flex:0 1 46px!important;width:46px!important;max-width:46px!important;height:58px!important;font-size:23px!important;border-radius:12px!important}
+ .verify-intro{font-size:14px!important;margin-bottom:18px!important}
+}
+@media(max-width:350px){
+ #login .glass:has(#verifyBox:not(.hidden)){padding:18px 12px 16px!important}
+ .verify-digits{gap:5px!important}
+ .verify-digit{flex-basis:40px!important;width:40px!important;max-width:40px!important;height:54px!important;font-size:21px!important}
+}
 </style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
@@ -1250,6 +1280,7 @@ function showVerification(message){
  const box=ensureVerifyBox();
  box.classList.remove("hidden");
  [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.add("hidden")));
+ const termsConsent=$("termsConsent");if(termsConsent)termsConsent.classList.add("hidden");
  $("lsw").parentElement.classList.add("hidden");
  $("lt").textContent="Vérifie ton e-mail";
  $("verifyEmail").textContent=auth.currentUser?.email||"ton adresse e-mail";
@@ -1262,6 +1293,7 @@ function hideVerification(){
  clearInterval(verifyCountdown);verifyCountdown=null;
  const box=$("verifyBox");if(box)box.classList.add("hidden");
  [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.remove("hidden")));
+ const termsConsent=$("termsConsent");if(termsConsent)termsConsent.classList.remove("hidden");
  $("lsw").parentElement.classList.remove("hidden");
  $("lt").textContent=registerMode?"Créer un compte":"Connexion";
 }
