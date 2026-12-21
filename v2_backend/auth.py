@@ -100,8 +100,14 @@ def _sync_user(db: Session, claims: dict) -> User:
 
     # Promote only the explicitly configured, verified owner account.
     # The email comes from server configuration, never from the browser.
-    if settings.admin_email and email == settings.admin_email.strip().lower() and claims.get("email_verified") is True:
-        user.role = "admin"
+    if settings.admin_email:
+        configured_admin_email = settings.admin_email.strip().lower()
+        if claims.get("email_verified") is True and email == configured_admin_email:
+            user.role = "admin"
+        elif user.role == "admin":
+            # An administrator whose Firebase email changes away from the
+            # configured owner address must not retain elevated privileges.
+            user.role = "user"
 
     # Firebase is authoritative for identity fields; SQL remains authoritative
     # for role, account status, quotas, and application data.
