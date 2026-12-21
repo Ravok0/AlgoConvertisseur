@@ -80,3 +80,51 @@ def test_different_forwarded_ips_get_different_rate_limit_keys():
     assert get_client_ip(request_for("203.0.113.10")) != get_client_ip(
         request_for("203.0.113.11")
     )
+
+
+def test_chat_body_limit_rejects_oversized_content_length():
+    import asyncio
+    from v2_backend.main import ChatBodyLimitMiddleware, MAX_CHAT_BODY_SIZE
+
+    async def never_called(scope, receive, send):
+        raise AssertionError("Oversized request must be rejected before reaching FastAPI")
+
+    sent = []
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/chat",
+        "headers": [(b"content-length", str(MAX_CHAT_BODY_SIZE + 1).encode())],
+    }
+    asyncio.run(ChatBodyLimitMiddleware(never_called, MAX_CHAT_BODY_SIZE)(scope, receive, send))
+    assert sent[0]["status"] == 413
+
+
+def test_chat_body_limit_rejects_oversized_stream_without_content_length():
+    import asyncio
+    from v2_backend.main import ChatBodyLimitMiddleware, MAX_CHAT_BODY_SIZE
+
+    async def never_called(scope, receive, send):
+        raise AssertionError("Oversized stream must be rejected before reaching FastAPI")
+
+    sent = []
+    messages = iter([
+        {"type": "http.request", "body": b"x" * MAX_CHAT_BODY_SIZE, "more_body": True},
+        {"type": "http.request", "body": b"x", "more_body": False},
+    ])
+
+    async def receive():
+        return next(messages)
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "method": "POST", "path": "/api/chat", "headers": []}
+    asyncio.run(ChatBodyLimitMiddleware(never_called, MAX_CHAT_BODY_SIZE)(scope, receive, send))
+    assert sent[0]["status"] == 413
