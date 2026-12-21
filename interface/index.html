@@ -19,7 +19,7 @@ button{cursor:pointer}
 #side{width:var(--rail);padding:14px 10px;margin:14px 0 14px 14px;background:var(--panel);border:1px solid var(--edge);border-radius:38px;box-shadow:0 10px 30px rgba(30,40,70,.08);display:flex;flex-direction:column;gap:6px;transition:width .3s;position:sticky;top:14px;height:calc(100vh - 28px);overflow:hidden}
 #side.open{width:262px}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:8px;min-height:60px}
-.brand svg{width:46px;height:46px;flex:none}
+.brand{width:100%;min-width:0}.brand>svg{width:46px;height:46px;flex:none}.brand span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.brand .coll{flex:none;margin-left:auto}.brand .coll .i{width:18px;height:18px}
 .brand span{font:600 11px Georgia,serif;letter-spacing:.2em;text-transform:uppercase;line-height:1.3;white-space:nowrap}
 .nav{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 13px;border:0;border-radius:24px;background:none;text-align:left;white-space:nowrap;width:100%;color:var(--ink)}
 .nav:hover{background:var(--card)}
@@ -175,8 +175,8 @@ body.no-anim *{animation:none!important;transition:none!important}
 .ai{position:relative}.aimenu{display:none;position:absolute;top:14px;left:14px}#aiBack{display:none}
 .compose{position:relative;display:flex;flex-direction:column;gap:6px}.compose textarea{width:100%}
 .cbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sp1{flex:1}
-.cbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;transition:transform .15s,background .2s}.cbtn:hover{background:var(--soft);transform:scale(1.06)}.cbtn:active{transform:scale(.94)}
-.cbtn.cam{display:none}.cbtn.go{background:var(--blue);border-color:var(--blue);color:#fff}
+.cbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;transition:transform .15s,background .2s}.cbtn:hover{background:color-mix(in srgb,var(--blue) 10%,var(--card));color:var(--blue);transform:scale(1.06)}.cbtn:active{transform:scale(.94)}
+.cbtn.cam{display:none}.cbtn.go{background:var(--blue);border-color:var(--blue);color:#fff}.pill .cbtn.go:not(.on){background:#e8edf5;border-color:#d8deea;color:#53617a;opacity:1}.pill .cbtn.go:not(.on):hover{background:#dce4f0;color:#293b5a}.pill .cbtn.go.on{opacity:1}
 .tray{display:flex;gap:6px;flex-wrap:wrap}.tray:empty{display:none}.fchip{display:inline-flex;align-items:center;gap:4px;background:var(--tint);color:var(--tintx);border-radius:14px;padding:3px 4px 3px 12px;font-size:13px;animation:up .25s both}.fchip button{width:24px;height:24px;border:0;border-radius:50%;background:none;font-size:16px}
 .pmenu{position:absolute;left:12px;bottom:64px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 40px rgba(30,40,70,.18);padding:6px;z-index:6;animation:up .2s both}
 .pmenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;border-radius:12px;font-size:15px;white-space:nowrap}.pmenu button:hover{background:var(--soft)}
@@ -748,7 +748,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.conta
 // historique des discussions
 function recU(t){if(!cur){cur={t:t.replace(/\s+/g," ").trim().slice(0,40),m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}cur.m.push({c:"u",t});saveCh();renderHist()}
 function recA(t){if(cur&&t){cur.m.push({c:"a",t});saveCh()}}
-function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c,item.t);if(item.c==="a")renderReply(d,item.t);host.append(d);if(item.c==="a")addActs(d)});host.scrollTop=host.scrollHeight});syncAi()}
+function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c,item.t);if(item.c==="a")renderReply(d,item.t);host.append(d);if(item.c==="a")addActs(d,item)});host.scrollTop=host.scrollHeight});syncAi()}
 function moreRow(host,n,flag,set){const b=el("button","arow more");b.type="button";b.append(el("span","at",flag?"Afficher moins":"Afficher plus ("+n+")"));b.onclick=()=>set(!flag);host.append(b)}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
@@ -767,7 +767,7 @@ const mobile=()=>matchMedia("(max-width:860px)").matches;
 function msg(host,t,c,extra){const m=el("div","m "+c,t);if(c==="a"&&t==="Je prépare ma réponse…"){m.classList.add("thinking");m.setAttribute("aria-label","L’assistant rédige une réponse");const dots=el("span","typing");dots.setAttribute("aria-hidden","true");for(let n=0;n<3;n++)dots.append(el("i"));m.replaceChildren(dots)}else if(c==="a")renderReply(m,t);if(extra)m.append(el("small","",extra));host.append(m);host.scrollTop=host.scrollHeight;return m}
 function composer(host,msgs,full){
  host.className="compose";const files=[];
- const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
+ const mk=(ic,label,cls)=>{const b=el("button","cbtn "+(cls||""));b.type="button";b.setAttribute("aria-label",label);b.title=label;b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';return b};
  const mi=(ic,t)=>{const b=el("button","");b.type="button";b.setAttribute("role","menuitem");b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';b.append(t);return b};
  const pill=el("div","pill"),tray=el("div","tray"),row=el("div","prow"),menu=el("div","pmenu hidden");menu.setAttribute("role","menu");
  const plus=mk("plus","Ajouter une photo ou un fichier"),cam=mk("camera","Prendre une photo","cam"),mic=mk("mic","Dicter ma question","mic"),snd=mk("send","Envoyer","go");
@@ -788,10 +788,11 @@ function composer(host,msgs,full){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
  const stopRec=()=>{mic.classList.remove("live");mic.setAttribute("aria-pressed","false");rec=null};
  if(!SR){mic.disabled=true;mic.title="La dictée vocale n’est pas disponible dans ce navigateur."}
- mic.onclick=()=>{if(!SR)return;if(rec){rec.stop();return}try{rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;const base=ta.value?ta.value+" ":"";let reported=false;mic.classList.add("live");mic.setAttribute("aria-pressed","true");
+ mic.title="Autoriser le microphone pour dicter";
+ mic.onclick=async()=>{if(!SR)return;if(rec){rec.stop();return}try{if(navigator.mediaDevices?.getUserMedia){const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop())}}catch(error){const denied=error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError";showToast(denied?"Autorise le microphone dans la fenêtre du navigateur, puis réessaie.":"Impossible d’accéder au microphone. Vérifie ses réglages, puis réessaie.",true);return}try{rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;const base=ta.value?ta.value+" ":"";let reported=false;mic.classList.add("live");mic.setAttribute("aria-pressed","true");
   rec.onresult=e=>{ta.value=base+[...e.results].map(r=>r[0].transcript).join("");refresh()};
-  rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Autorise le microphone pour ce site dans les réglages du navigateur, puis réessaie.","service-not-allowed":"Le navigateur bloque le service de dictée vocale. Vérifie l’autorisation du microphone.","no-speech":"Je n’ai pas entendu de voix. Réessaie en parlant près du microphone.","audio-capture":"Aucun microphone n’est disponible. Vérifie qu’il est connecté et autorisé."};msg(msgs,messages[e.error]||"La dictée vocale a rencontré un problème. Vérifie l’accès au microphone, puis réessaie.","a");stopRec()};
-  rec.onend=stopRec;rec.start()}catch(error){stopRec();msg(msgs,"Impossible de démarrer la dictée vocale. Vérifie l’autorisation du microphone dans ton navigateur.","a")}};
+  rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Autorise le microphone dans la fenêtre du navigateur, puis réessaie.","service-not-allowed":"Le navigateur bloque le service de dictée vocale. Vérifie l’autorisation du microphone.","no-speech":"Je n’ai pas entendu de voix. Réessaie en parlant près du microphone.","audio-capture":"Aucun microphone n’est disponible. Vérifie qu’il est connecté et autorisé."};showToast(messages[e.error]||"La dictée vocale a rencontré un problème. Vérifie l’accès au microphone, puis réessaie.",true);stopRec()};
+  rec.onend=stopRec;rec.start()}catch(error){stopRec();showToast("Impossible de démarrer la dictée vocale. Vérifie l’autorisation du microphone dans ton navigateur.",true)}};
  let sending=false,activeRequest=null;
  function setSendingState(value){sending=value;snd.classList.toggle("is-stopping",value);snd.setAttribute("aria-label",value?"Arrêter la réponse":"Envoyer");snd.title=value?"Arrêter la réponse":"Envoyer";snd.querySelector("use").setAttribute("href",value?"#i-stop":"#i-send")}
  function cancelReply(){if(activeRequest&&sending)activeRequest.abort()}
@@ -947,8 +948,8 @@ function renderReply(node,source){
  }
  node.replaceChildren(root);
 }
-function addActs(d){if(d.querySelector(".macts"))return;const w=el("div","macts");
- [["copy","Copier"],["thumbup","J’aime"],["thumbdown","Je n’aime pas"]].forEach(([ic,l])=>{const b=el("button","mact");b.type="button";b.title=l;b.setAttribute("aria-label",l);b.setAttribute("aria-pressed","false");b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';b.onclick=()=>{if(ic==="copy"){copyText(d.querySelector(".reply")?.innerText||d.textContent,b);return}const chosen=!b.classList.contains("on");w.querySelectorAll(".mact").forEach(other=>{if(other!==w.firstElementChild){other.classList.remove("on");other.setAttribute("aria-pressed","false")}});b.classList.toggle("on",chosen);b.setAttribute("aria-pressed",String(chosen));b.title=chosen?"Merci pour ton avis":l};w.append(b)});d.append(w)}
+function addActs(d,item){if(d.querySelector(".macts"))return;const w=el("div","macts");
+ [["copy","Copier"],["thumbup","J’aime"],["thumbdown","Je n’aime pas"]].forEach(([ic,l])=>{const b=el("button","mact");b.type="button";b.title=l;b.setAttribute("aria-label",l);const vote=ic==="thumbup"?"up":"down";const selected=ic==="copy"?false:item?.feedback===vote;b.classList.toggle("on",selected);b.setAttribute("aria-pressed",String(selected));b.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';b.onclick=()=>{if(ic==="copy"){copyText(d.querySelector(".reply")?.innerText||d.textContent,b);return}const chosen=!b.classList.contains("on");w.querySelectorAll(".mact").forEach(other=>{if(other!==w.firstElementChild){other.classList.remove("on");other.setAttribute("aria-pressed","false")}});b.classList.toggle("on",chosen);b.setAttribute("aria-pressed",String(chosen));if(item){item.feedback=chosen?(ic==="thumbup"?"up":"down"):null;saveCh()}b.title=chosen?"Merci pour ton avis":l};w.append(b)});d.append(w)}
 function syncAi(){const m=$("msgs");$("aiPane").classList.toggle("has",m.children.length>0);$("aiTitle").textContent=(cur&&cur.t)||"Nouvelle discussion";m.scrollTop=m.scrollHeight}
 new MutationObserver(syncAi).observe($("msgs"),{childList:true});
 document.addEventListener("keydown",e=>{if(e.key==="Tab")document.body.classList.add("kbd")});
@@ -1193,17 +1194,20 @@ async function resendCode(){
  catch(error){$("verifyMsg").textContent=friendly(error)}
  finally{button.disabled=false}
 }
+function enterAccountAfterLogin(user,message){updateAccount(user);hideVerification();login.classList.add("hidden");openSetPage("account");showToast(message)}
 async function finishLogin(user){
- await authApi("sync");
- await reload(user);
  if(!user.emailVerified){
-  try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
-  catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
-  return false;
+  try{await authApi("sync");await reload(user)}catch(error){showVerification("Impossible de vérifier ton compte pour l’instant. Réessaie. "+friendly(error));return false}
+  if(!user.emailVerified){
+   try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
+   catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
+   return false;
+  }
  }
- profile=await authApi("me",undefined,"GET");
- updateAccount(user);await refreshUsage();
- hideVerification();login.classList.add("hidden");openSetPage("account");showToast("Connexion réussie. Ton compte est ouvert.");return true;
+ enterAccountAfterLogin(user,"Connexion réussie. Ton compte est ouvert.");
+ try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
+ catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
+ return true;
 }
 async function verifyCode(){
  const button=$("verifySubmit"),code=$("verifyCode").value.trim(),user=auth.currentUser;
@@ -1211,11 +1215,9 @@ async function verifyCode(){
  button.disabled=true;button.textContent="Vérification…";
  try{
   const result=await authApi("verify-email-code",{code});
-  await reload(user);await user.getIdToken(true);
-  if(!user.emailVerified)throw new Error("Firebase n’a pas encore actualisé la vérification. Reconnecte-toi puis réessaie.");
-  profile=await authApi("me",undefined,"GET");
-  updateAccount(user);await refreshUsage();
-  hideVerification();login.classList.add("hidden");openSetPage("account");showToast("Adresse vérifiée. Ton compte est connecté.");
+  enterAccountAfterLogin(user,"Adresse vérifiée. Ton compte est connecté.");
+  try{await reload(user);await user.getIdToken(true);profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
+  catch(error){showToast("Compte connecté. Le chargement des informations continue.",true)}
   if($("verifyMsg"))$("verifyMsg").textContent=result.message||"Adresse e-mail vérifiée.";
  }catch(error){$("verifyMsg").textContent=friendly(error)}
  finally{button.disabled=false;button.textContent="Vérifier mon adresse"}
@@ -1273,9 +1275,10 @@ if(googleButton)googleButton.onclick=async()=>{
   const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
-  await authApi("sync");profile=await authApi("me",undefined,"GET");
-  updateAccount(credential.user);await refreshUsage();login.classList.add("hidden");openSetPage("account");showToast("Connexion Google réussie. Ton compte est ouvert.");
- }catch(error){showLoginMessage(friendly(error))}
+  enterAccountAfterLogin(credential.user,"Connexion Google réussie. Ton compte est ouvert.");
+  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(credential.user);await refreshUsage()}
+  catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
+ }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
  finally{busy=false;googleButton.disabled=false}
 };
 const forgot=login.querySelector(".row a");
