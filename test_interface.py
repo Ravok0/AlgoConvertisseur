@@ -99,7 +99,7 @@ def main():
         "firebase-app.js", "firebase-auth.js", 'authApi("sync")',
         "/api/feedback", "attachments", "credits_remaining",
         "window.__algoAuth={", "ensureChatAccess:async",
-        'sendChat:payload=>request("/api/chat"'
+        'sendChat:(payload,signal)=>request("/api/chat"'
     }
     missing_features = sorted(item for item in required_home_features if item not in home)
     if missing_features:
