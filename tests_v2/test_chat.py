@@ -181,7 +181,7 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
         return "Je vois un algorithme sur la photo.", "Gemini"
 
     monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
-    image_data = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nsample-image").decode("ascii")
+    image_data = base64.b64encode(b"\x89PNG\r\n\x1a\nsample-image").decode("ascii")
     try:
         response = TestClient(app, client=("photo-chat-test", 50003)).post(
             "/api/chat",
