@@ -383,7 +383,30 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 
 /* Édition accessible du nom de compte */
 .name-cell{flex-wrap:wrap;justify-content:flex-end}.sicon{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.sicon:hover{background:var(--panel);color:var(--ink)}.sicon .i{width:18px;height:18px}.profile-editor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}.profile-editor input{width:min(220px,38vw);min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);font:14px Inter,system-ui,Arial,sans-serif}.profile-editor .sbtn{min-height:36px;padding:0 12px}.profile-editor small{flex-basis:100%;text-align:right;color:var(--bad);font-size:12px}
-@keyframes typed-word-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}.typed-word{display:inline;animation:typed-word-in .2s ease-out both}.go.is-stopping{width:42px;height:42px;min-width:42px;border-radius:50%;background:#fff;color:#252525;border:1px solid rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .18s ease,background .18s ease}.go.is-stopping:hover{transform:scale(1.06);background:#f0f0f0}.go.is-stopping .i{width:17px;height:17px;fill:currentColor;stroke:none}@media(prefers-reduced-motion:reduce){.typed-word{animation:none!important}.go.is-stopping{transition:none}}</style>
+@keyframes typed-word-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}.typed-word{display:inline;animation:typed-word-in .2s ease-out both}.go.is-stopping{width:42px;height:42px;min-width:42px;border-radius:50%;background:#fff;color:#252525;border:1px solid rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .18s ease,background .18s ease}.go.is-stopping:hover{transform:scale(1.06);background:#f0f0f0}.go.is-stopping .i{width:17px;height:17px;fill:currentColor;stroke:none}@media(prefers-reduced-motion:reduce){.typed-word{animation:none!important}.go.is-stopping{transition:none}}
+/* Vérification e-mail : interface OTP fidèle à la maquette validée */
+#login .glass:has(#verifyBox:not(.hidden)){width:min(480px,92vw);padding:28px 34px 30px;border-radius:30px;background:rgba(255,255,255,.62)}
+#login .glass:has(#verifyBox:not(.hidden)) h2{margin:26px 0 14px;font-size:32px;letter-spacing:-.6px}
+#verifyBox{margin:0!important;text-align:center!important;color:#16233c}
+.verify-icon{width:80px;height:80px;margin:0 auto 22px;border-radius:50%;background:#16233c;color:#fff;display:grid;place-items:center;box-shadow:0 12px 26px rgba(22,35,60,.2)}
+.verify-icon .i{width:32px;height:32px}
+.verify-intro{margin:0 auto 26px;max-width:360px;color:#34445d;font-size:17px;line-height:1.55}
+.verify-intro strong{display:block;color:#16233c;overflow-wrap:anywhere;font-weight:750}
+.verify-digits{display:flex;justify-content:center;gap:10px;margin:0 0 30px}
+.verify-digit{width:58px;height:72px;min-width:0;padding:0;text-align:center;border:2px solid #b9c6d4;border-radius:17px;background:rgba(255,255,255,.78);color:#16233c;font-size:30px;font-weight:750;box-shadow:0 3px 8px rgba(22,35,60,.05);outline:none}
+.verify-digit:focus{border-color:#16233c;background:#fff;box-shadow:0 0 0 3px rgba(22,35,60,.1)}
+.verify-digit.filled{border-color:#16233c;background:#fff}
+#verifySubmit{min-height:60px;border-radius:15px;font-size:17px;background:#71829b;transition:background .2s,transform .2s}
+#verifySubmit:enabled{background:#16233c}#verifySubmit:enabled:hover{transform:translateY(-1px)}
+.verify-resend{margin:18px 0 8px;color:#34445d;font-size:14px}
+.verify-resend button,.verify-edit{border:0;padding:0;background:none;color:#718096;font-weight:650;text-decoration:none}
+.verify-resend button:enabled{color:#16233c;text-decoration:underline;cursor:pointer}
+.verify-edit{display:inline-block;margin:4px 0 14px;color:#16233c;text-decoration:underline;font-size:14px}
+#verifyMsg{min-height:22px;margin:8px 0 0;color:#34445d;font-size:13px;line-height:1.45}
+.verify-hint{margin:10px 0 0;color:#53647c;font-size:13px}
+@media(max-width:480px){#login .glass:has(#verifyBox:not(.hidden)){width:calc(100vw - 28px);padding:24px 16px 22px;border-radius:25px}#login .glass:has(#verifyBox:not(.hidden)) h2{font-size:27px;margin-top:20px}.verify-icon{width:68px;height:68px;margin-bottom:18px}.verify-digits{gap:6px;margin-bottom:24px}.verify-digit{width:min(13vw,52px);height:62px;border-radius:13px;font-size:25px}.verify-intro{font-size:15px;margin-bottom:22px}#verifySubmit{min-height:54px}}
+@media(max-width:350px){.verify-digits{gap:4px}.verify-digit{width:12.4vw;height:56px;font-size:22px}}
+</style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
 .sdesc{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
@@ -696,7 +719,7 @@ printf("%d", n * 2);</pre></div>
   <form class="glass" id="lform" novalidate>
     <button type="button" class="x" id="closeLogin" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button>
     <h2 id="lt">Connexion</h2><p id="lsub0" class="hidden"></p>
-    <div class="fld"><input type="email" id="em" placeholder="Adresse e-mail" aria-label="Adresse e-mail" autocomplete="email"><svg class="i"><use href="#i-mail"/></svg></div>
+    <div class="fld"><input type="email" id="em" placeholder="Adresse e-mail" aria-label="Adresse e-mail" autocomplete="email"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></div>
     <div class="fld"><input type="password" id="pw" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password"><button type="button" id="eye" aria-label="Afficher le mot de passe" aria-pressed="false"><svg class="i"><use href="#i-eyeoff"/></svg></button></div>
     <div class="row"><label><input type="checkbox"> Se souvenir de moi</label><a href="#">Mot de passe oublié ?</a></div><label class="terms-consent" id="termsConsent"><input type="checkbox" id="acceptTerms"><span>J’accepte les <a href="/conditions-utilisation" target="_blank" rel="noopener">conditions d’utilisation</a> et reconnais avoir lu la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label>
     <button class="full" id="lgo" type="submit">Se connecter</button>
@@ -1198,14 +1221,29 @@ async function refreshUsage(){
  catch(error){const label=$("aiCredits");if(label)label.textContent=error.message}
 }
 let registerMode=false;
+let verifyCountdown=null,verifySeconds=30;
+function verifyDigits(){return [...document.querySelectorAll(".verify-digit")]}
+function setVerifyDigits(value=""){const digits=verifyDigits();digits.forEach((input,i)=>{input.value=(value[i]||"");input.classList.toggle("filled",!!input.value)});const button=$("verifySubmit");if(button)button.disabled=digits.map(x=>x.value).join("").length!==6}
+function startVerifyCountdown(seconds=30){
+ clearInterval(verifyCountdown);verifySeconds=seconds;
+ const button=$("verifyResend"),label=$("verifyTimer");
+ const tick=()=>{if(label)label.textContent="("+String(Math.floor(verifySeconds/60)).padStart(2,"0")+":"+String(verifySeconds%60).padStart(2,"0")+")";if(button)button.disabled=verifySeconds>0;if(verifySeconds<=0){clearInterval(verifyCountdown);verifyCountdown=null;return}verifySeconds--};
+ tick();verifyCountdown=setInterval(tick,1000);
+}
 function ensureVerifyBox(){
  let box=$("verifyBox");if(box)return box;
  box=document.createElement("div");box.id="verifyBox";box.className="hidden";
- box.style.cssText="margin-top:14px;text-align:left";
- box.innerHTML='<p style="margin:0 0 12px;font-size:14px;color:#16233c">Saisis le code à 6 chiffres reçu par e-mail.</p><div class="fld"><input id="verifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Code de vérification"></div><button type="button" class="full" id="verifySubmit">Vérifier mon adresse</button><button type="button" class="link" id="verifyResend" style="margin-top:12px">Renvoyer le code</button><p id="verifyMsg" role="status" style="min-height:22px;font-size:14px;color:#16233c"></p>';
+ box.innerHTML='<div class="verify-icon" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></div><p class="verify-intro">Nous avons envoyé un code à 6 chiffres à<strong id="verifyEmail"></strong></p><div class="verify-digits" role="group" aria-label="Code de vérification à six chiffres">'+Array.from({length:6},(_,i)=>'<input class="verify-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chiffre '+(i+1)+'" '+(i===0?'autocomplete="one-time-code"':'autocomplete="off"')+' />').join("")+'</div><button type="button" class="full" id="verifySubmit" disabled>Vérifier</button><p class="verify-resend">Tu n’as rien reçu ? <button type="button" id="verifyResend" disabled>Renvoyer le code</button> <span id="verifyTimer">(00:30)</span></p><button type="button" class="verify-edit" id="verifyEdit">Modifier l’adresse e-mail</button><p id="verifyMsg" role="status" aria-live="polite"></p><p class="verify-hint">Pense à regarder dans tes courriers indésirables.</p>';
  lform.append(box);
+ const digits=verifyDigits();
+ digits.forEach((input,index)=>{
+  input.addEventListener("input",()=>{input.value=input.value.replace(/\D/g,"").slice(-1);input.classList.toggle("filled",!!input.value);if(input.value&&digits[index+1])digits[index+1].focus();setVerifyDigits(digits.map(x=>x.value).join(""))});
+  input.addEventListener("keydown",event=>{if(event.key==="Backspace"&&!input.value&&digits[index-1])digits[index-1].focus();if(event.key==="ArrowLeft"&&digits[index-1]){event.preventDefault();digits[index-1].focus()}if(event.key==="ArrowRight"&&digits[index+1]){event.preventDefault();digits[index+1].focus()}if(event.key==="Enter")verifyCode()});
+  input.addEventListener("paste",event=>{const pasted=(event.clipboardData?.getData("text")||"").replace(/\D/g,"").slice(0,6);if(!pasted)return;event.preventDefault();setVerifyDigits(pasted);digits[Math.min(pasted.length,5)].focus()});
+ });
  $("verifySubmit").onclick=verifyCode;
  $("verifyResend").onclick=resendCode;
+ $("verifyEdit").onclick=async()=>{const old=auth.currentUser;try{if(old)await signOut(auth)}catch(error){}clearInterval(verifyCountdown);hideVerification();registerMode=true;$("em").value="";$("pw").value="";$("lt").textContent="Créer un compte";$("lsub").textContent="Déjà inscrit ?";$("lsw").textContent="Se connecter";$("lgo").textContent="Créer mon compte";showLoginMessage("Saisis la nouvelle adresse e-mail pour créer ton compte.");$("em").focus()};
  return box;
 }
 function showVerification(message){
@@ -1213,11 +1251,15 @@ function showVerification(message){
  box.classList.remove("hidden");
  [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.add("hidden")));
  $("lsw").parentElement.classList.add("hidden");
- $("lt").textContent="Vérifie ton adresse e-mail";
- $("verifyMsg").textContent=message||"Vérifie ton adresse e-mail.";
- $("verifyCode").focus();
+ $("lt").textContent="Vérifie ton e-mail";
+ $("verifyEmail").textContent=auth.currentUser?.email||"ton adresse e-mail";
+ $("verifyMsg").textContent=message||"Saisis le code reçu par e-mail.";
+ setVerifyDigits("");
+ startVerifyCountdown(30);
+ setTimeout(()=>verifyDigits()[0]?.focus(),80);
 }
 function hideVerification(){
+ clearInterval(verifyCountdown);verifyCountdown=null;
  const box=$("verifyBox");if(box)box.classList.add("hidden");
  [":scope > .fld",":scope > .row",":scope > #lgo",":scope > .google",":scope > .or",":scope > #lmsg"].forEach(selector=>lform.querySelectorAll(selector).forEach(node=>node.classList.remove("hidden")));
  $("lsw").parentElement.classList.remove("hidden");
@@ -1228,10 +1270,9 @@ async function sendCode(user=auth.currentUser){
  return authApi("send-verification");
 }
 async function resendCode(){
- const button=$("verifyResend");button.disabled=true;
- try{const result=await authApi("resend-verification");$("verifyMsg").textContent=result.message||"Un nouveau code a été envoyé."}
- catch(error){$("verifyMsg").textContent=friendly(error)}
- finally{button.disabled=false}
+ const button=$("verifyResend");if(button.disabled)return;button.disabled=true;
+ try{const result=await authApi("resend-verification");$("verifyMsg").textContent=result.message||"Un nouveau code a été envoyé.";setVerifyDigits("");startVerifyCountdown(30);verifyDigits()[0]?.focus()}
+ catch(error){$("verifyMsg").textContent=friendly(error);startVerifyCountdown(30)}
 }
 function enterAccountAfterLogin(user,message){updateAccount(user);hideVerification();login.classList.add("hidden");openSetPage("account");showToast(message)}
 async function finishLogin(user){
@@ -1249,7 +1290,7 @@ async function finishLogin(user){
  return true;
 }
 async function verifyCode(){
- const button=$("verifySubmit"),code=$("verifyCode").value.trim(),user=auth.currentUser;
+ const button=$("verifySubmit"),code=verifyDigits().map(input=>input.value).join(""),user=auth.currentUser;
  if(!user||! /^\d{6}$/.test(code)){$("verifyMsg").textContent="Entre le code à 6 chiffres reçu par e-mail.";return}
  button.disabled=true;button.textContent="Vérification…";
  try{
