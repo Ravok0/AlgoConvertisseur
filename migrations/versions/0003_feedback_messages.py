@@ -13,6 +13,9 @@ depends_on = None
 
 
 def upgrade():
+    inspector = sa.inspect(op.get_bind())
+    if "feedback_messages" in inspector.get_table_names():
+        return
     op.create_table(
         "feedback_messages",
         sa.Column("id", sa.Integer(), primary_key=True),
