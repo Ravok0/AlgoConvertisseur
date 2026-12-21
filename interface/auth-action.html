@@ -12,7 +12,7 @@ body{margin:0;min-height:100vh;padding:32px 18px;display:grid;place-items:center
 .shell{width:min(100%,480px)}
 .card{background:var(--surface);border:1px solid rgba(226,232,240,.9);border-radius:22px;padding:clamp(26px,6vw,42px);box-shadow:0 18px 55px rgba(24,39,75,.09)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:38px}
-.logo{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#3978f6,#1746b5);color:#fff;font-size:21px;font-weight:800;box-shadow:0 7px 16px rgba(37,99,235,.2)}
+.logo{width:54px;height:54px;display:block;flex:0 0 54px;border-radius:13px;overflow:hidden;box-shadow:0 5px 14px rgba(24,39,75,.10)}.logo svg{display:block;width:100%;height:100%}
 .brand-name{font-size:17px;font-weight:750;letter-spacing:-.04em}
 .brand-sub{display:block;margin-top:1px;color:#8993a5;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .eyebrow{margin:0 0 9px;color:var(--blue);font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
@@ -48,7 +48,7 @@ h1{margin:0 0 12px;font-size:clamp(27px,5vw,34px);line-height:1.12;letter-spacin
 <body>
 <main class="shell">
 <section class="card" aria-labelledby="pageTitle">
-<div class="brand"><div class="logo" aria-hidden="true">A</div><div><div class="brand-name">AlgoConvertisseur</div><span class="brand-sub">Espace sécurisé</span></div></div>
+<div class="brand"><div class="logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="76" fill="#ffffff"/><text x="70" y="390" font-family="Georgia, 'Times New Roman', serif" font-size="390" font-weight="400" fill="#171717">C</text><text x="222" y="378" font-family="Georgia, 'Times New Roman', serif" font-size="300" font-weight="700" fill="#2f6bff">A</text></svg></div><div><div class="brand-name">AlgoConvertisseur</div><span class="brand-sub">Espace sécurisé</span></div></div>
 <p class="eyebrow">Récupération du compte</p>
 <h1 id="pageTitle">Choisis un nouveau mot de passe</h1>
 <p class="intro" id="intro">Définis un nouveau mot de passe pour retrouver l’accès à ton compte.</p>
