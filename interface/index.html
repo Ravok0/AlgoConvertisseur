@@ -603,7 +603,36 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 .terms-consent{display:none;margin:14px 0 16px;padding:12px 14px;border:1px solid var(--line,#d7dce5);border-radius:14px;text-align:left;font-size:13px;line-height:1.55;color:var(--muted,#687080)}
 .terms-consent.active{display:flex;align-items:flex-start;gap:9px}.terms-consent input{margin-top:4px;accent-color:#159b68}.terms-consent a{color:var(--accent,#159b68);text-decoration:underline}
 .signout-confirm{animation:signoutPulse .22s ease-out}@keyframes signoutPulse{from{transform:scale(.97)}to{transform:scale(1)}}
-</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+</style><style id="mobile-assistant-viewport-fix">
+/* Assistant mobile : clavier visible et écrans étroits (320–375 px). */
+@media(max-width:860px){
+  #v-ai.on{height:calc(var(--ac-vv-height,100dvh) - var(--ac-mobile-bottom-space,112px));min-height:0;overflow:hidden}
+  #v-ai .aiwrap{height:100%;min-height:0}
+  #v-ai .ai{height:100%;min-height:0;box-sizing:border-box;overflow:hidden;padding:0 8px max(10px,env(safe-area-inset-bottom))}
+  #v-ai .ai #msgs{flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain}
+  #v-ai #aiComposer{flex:0 0 auto;width:100%!important;max-width:920px;min-width:0;margin:8px auto 0!important}
+  #v-ai #aiComposer .pill{width:100%;max-width:100%;box-sizing:border-box;padding:5px;border-radius:22px}
+  #v-ai #aiComposer .prow{width:100%;min-width:0;gap:2px;align-items:center}
+  #v-ai #aiComposer .pill textarea{width:100%;flex:1 0 100%;min-width:0;max-height:104px;min-height:42px!important;padding:8px 10px 4px;box-sizing:border-box;order:-1}
+  #v-ai #aiComposer .pill .cbtn{width:38px;height:38px;min-width:38px}
+  #v-ai #aiComposer .anab{width:38px;min-width:38px;min-height:38px;padding:0}
+  #v-ai .disc{margin:6px 0 0;padding:0 4px;line-height:1.35}
+}
+@media(max-width:375px){
+  #v-ai .ai{padding-left:6px;padding-right:6px}
+  #v-ai #aiComposer{margin-top:6px!important}
+  #v-ai #aiComposer .pill{padding:4px;border-radius:18px}
+  #v-ai #aiComposer .prow{gap:0}
+  #v-ai #aiComposer .pill .cbtn,#v-ai #aiComposer .anab{width:36px;min-width:36px;height:36px;min-height:36px}
+  #v-ai #aiComposer .pill textarea{font-size:16px;padding-left:8px;padding-right:8px}
+  #v-ai .disc{font-size:11px}
+}
+@media(max-width:860px){
+  body.ac-keyboard-open #side{display:none!important}
+  body.ac-keyboard-open main{padding-bottom:12px!important}
+}
+</style>
+</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></symbol>
@@ -1326,4 +1355,37 @@ window.__algoAuth={
  updateCredits
 };
 </script>
-<div id="appToast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span id="appToastText"></span></div></body></html>
+<div id="appToast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span id="appToastText"></span></div><script id="mobile-assistant-viewport-fix-js">
+(()=>{
+  const viewport=window.visualViewport;
+  const root=document.documentElement;
+  const body=document.body;
+  if(!viewport)return;
+  let baseline=Math.max(window.innerHeight,viewport.height);
+  let frame=0;
+  const update=()=>{
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>{
+      const height=Math.max(240,Math.round(viewport.height));
+      const keyboardOpen=height<baseline*0.78;
+      root.style.setProperty("--ac-vv-height",height+"px");
+      root.style.setProperty("--ac-mobile-bottom-space",keyboardOpen?"16px":"112px");
+      body.classList.toggle("ac-keyboard-open",keyboardOpen);
+    });
+  };
+  viewport.addEventListener("resize",update,{passive:true});
+  viewport.addEventListener("scroll",update,{passive:true});
+  window.addEventListener("resize",()=>{
+    if(!body.classList.contains("ac-keyboard-open"))baseline=Math.max(window.innerHeight,viewport.height);
+    update();
+  },{passive:true});
+  window.addEventListener("orientationchange",()=>setTimeout(()=>{baseline=Math.max(window.innerHeight,viewport.height);update()},250),{passive:true});
+  document.addEventListener("focusin",event=>{
+    if(event.target instanceof HTMLTextAreaElement&&event.target.closest("#aiComposer")){
+      setTimeout(update,120);
+    }
+  });
+  update();
+})();
+</script>
+</body></html>
