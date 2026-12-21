@@ -1,0 +1,221 @@
+"""Administrative API for the AlgoConvertisseur owner dashboard."""
+import json
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
+
+from .auth import get_current_user
+from .chat import DAILY_CREDIT_LIMIT
+from .database import get_db
+from .limits import limiter
+from .config import get_settings
+from .models import AuditEvent, DailyUsage, User, UserExample
+
+settings = get_settings()
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    configured_owner = (settings.admin_email or "").strip().lower()
+    if not configured_owner or user.email.strip().lower() != configured_owner or user.role != "admin":
+        raise HTTPException(status_code=403, detail="Accès réservé au compte administrateur officiel.")
+    return user
+
+
+def _audit(db: Session, actor: User, event_type: str, target_type: str | None = None,
+           target_id: str | None = None, details: dict | None = None) -> None:
+    db.add(AuditEvent(
+        actor_user_id=actor.id,
+        event_type=event_type,
+        target_type=target_type,
+        target_id=target_id,
+        details=json.dumps(details or {}, ensure_ascii=False),
+    ))
+
+
+class UserUpdate(BaseModel):
+    is_active: bool | None = None
+    role: str | None = Field(default=None, pattern="^(user|admin)$")
+
+
+class CreditUpdate(BaseModel):
+    credits: int = Field(ge=0, le=DAILY_CREDIT_LIMIT)
+
+
+@router.get("/overview")
+@limiter.limit("60/minute")
+def overview(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    today = now.date().isoformat()
+    since = (now.date() - timedelta(days=6)).isoformat()
+    total_users = db.scalar(select(func.count(User.id))) or 0
+    active_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0
+    verified_users = db.scalar(select(func.count(User.id)).where(User.email_verified_at.is_not(None))) or 0
+    new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == today)) or 0
+    total_examples = db.scalar(select(func.count(UserExample.id))) or 0
+    usage_rows = db.execute(
+        select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
+        .where(DailyUsage.usage_date >= since)
+        .group_by(DailyUsage.usage_date)
+        .order_by(DailyUsage.usage_date.asc())
+    ).all()
+    usage = [{"date": day, "credits_used": max(0, int(count or 0))} for day, count in usage_rows]
+    recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
+    recent_events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(12)).all()
+    return {
+        "admin": {"id": admin.id, "email": admin.email, "display_name": admin.display_name},
+        "stats": {
+            "total_users": total_users, "active_users": active_users,
+            "verified_users": verified_users, "new_today": new_today,
+            "total_examples": total_examples,
+            "credits_used_today": sum(max(0, int(row.credits_used)) for row in db.scalars(
+                select(DailyUsage).where(DailyUsage.usage_date == today)
+            ).all()),
+        },
+        "daily_usage": usage,
+        "recent_users": [{
+            "id": u.id, "email": u.email, "display_name": u.display_name,
+            "role": u.role, "is_active": u.is_active,
+            "email_verified": u.email_verified_at is not None,
+            "created_at": u.created_at.isoformat(),
+        } for u in recent_users],
+        "recent_events": [{
+            "id": e.id, "event_type": e.event_type, "target_type": e.target_type,
+            "target_id": e.target_id, "details": e.details,
+            "created_at": e.created_at.isoformat(),
+        } for e in recent_events],
+        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+    }
+
+
+@router.get("/users")
+@limiter.limit("60/minute")
+def list_users(
+    request: Request,
+    q: str = Query(default="", max_length=200),
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=25, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    stmt = select(User)
+    count_stmt = select(func.count(User.id))
+    if q.strip():
+        term = f"%{q.strip().lower()}%"
+        condition = or_(func.lower(User.email).like(term), func.lower(func.coalesce(User.display_name, "")).like(term))
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
+    total = db.scalar(count_stmt) or 0
+    users = db.scalars(stmt.order_by(User.created_at.desc()).offset(offset).limit(limit)).all()
+    ids = [u.id for u in users]
+    usage_map = {}
+    if ids:
+        today = datetime.now(timezone.utc).date().isoformat()
+        for row in db.scalars(select(DailyUsage).where(DailyUsage.user_id.in_(ids), DailyUsage.usage_date == today)).all():
+            usage_map[row.user_id] = row.credits_used
+    return {
+        "total": total, "offset": offset, "limit": limit,
+        "users": [{
+            "id": u.id, "email": u.email, "display_name": u.display_name,
+            "role": u.role, "is_active": u.is_active,
+            "email_verified": u.email_verified_at is not None,
+            "created_at": u.created_at.isoformat(),
+            "credits_used_today": max(0, usage_map.get(u.id, 0)),
+            "credits_remaining_today": max(0, DAILY_CREDIT_LIMIT - usage_map.get(u.id, 0)),
+        } for u in users],
+    }
+
+
+@router.patch("/users/{user_id}")
+@limiter.limit("20/minute")
+def update_user(
+    request: Request,
+    user_id: int,
+    data: UserUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    if target.id == admin.id and data.is_active is False:
+        raise HTTPException(status_code=400, detail="Tu ne peux pas désactiver ton propre compte.")
+    if data.role is not None:
+        raise HTTPException(status_code=400, detail="Le rôle administrateur est contrôlé par la configuration sécurisée du serveur.")
+    if target.email.strip().lower() == (settings.admin_email or "").strip().lower() and data.is_active is False:
+        raise HTTPException(status_code=400, detail="Le compte administrateur officiel ne peut pas être désactivé depuis cette console.")
+    changes = {}
+    if data.is_active is not None and target.is_active != data.is_active:
+        target.is_active = data.is_active
+        changes["is_active"] = data.is_active
+    if data.role is not None and target.role != data.role:
+        target.role = data.role
+        changes["role"] = data.role
+    if changes:
+        _audit(db, admin, "admin_user_updated", "user", str(target.id), changes)
+        db.commit()
+    return {
+        "id": target.id, "email": target.email, "role": target.role,
+        "is_active": target.is_active, "email_verified": target.email_verified_at is not None,
+    }
+
+
+@router.put("/users/{user_id}/credits")
+@limiter.limit("20/minute")
+def set_user_credits(
+    request: Request,
+    user_id: int,
+    data: CreditUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    today = datetime.now(timezone.utc).date().isoformat()
+    used = DAILY_CREDIT_LIMIT - data.credits
+    dialect = db.get_bind().dialect.name
+    insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
+    statement = insert_statement(DailyUsage).values(
+        user_id=target.id, usage_date=today, credits_used=used
+    ).on_conflict_do_update(
+        index_elements=[DailyUsage.user_id, DailyUsage.usage_date],
+        set_={"credits_used": used},
+    )
+    db.execute(statement)
+    _audit(db, admin, "admin_user_credits_set", "user", str(target.id), {
+        "credits_remaining": data.credits, "usage_date": today,
+    })
+    db.commit()
+    return {
+        "user_id": target.id, "credits_remaining": data.credits,
+        "daily_credit_limit": DAILY_CREDIT_LIMIT, "usage_date": today,
+    }
+
+
+@router.get("/events")
+@limiter.limit("60/minute")
+def list_events(
+    request: Request,
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=50, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    total = db.scalar(select(func.count(AuditEvent.id))) or 0
+    events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)).all()
+    return {
+        "total": total, "offset": offset, "limit": limit,
+        "events": [{
+            "id": e.id, "actor_user_id": e.actor_user_id,
+            "event_type": e.event_type, "target_type": e.target_type,
+            "target_id": e.target_id, "details": e.details,
+            "created_at": e.created_at.isoformat(),
+        } for e in events],
+    }
