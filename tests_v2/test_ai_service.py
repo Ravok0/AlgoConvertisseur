@@ -193,7 +193,7 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     )
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 2.5
-    assert captured["timeout"].read == 9.0
+    assert captured["timeout"].read == 7.0
     assert captured["payload"]["max_completion_tokens"] == 900
     assert "max_tokens" not in captured["payload"]
 
