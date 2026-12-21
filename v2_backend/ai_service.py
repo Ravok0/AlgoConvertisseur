@@ -14,8 +14,8 @@ from .config import get_settings
 
 
 logger = logging.getLogger(__name__)
-PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=3.0, read=9.0, write=4.0, pool=2.0)
-PROVIDER_CALL_TIMEOUT = 11.5
+PROVIDER_TIMEOUT = httpx.Timeout(8.0, connect=2.5, read=7.0, write=3.0, pool=1.5)
+PROVIDER_CALL_TIMEOUT = 8.5
 
 
 class AIProviderError(RuntimeError):
@@ -68,7 +68,7 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str, imag
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
         # Gemini 3.8 rejects temperature; use its default generation behavior.
-        "generationConfig": {"maxOutputTokens": 2048},
+        "generationConfig": {"maxOutputTokens": 900},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
@@ -101,7 +101,7 @@ async def _openai_compatible(
         "model": model,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
         "temperature": 0.3,
-        token_limit_field: 2048,
+        token_limit_field: 900,
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     if provider == "OpenRouter":
@@ -132,8 +132,8 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
     """Try configured providers in order, with a hard timeout and safe fallback."""
     settings = get_settings()
     attempts = [
-        ("Gemini", settings.gemini_api_key, settings.gemini_model),
         ("Groq", settings.groq_api_key, settings.groq_model),
+        ("Gemini", settings.gemini_api_key, settings.gemini_model),
         ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
     if images:
