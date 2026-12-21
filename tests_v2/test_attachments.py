@@ -59,3 +59,33 @@ def test_algo_file_accepts_browser_octet_stream_mime():
     }])
     assert images == []
     assert documents == [{"name": "fiche.algo", "text": "Algorithme Test\\nDébut\\nFin"}]
+
+
+def test_image_mime_must_match_real_file_signature():
+    from fastapi import HTTPException
+    import base64
+    import pytest
+
+    fake_png = base64.b64encode(b"not really a png").decode("ascii")
+    with pytest.raises(HTTPException) as error:
+        prepare_attachments([{
+            "name": "photo.png",
+            "mime_type": "image/png",
+            "data": fake_png,
+        }])
+    assert error.value.status_code == 415
+
+
+def test_pdf_mime_must_match_real_file_signature():
+    from fastapi import HTTPException
+    import base64
+    import pytest
+
+    fake_pdf = base64.b64encode(b"not really a pdf").decode("ascii")
+    with pytest.raises(HTTPException) as error:
+        prepare_attachments([{
+            "name": "document.pdf",
+            "mime_type": "application/pdf",
+            "data": fake_pdf,
+        }])
+    assert error.value.status_code == 415
