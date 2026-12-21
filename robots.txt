@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://algoconvertisseur.onrender.com/sitemap.xml
+Sitemap: https://algoconvertisseur-interface-v3.onrender.com/sitemap.xml
