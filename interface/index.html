@@ -1276,13 +1276,11 @@ async function resendCode(){
 }
 function enterAccountAfterLogin(user,message){updateAccount(user);hideVerification();login.classList.add("hidden");openSetPage("account");showToast(message)}
 async function finishLogin(user){
+ try{await reload(user)}catch(error){showLoginMessage("Impossible de vérifier ta session pour l’instant. Réessaie. "+friendly(error));return false}
  if(!user.emailVerified){
-  try{await authApi("sync");await reload(user)}catch(error){showVerification("Impossible de vérifier ton compte pour l’instant. Réessaie. "+friendly(error));return false}
-  if(!user.emailVerified){
-   try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
-   catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
-   return false;
-  }
+  try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
+  catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
+  return false;
  }
  enterAccountAfterLogin(user,"Connexion réussie. Ton compte est ouvert.");
  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
@@ -1334,7 +1332,7 @@ if($("lform"))lform.onsubmit=async event=>{
  event.preventDefault();if($("verifyBox")&&!$("verifyBox").classList.contains("hidden")){await verifyCode();return}if(busy)return;busy=true;
  const email=$("em").value.trim(),password=$("pw").value;
  const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
- const submit=$("lgo");submit.disabled=true;showLoginMessage("");
+ const submit=$("lgo"),originalSubmitLabel=submit.textContent;submit.disabled=true;submit.setAttribute("aria-busy","true");submit.textContent=registerMode?"Création du compte…":"Connexion…";showLoginMessage("");
  try{
   if(!email||! /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error("Saisis une adresse e-mail valide.");
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
@@ -1342,7 +1340,6 @@ if($("lform"))lform.onsubmit=async event=>{
    if(!$("acceptTerms")?.checked)throw new Error("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");
    if(password.length<8)throw new Error("Le mot de passe doit contenir au moins 8 caractères.");
    const credential=await createUserWithEmailAndPassword(auth,email,password);
-   await authApi("sync");
    try{const result=await sendCode(credential.user);showVerification(result.message)}
    catch(error){showVerification("Compte créé, mais l’envoi du code a échoué. Tu peux le renvoyer. "+friendly(error))}
   }else{
@@ -1351,11 +1348,11 @@ if($("lform"))lform.onsubmit=async event=>{
    await finishLogin(credential.user);
   }
  }catch(error){showLoginMessage(friendly(error))}
- finally{busy=false;submit.disabled=false}
+ finally{busy=false;submit.disabled=false;submit.removeAttribute("aria-busy");submit.textContent=originalSubmitLabel}
 };
 const googleButton=login.querySelector(".google");
 if(googleButton)googleButton.onclick=async()=>{
- if(busy)return;if(registerMode&&!$("acceptTerms")?.checked){showLoginMessage("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");return}busy=true;googleButton.disabled=true;showLoginMessage("");
+ if(busy)return;if(registerMode&&!$("acceptTerms")?.checked){showLoginMessage("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");return}busy=true;const originalGoogleLabel=googleButton.textContent;googleButton.disabled=true;googleButton.setAttribute("aria-busy","true");googleButton.textContent="Connexion à Google…";showLoginMessage("");
  try{
   const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
@@ -1364,7 +1361,7 @@ if(googleButton)googleButton.onclick=async()=>{
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(credential.user);await refreshUsage()}
   catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
- finally{busy=false;googleButton.disabled=false}
+ finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");googleButton.textContent=originalGoogleLabel}
 };
 const forgot=login.querySelector(".row a");
 if(forgot)forgot.onclick=async event=>{
