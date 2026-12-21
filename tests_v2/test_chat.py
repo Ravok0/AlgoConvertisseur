@@ -238,3 +238,31 @@ def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
     assert _is_algorithm_photo_request("Corrige cet algorithme", image)
     assert not _is_algorithm_photo_request("Bonjour", image)
     assert not _is_algorithm_photo_request("Corrige cet algorithme", [])
+
+
+def test_credit_refund_uses_original_reservation_date(tmp_path):
+    from v2_backend.chat import _consume_one_credit, _refund_one_credit
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-midnight-refund.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    db = testing_session()
+    try:
+        user = User(email="midnight@example.com", role="user", is_active=True)
+        db.add(user)
+        db.commit()
+        used, remaining, reservation_date = _consume_one_credit(db, user.id)
+        assert used == 1
+        assert remaining == 9
+
+        # The refund receives the reservation's date, not the current date.
+        _refund_one_credit(db, user.id, reservation_date)
+        usage = db.query(__import__("v2_backend.models", fromlist=["DailyUsage"]).DailyUsage).one()
+        assert usage.usage_date == reservation_date
+        assert usage.credits_used == 0
+    finally:
+        db.close()
+        engine.dispose()
