@@ -427,9 +427,15 @@ def request_password_reset(request: Request, data: EmailRequest):
                 + "\n\nSi tu n'as pas demandé cette opération, ignore ce message.",
                 reset_html,
             )
-    except Exception:
-        # Do not reveal account existence or mail-provider status.
-        pass
+    except Exception as exc:
+        # Keep the same public response to prevent account enumeration, but
+        # record delivery failures so operators can diagnose missing emails.
+        provider_status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.exception(
+            "Password reset email delivery failed (exception=%s, provider_status=%s)",
+            type(exc).__name__,
+            provider_status,
+        )
     return {"message": "Si un compte existe pour cette adresse, un lien de réinitialisation a été envoyé."}
 
 

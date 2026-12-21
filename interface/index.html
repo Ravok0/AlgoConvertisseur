@@ -96,7 +96,7 @@ main{flex:1;min-width:0;padding:14px 22px 22px;display:flex;flex-direction:colum
 .fld input{flex:1;border:0;background:none;min-height:44px;font-size:16px}.fld input::placeholder{color:#26324a}
 .fld button{border:0;background:none;width:40px;min-height:40px;display:flex;align-items:center;justify-content:center}
 .row{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:-4px 0 18px}
-.row a,.glass a{color:#16233c;font-weight:600}
+.row a,.glass a{color:#16233c;font-weight:600}.row a.is-loading{opacity:.65;pointer-events:none;cursor:wait;text-decoration:none}
 .full{width:100%;min-height:50px;border:0;border-radius:12px;background:#16233c;color:#fff;font-weight:600}
 .or{display:flex;align-items:center;gap:10px;color:#26324a;font-size:13px;margin:16px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:#16233c55}
 .google{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--edge);background:var(--card);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:500}
@@ -1370,11 +1370,24 @@ if(googleButton)googleButton.onclick=async()=>{
  finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");googleButton.textContent=originalGoogleLabel}
 };
 const forgot=login.querySelector(".row a");
+let passwordResetBusy=false;
 if(forgot)forgot.onclick=async event=>{
- event.preventDefault();const email=$("em").value.trim();
+ event.preventDefault();
+ if(passwordResetBusy)return;
+ const email=$("em").value.trim();
  if(!email){showLoginMessage("Saisis ton adresse e-mail, puis réessaie.");$("em").focus();return}
- try{const result=await request("/api/auth/request-password-reset",{email},"POST",false);showLoginMessage(result.message||"Si un compte correspond à cette adresse, un e-mail de réinitialisation sera envoyé.")}
- catch(error){showLoginMessage(friendly(error))}
+ passwordResetBusy=true;
+ const originalLabel=forgot.textContent;
+ forgot.setAttribute("aria-disabled","true");forgot.classList.add("is-loading");
+ forgot.textContent="Envoi en cours…";
+ showLoginMessage("Envoi de la demande de réinitialisation…");
+ try{
+  const result=await request("/api/auth/request-password-reset",{email},"POST",false);
+  showLoginMessage(result.message||"Si un compte correspond à cette adresse, un e-mail de réinitialisation sera envoyé.");
+ }catch(error){showLoginMessage(friendly(error))}
+ finally{
+  passwordResetBusy=false;forgot.removeAttribute("aria-disabled");forgot.classList.remove("is-loading");forgot.textContent=originalLabel;
+ }
 };
 if($("lsw"))$("lsw").addEventListener("click",event=>{event.preventDefault();registerMode=!registerMode;const consent=$("termsConsent");if(consent){consent.classList.toggle("active",registerMode);$("acceptTerms").checked=false}hideVerification();showLoginMessage("");});
 if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
