@@ -383,7 +383,7 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 
 /* Édition accessible du nom de compte */
 .name-cell{flex-wrap:wrap;justify-content:flex-end}.sicon{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.sicon:hover{background:var(--panel);color:var(--ink)}.sicon .i{width:18px;height:18px}.profile-editor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}.profile-editor input{width:min(220px,38vw);min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);font:14px Inter,system-ui,Arial,sans-serif}.profile-editor .sbtn{min-height:36px;padding:0 12px}.profile-editor small{flex-basis:100%;text-align:right;color:var(--bad);font-size:12px}
-</style>
+@keyframes typed-word-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}.typed-word{display:inline;animation:typed-word-in .2s ease-out both}.go.is-stopping{width:42px;height:42px;min-width:42px;border-radius:50%;background:#fff;color:#252525;border:1px solid rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .18s ease,background .18s ease}.go.is-stopping:hover{transform:scale(1.06);background:#f0f0f0}.go.is-stopping .i{width:17px;height:17px;fill:currentColor;stroke:none}@media(prefers-reduced-motion:reduce){.typed-word{animation:none!important}.go.is-stopping{transition:none}}</style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
 .sdesc{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
@@ -619,6 +619,7 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7h6l2 3h10v9H3z"/></symbol>
 <symbol id="logo" viewBox="0 0 64 64"><g font-family="Didot,'Bodoni MT','Playfair Display',Georgia,serif"><text x="3" y="52" font-size="60" fill="#16181d">C</text><text x="20" y="52" font-size="44" font-weight="700" fill="#2f6bff">A</text></g></symbol>
@@ -791,7 +792,9 @@ function composer(host,msgs,full){
   rec.onresult=e=>{ta.value=base+[...e.results].map(r=>r[0].transcript).join("");refresh()};
   rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Autorise le microphone pour ce site dans les réglages du navigateur, puis réessaie.","service-not-allowed":"Le navigateur bloque le service de dictée vocale. Vérifie l’autorisation du microphone.","no-speech":"Je n’ai pas entendu de voix. Réessaie en parlant près du microphone.","audio-capture":"Aucun microphone n’est disponible. Vérifie qu’il est connecté et autorisé."};msg(msgs,messages[e.error]||"La dictée vocale a rencontré un problème. Vérifie l’accès au microphone, puis réessaie.","a");stopRec()};
   rec.onend=stopRec;rec.start()}catch(error){stopRec();msg(msgs,"Impossible de démarrer la dictée vocale. Vérifie l’autorisation du microphone dans ton navigateur.","a")}};
- let sending=false;
+ let sending=false,activeRequest=null;
+ function setSendingState(value){sending=value;snd.classList.toggle("is-stopping",value);snd.setAttribute("aria-label",value?"Arrêter la réponse":"Envoyer");snd.title=value?"Arrêter la réponse":"Envoyer";snd.querySelector("use").setAttribute("href",value?"#i-stop":"#i-send")}
+ function cancelReply(){if(activeRequest&&sending)activeRequest.abort()}
  async function send(){
   const v=ta.value.trim();
   if(!v&&!files.length)return;
@@ -813,7 +816,7 @@ function composer(host,msgs,full){
   recU(question);repaintChats();
   files.length=0;draw();
   const w=msg(msgs,"Je prépare ma réponse…","a");
-  snd.disabled=true;sending=true;
+  activeRequest=new AbortController();setSendingState(true);
   try{
    const attachments=await Promise.all(selected.map(async f=>{
     const buffer=await f.arrayBuffer(),bytes=new Uint8Array(buffer);let binary="";
@@ -829,15 +832,14 @@ function composer(host,msgs,full){
    while(history.length&&history[0].role!=="user")history.shift();
    if(!history.length||history[history.length-1].role!=="user")history.push({role:"user",content:question});
    const algorithm=msgs.id==="msgs"&&$("al")?$("al").value.slice(0,12000):"";
-   const result=await window.__algoAuth.sendChat({messages:history,attachments,algorithm:algorithm||null});
-   const answer=result.answer||"Je n’ai pas reçu de réponse exploitable.";renderReply(w,answer);
-   recA(answer);repaintChats();
+   const result=await window.__algoAuth.sendChat({messages:history,attachments,algorithm:algorithm||null},activeRequest.signal);
+   const answer=result.answer||"Je n’ai pas reçu de réponse exploitable.";recA(answer);repaintChats();[msgs,$("mmsgs")].forEach(host=>{const replies=host.querySelectorAll(".m.a");const latest=replies[replies.length-1];if(latest)animateReply(latest)});
    window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit);
   }catch(error){
-   const errorText=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";recA(errorText);repaintChats();
-  }finally{snd.disabled=false;sending=false;refresh();ta.focus()}
+   if(error?.name==="AbortError"){const stopped="Réponse arrêtée.";recA(stopped);repaintChats()}else{const errorText=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";recA(errorText);repaintChats()}
+  }finally{activeRequest=null;setSendingState(false);refresh();ta.focus()}
  }
- snd.onclick=send;ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+ snd.onclick=()=>sending?cancelReply():send();ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
  if(full){const sug=el("div","sug");[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;refresh();ta.focus()};sug.append(c)});host.append(sug)}
  row.append(plus,cam,ta,ana,mic,snd);pill.append(tray,row);host.append(pill,menu,fp,ff);refresh()}
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
@@ -929,6 +931,7 @@ function highlightCode(node,source,language){
  }
  if(last<text.length)node.append(document.createTextNode(text.slice(last)));
 }
+function animateReply(node){const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),textNodes=[];while(walker.nextNode())if(walker.currentNode.nodeValue.trim())textNodes.push(walker.currentNode);let order=0;textNodes.forEach(textNode=>{const text=textNode.nodeValue,fragment=document.createDocumentFragment();for(const token of text.match(/\s+|\S+/g)||[]){if(/^\s+$/.test(token)){fragment.append(document.createTextNode(token));continue}const word=document.createElement("span");word.className="typed-word";word.style.animationDelay=Math.min(order++*14,650)+"ms";word.textContent=token;fragment.append(word)}textNode.parentNode.replaceChild(fragment,textNode)})}
 function renderReply(node,source){
  const normalized=String(source||"").replace(/\r/g,"").replace(/```([^\n`]*)/g,"\n```$1\n");const root=el("div","reply"),lines=normalized.split("\n");let i=0;
  while(i<lines.length){const line=lines[i],trim=line.trim();if(!trim){i++;continue}
@@ -1050,7 +1053,7 @@ const $=id=>document.getElementById(id);
 const login=$("login"),lform=$("lform"),lmsg=$("lmsg");
 let profile=null,busy=false,usage=null;
 
-async function request(url,body,method="POST",authenticated=true){
+async function request(url,body,method="POST",authenticated=true,signal){
  const headers={};
  if(authenticated){
   const user=auth.currentUser;
@@ -1058,7 +1061,7 @@ async function request(url,body,method="POST",authenticated=true){
   headers.Authorization="Bearer "+await user.getIdToken();
  }
  if(body!==undefined)headers["Content-Type"]="application/json";
- const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+ const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.detail||data.message||"Le serveur a refusé la demande.");
  return data;
@@ -1300,7 +1303,7 @@ window.__algoAuth={
   return true;
  },
  updateProfile:data=>authApi("profile",data,"PUT"),
- sendChat:payload=>request("/api/chat",payload,"POST",true),
+ sendChat:(payload,signal)=>request("/api/chat",payload,"POST",true,signal),
  giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
