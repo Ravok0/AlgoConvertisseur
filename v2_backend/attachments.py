@@ -49,6 +49,12 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         total += len(raw)
         if total > MAX_TOTAL_BYTES:
             raise HTTPException(status_code=413, detail="La taille totale des fichiers dépasse 8 Mo.")
+        if mime == "image/jpeg" and not raw.startswith(b"\\xff\\xd8\\xff"):
+            raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image JPEG.")
+        if mime == "image/png" and not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image PNG.")
+        if mime == "image/webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+            raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image WEBP.")
         if mime.startswith("image/"):
             images.append({"mime_type": mime, "data": base64.b64encode(raw).decode("ascii"), "name": name})
         elif mime == "text/plain":
@@ -58,6 +64,8 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
                 raise HTTPException(status_code=400, detail=f"Impossible de lire le texte de {name}. Enregistre-le en UTF-8.")
             documents.append({"name": name, "text": text[:MAX_EXTRACTED_CHARS]})
         elif mime == "application/pdf":
+            if b"%PDF-" not in raw[:1024]:
+                raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à un PDF.")
             try:
                 from pypdf import PdfReader
                 reader = PdfReader(io.BytesIO(raw))
@@ -74,8 +82,13 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         else:
             try:
                 with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                    entries = archive.infolist()
+                    if len(entries) > 1000 or sum(part.file_size for part in entries) > 16 * 1024 * 1024:
+                        raise ValueError("Document décompressé trop volumineux")
+                    if "[Content_Types].xml" not in archive.namelist():
+                        raise ValueError("Archive DOCX invalide")
                     document_part = archive.getinfo("word/document.xml")
-                    if document_part.file_size > MAX_FILE_BYTES:
+                    if document_part.file_size > 8 * 1024 * 1024:
                         raise ValueError("Document décompressé trop volumineux")
                     xml = ElementTree.fromstring(archive.read("word/document.xml"))
                 ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
