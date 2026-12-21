@@ -51,7 +51,8 @@ def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, mo
         for expected_used in range(1, 11):
             response = client.post("/api/chat", json=payload)
             assert response.status_code == 200
-            assert response.json()["provider"] == "Gemini"
+            assert response.json()["answer"] == "Voici une explication."
+            assert "provider" not in response.json()
             assert response.json()["credits_used_today"] == expected_used
             assert response.json()["credits_remaining"] == 10 - expected_used
 
@@ -194,7 +195,8 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
             },
         )
         assert response.status_code == 200
-        assert response.json()["provider"] == "Gemini"
+        assert response.json()["answer"] == "Je vois un algorithme sur la photo."
+        assert "provider" not in response.json()
         assert received["message"] == "Explique cette photo."
         assert received["images"][0]["mime_type"] == "image/png"
     finally:
