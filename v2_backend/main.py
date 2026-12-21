@@ -92,13 +92,13 @@ class ChatBodyLimitMiddleware:
             if not delivered:
                 delivered = True
                 return {"type": "http.request", "body": body, "more_body": False}
-            return {"type": "http.request", "body": b"", "more_body": False}
+            return await receive()
 
         await self.app(scope, replay_receive, send)
 
     @staticmethod
     async def _too_large(send):
-        body = b'{"detail":"La requete de l’assistant est trop volumineuse. Reduis la taille des fichiers joints."}'
+        body = b'{"detail":"Chat request is too large. Reduce the size of attached files."}'
         await send({
             "type": "http.response.start",
             "status": 413,
