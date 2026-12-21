@@ -35,10 +35,15 @@ def test_password_reset_email_uses_custom_action_url():
 
 
 
-def test_password_reset_link_has_loading_and_duplicate_click_guard():
+def test_password_reset_page_has_loading_and_duplicate_click_guard():
     source = (ROOT / "interface" / "index.html").read_text(encoding="utf-8")
+    assert 'id="forgotPage"' in source
+    assert 'id="forgotForm"' in source
+    assert 'id="forgotEmail"' in source
     assert "let passwordResetBusy=false" in source
     assert "if(passwordResetBusy)return" in source
-    assert 'forgot.setAttribute("aria-disabled","true")' in source
-    assert 'forgot.textContent="Envoi en cours…"' in source
-    assert "finally{" in source
+    assert "forgotSubmit.disabled=true" in source
+    assert 'forgotSubmit.querySelector("span").textContent="Envoi en cours…"' in source
+    assert 'forgotSubmit.disabled=false' in source
+    assert 'request("/api/auth/request-password-reset",{email},"POST",false)' in source
+    assert 'id="forgotBack"' in source
