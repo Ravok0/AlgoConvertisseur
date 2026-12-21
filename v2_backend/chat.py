@@ -23,7 +23,7 @@ DAILY_CREDIT_LIMIT = 10
 
 class ChatMessage(BaseModel):
     role: str
-    content: str = Field(min_length=1, max_length=4000)
+    content: str = Field(max_length=4000)
 
     @field_validator("role")
     @classmethod
@@ -35,10 +35,7 @@ class ChatMessage(BaseModel):
     @field_validator("content")
     @classmethod
     def validate_content(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Le message ne peut pas être vide.")
-        return value
+        return value.strip()
 
 
 class ChatAttachment(BaseModel):
@@ -261,6 +258,8 @@ async def chat(
 ):
     if payload.messages[-1].role != "user":
         raise HTTPException(status_code=400, detail="Le dernier message doit être une question.")
+    if not payload.messages[-1].content.strip() and not payload.attachments:
+        raise HTTPException(status_code=400, detail="Écris un message ou joins un fichier avant d'envoyer.")
     images, documents = prepare_attachments([item.model_dump() for item in payload.attachments])
     messages = [message.model_dump() for message in payload.messages]
     editor_context = []
@@ -277,6 +276,12 @@ async def chat(
     for document in documents:
         editor_context.append(
             "Contenu extrait du document joint " + document["name"] + ":\n" + document["text"]
+        )
+    if payload.attachments and not messages[-1]["content"].strip():
+        editor_context.append(
+            "L'utilisateur a joint un ou plusieurs fichiers sans ajouter de texte. "
+            "Analyse leur contenu et explique les éléments importants de façon pédagogique. "
+            "Ne prétends pas connaître une consigne que l'utilisateur n'a pas donnée."
         )
     if editor_context:
         messages[-1]["content"] += (
