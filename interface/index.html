@@ -1444,10 +1444,16 @@ if(googleButton)googleButton.onclick=async()=>{
 const forgot=login.querySelector(".row a");
 const forgotPage=$("forgotPage"),forgotForm=$("forgotForm"),forgotEmail=$("forgotEmail"),forgotStatus=$("forgotStatus"),forgotSubmit=$("forgotSubmit");
 let passwordResetBusy=false;
+function setForgotStatus(kind,icon,message){
+ forgotStatus.className="forgot-status"+(kind?" "+kind:"");
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","i");
+ const use=document.createElementNS("http://www.w3.org/2000/svg","use");use.setAttribute("href","#"+icon);svg.append(use);
+ const span=document.createElement("span");span.textContent=message;
+ forgotStatus.replaceChildren(svg,span);
+}
 function openForgotPage(){
  forgotEmail.value=$("em").value.trim();
- forgotStatus.className="forgot-status";
- forgotStatus.innerHTML='<svg class="i"><use href="#i-check"/></svg><span>Si cette adresse existe, un e-mail vous sera envoyé sous peu.</span>';
+ setForgotStatus("","i-check","Si cette adresse existe, un e-mail vous sera envoyé sous peu.");
  forgotPage.classList.remove("hidden");login.classList.add("hidden");
  setTimeout(()=>forgotEmail.focus(),80);
 }
@@ -1462,22 +1468,16 @@ forgotForm.addEventListener("submit",async event=>{
  if(passwordResetBusy)return;
  const email=forgotEmail.value.trim();
  if(!email||!forgotEmail.checkValidity()){
-  forgotStatus.className="forgot-status error";
-  forgotStatus.innerHTML='<svg class="i"><use href="#i-info"/></svg><span>Saisis une adresse e-mail valide pour continuer.</span>';
+  setForgotStatus("error","i-info","Saisis une adresse e-mail valide pour continuer.");
   forgotEmail.focus();return;
  }
  passwordResetBusy=true;forgotSubmit.disabled=true;forgotSubmit.querySelector("span").textContent="Envoi en cours…";
- forgotStatus.className="forgot-status pending";
- forgotStatus.innerHTML='<svg class="i"><use href="#i-loader"/></svg><span>Nous traitons ta demande de réinitialisation…</span>';
+ setForgotStatus("pending","i-info","Nous traitons ta demande de réinitialisation…");
  try{
   const result=await request("/api/auth/request-password-reset",{email},"POST",false);
-  forgotStatus.className="forgot-status";
-  forgotStatus.innerHTML='<svg class="i"><use href="#i-check"/></svg><span>'+(result.message||"Si un compte correspond à cette adresse, un e-mail de réinitialisation sera envoyé.")+'</span>';
+  setForgotStatus("","i-check",result.message||"Si un compte correspond à cette adresse, un e-mail de réinitialisation sera envoyé.");
  }catch(error){
-  forgotStatus.className="forgot-status error";
-  const message=friendly(error);
-  const span=document.createElement("span");span.textContent=message;
-  forgotStatus.replaceChildren(forgotStatus.querySelector("svg"),span);
+  setForgotStatus("error","i-info",friendly(error));
  }finally{
   passwordResetBusy=false;forgotSubmit.disabled=false;forgotSubmit.querySelector("span").textContent="Envoyer le lien";
  }
