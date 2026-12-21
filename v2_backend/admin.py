@@ -13,14 +13,18 @@ from .auth import get_current_user
 from .chat import DAILY_CREDIT_LIMIT
 from .database import get_db
 from .limits import limiter
+from .config import get_settings
 from .models import AuditEvent, DailyUsage, User, UserExample
+
+settings = get_settings()
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 def require_admin(user: User = Depends(get_current_user)) -> User:
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Accès réservé à l’administrateur.")
+    configured_owner = (settings.admin_email or "").strip().lower()
+    if not configured_owner or user.email.strip().lower() != configured_owner or user.role != "admin":
+        raise HTTPException(status_code=403, detail="Accès réservé au compte administrateur officiel.")
     return user
 
 
@@ -41,7 +45,7 @@ class UserUpdate(BaseModel):
 
 
 class CreditUpdate(BaseModel):
-    credits: int = Field(ge=0, le=1000)
+    credits: int = Field(ge=0, le=DAILY_CREDIT_LIMIT)
 
 
 @router.get("/overview")
@@ -142,8 +146,10 @@ def update_user(
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
     if target.id == admin.id and data.is_active is False:
         raise HTTPException(status_code=400, detail="Tu ne peux pas désactiver ton propre compte.")
-    if target.id == admin.id and data.role == "user":
-        raise HTTPException(status_code=400, detail="Tu ne peux pas retirer ton propre rôle administrateur.")
+    if data.role is not None:
+        raise HTTPException(status_code=400, detail="Le rôle administrateur est contrôlé par la configuration sécurisée du serveur.")
+    if target.email.strip().lower() == (settings.admin_email or "").strip().lower() and data.is_active is False:
+        raise HTTPException(status_code=400, detail="Le compte administrateur officiel ne peut pas être désactivé depuis cette console.")
     changes = {}
     if data.is_active is not None and target.is_active != data.is_active:
         target.is_active = data.is_active
