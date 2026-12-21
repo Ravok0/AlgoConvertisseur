@@ -32,3 +32,13 @@ def test_password_reset_email_uses_custom_action_url():
     assert '"/auth/action?"' in source
     assert '"mode": "resetPassword"' in source
     assert '"oobCode": oob_code' in source
+
+
+
+def test_password_reset_link_has_loading_and_duplicate_click_guard():
+    source = (ROOT / "interface" / "index.html").read_text(encoding="utf-8")
+    assert "let passwordResetBusy=false" in source
+    assert "if(passwordResetBusy)return" in source
+    assert 'forgot.setAttribute("aria-disabled","true")' in source
+    assert 'forgot.textContent="Envoi en cours…"' in source
+    assert "finally{" in source
