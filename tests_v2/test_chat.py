@@ -266,3 +266,84 @@ def test_credit_refund_uses_original_reservation_date(tmp_path):
     finally:
         db.close()
         engine.dispose()
+
+
+
+def test_chat_accepts_document_attachment_without_visible_prompt(tmp_path, monkeypatch):
+    import base64
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-attachment-only.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="files@example.com", role="user", is_active=True
+    )
+    received = {}
+
+    async def fake_reply(messages):
+        received["content"] = messages[-1]["content"]
+        return "Le document explique les bases de l'algorithmique.", "Groq"
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
+    document = base64.b64encode("Variables : entier\nDébut\nFin".encode()).decode()
+    try:
+        response = TestClient(app, client=("attachment-only-test", 50004)).post(
+            "/api/chat",
+            json={
+                "messages": [{"role": "user", "content": ""}],
+                "attachments": [{
+                    "name": "cours.txt",
+                    "mime_type": "text/plain",
+                    "data": document,
+                }],
+            },
+        )
+        assert response.status_code == 200
+        assert "cours.txt" in received["content"]
+        assert "Variables : entier" in received["content"]
+        assert response.json()["answer"].startswith("Le document")
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_chat_rejects_empty_message_without_attachment(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-empty.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="empty@example.com", role="user", is_active=True
+    )
+    try:
+        response = TestClient(app, client=("empty-chat-test", 50005)).post(
+            "/api/chat",
+            json={"messages": [{"role": "user", "content": ""}]},
+        )
+        assert response.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()

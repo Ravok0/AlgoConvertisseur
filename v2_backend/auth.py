@@ -9,6 +9,7 @@ import html
 import logging
 import secrets
 import hmac
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
@@ -391,9 +392,21 @@ def request_password_reset(request: Request, data: EmailRequest):
         except firebase_auth.UserNotFoundError:
             account = None
         if account and not account.disabled and account.email_verified:
-            link = create_password_reset_link(
+            firebase_link = create_password_reset_link(
                 email, settings.public_base_url.rstrip("/") + "/connexion"
             )
+            # Use AlgoConvertisseur's own French password-reset page instead
+            # of Firebase's generic English hosted action screen.
+            firebase_params = parse_qs(urlparse(firebase_link).query)
+            oob_code = (firebase_params.get("oobCode") or [""])[0]
+            api_key = (firebase_params.get("apiKey") or [""])[0]
+            if not oob_code or not api_key:
+                raise RuntimeError("Le lien Firebase de réinitialisation est incomplet.")
+            link = settings.public_base_url.rstrip("/") + "/auth/action?" + urlencode({
+                "mode": "resetPassword",
+                "oobCode": oob_code,
+                "apiKey": api_key,
+            })
             safe_link = html.escape(link, quote=True)
             reset_html = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"></head>
 <body style="margin:0;padding:32px 12px;background:#f4f7fc;font-family:Arial,sans-serif;color:#202a38">

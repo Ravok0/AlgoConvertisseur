@@ -135,6 +135,10 @@ def home_page():
 def login_page():
     return FileResponse(WEB_DIR / "connexion.html")
 
+@app.get("/auth/action", include_in_schema=False)
+def auth_action_page():
+    return FileResponse(WEB_DIR / "auth-action.html", headers={"Cache-Control": "no-store"})
+
 
 @app.get("/confidentialite", include_in_schema=False)
 def privacy_page():

@@ -151,7 +151,7 @@ details{background:var(--card);border:1px solid var(--line);border-radius:18px;p
 .orb{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--card),#9bb8ff 45%,#7a6cff);box-shadow:0 14px 40px rgba(90,100,255,.35)}
 .compose{width:min(640px,100%);background:var(--card);border-radius:22px;box-shadow:0 14px 40px rgba(30,40,70,.1);padding:14px;text-align:left}.compose textarea{width:100%;border:0;resize:none;min-height:64px;background:none;font-size:16px;outline:0}
 .chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;gap:6px;font-size:14px}.chip .i{width:18px;height:18px}
-.msgs{width:min(640px,100%);display:flex;flex-direction:column;gap:8px}.m{padding:10px 14px;border-radius:16px;max-width:85%;text-align:left;animation:up .3s both}.m.u{align-self:flex-end;background:var(--blue);color:#fff}.m.a{align-self:flex-start;background:var(--card);color:var(--muted)}
+.msgs{width:min(640px,100%);display:flex;flex-direction:column;gap:8px}.m{padding:10px 14px;border-radius:16px;max-width:85%;text-align:left;animation:up .3s both}.m.u{align-self:flex-end;background:var(--blue);color:#fff}.m.a{align-self:flex-start;background:var(--card);color:var(--muted)}.attached-names{margin-top:4px;font-size:12px;opacity:.86;overflow-wrap:anywhere}
 /* paramètres : panneau sombre */
 #setWrap{position:fixed;inset:0;z-index:60;background:rgba(10,10,12,.5)}
 #setPanel{position:absolute;top:14px;bottom:14px;right:14px;width:min(340px,calc(100% - 28px));background:linear-gradient(160deg,var(--p2),var(--p));color:#f1e9e2;border:1px solid #3a3531;border-radius:28px;padding:18px 16px;overflow:auto;animation:slide .35s both;box-shadow:0 30px 70px rgba(0,0,0,.5)}
@@ -773,10 +773,16 @@ const SAMPLES=[
 {t:"Table de multiplication",d:"Répète un calcul avec Pour",l:"Boucles",c:'Algorithme TableMultiplication\nVariables n, i : entier\nDébut\n    Ecrire("Entrez un nombre : ")\n    Lire(n)\n    Pour i de 1 à 10 faire\n        Ecrire(n * i)\n    FinPour\nFin'},
 {t:"Compter jusqu’à 5",d:"La boucle Pour la plus simple",l:"Boucles",c:'Algorithme Compteur\nVariables i : entier\nDébut\n    Pour i de 1 à 5 faire\n        Ecrire(i)\n    FinPour\nFin'}];
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-let CUSTOM=[],CHATS=[],cur=null,filt="Tous";
-try{CUSTOM=JSON.parse(localStorage.getItem("ac.examples")||"[]").filter(x=>x&&typeof x.t==="string"&&typeof x.c==="string").slice(0,50)}catch(e){}
-try{CHATS=JSON.parse(localStorage.getItem("ac.chats")||"[]").filter(x=>x&&typeof x.t==="string"&&Array.isArray(x.m)).slice(0,30)}catch(e){}
-const saveC=()=>{try{localStorage.setItem("ac.examples",JSON.stringify(CUSTOM))}catch(e){}},saveCh=()=>{try{localStorage.setItem("ac.chats",JSON.stringify(CHATS))}catch(e){}};
+let CUSTOM=[],CHATS=[],cur=null,filt="Tous",storageUid=null;
+const scopedKey=name=>"ac."+name+(storageUid?":"+storageUid:":guest");
+const readScoped=(name,validate,limit)=>{try{return JSON.parse(localStorage.getItem(scopedKey(name))||"[]").filter(validate).slice(0,limit)}catch(e){return []}};
+const saveC=()=>{try{localStorage.setItem(scopedKey("examples"),JSON.stringify(CUSTOM))}catch(e){}},saveCh=()=>{try{localStorage.setItem(scopedKey("chats"),JSON.stringify(CHATS))}catch(e){}};
+function loadAccountStorage(uid){
+ storageUid=uid||null;CUSTOM=readScoped("examples",x=>x&&typeof x.t==="string"&&typeof x.c==="string",50);
+ CHATS=readScoped("chats",x=>x&&typeof x.t==="string"&&Array.isArray(x.m),30);cur=null;showH=false;showM=false;
+ cards();repaintChats();renderHist();
+}
+window.addEventListener("algo-auth-user-changed",event=>loadAccountStorage(event.detail?.uid||null));
 const ICO={Bases:"code",Conditions:"branch",Boucles:"repeat","Mes exemples":"edit"};
 function useEx(s){al.value=s.c;paint("al",s.c);setOut("");status("");drawer(false);go("trad")}
 function card(s,i,custom){const c=el("div","card");c.style.setProperty("--n",i);const top=el("div","ctop2"),ic=el("span","cico");ic.innerHTML='<svg class="i"><use href="#i-'+(ICO[s.l]||"code")+'"/></svg>';top.append(ic,el("span","tag",s.l));
@@ -802,9 +808,9 @@ $("exForm").onsubmit=e=>{e.preventDefault();const t=$("exName").value.trim(),d=$
  CUSTOM.unshift({t,d,l:"Mes exemples",c});saveC();filt="Mes exemples";document.querySelectorAll("#filters .chip").forEach(x=>x.classList.toggle("on",x.textContent===filt));cards();["exName","exDesc","exCode"].forEach(i=>$(i).value="");closeX()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.contains("hidden"))closeX()});
 // historique des discussions
-function recU(t){if(!cur){cur={t:t.replace(/\s+/g," ").trim().slice(0,40),m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}cur.m.push({c:"u",t});saveCh();renderHist()}
+function recU(t,files=[]){const title=(t||"").replace(/\s+/g," ").trim().slice(0,40)||(files.length?files.join(", ").slice(0,40):"Nouvelle discussion");if(!cur){cur={t:title,m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}else if(!cur.m.length)cur.t=title;cur.m.push({c:"u",t,files});saveCh();renderHist()}
 function recA(t){if(cur&&t){cur.m.push({c:"a",t});saveCh()}}
-function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c,item.t);if(item.c==="a")renderReply(d,item.t);host.append(d);if(item.c==="a")addActs(d,item)});host.scrollTop=host.scrollHeight});syncAi()}
+function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c);if(item.c==="a"){renderReply(d,item.t);addActs(d,item)}else{if(item.t)d.textContent=item.t;if(Array.isArray(item.files)&&item.files.length){const f=el("div","attached-names");f.textContent=item.files.join(" · ");d.append(f)}}host.append(d)});host.scrollTop=host.scrollHeight});syncAi()}
 function moreRow(host,n,flag,set){const b=el("button","arow more");b.type="button";b.append(el("span","at",flag?"Afficher moins":"Afficher plus ("+n+")"));b.onclick=()=>set(!flag);host.append(b)}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
@@ -874,9 +880,9 @@ function composer(host,msgs,full){
    return;
   }
   const selected=[...files];
-  const question=v||"Analyse les fichiers joints et explique-moi leur contenu.";
+  const question=v;
   ta.value="";
-  recU(question);repaintChats();
+  recU(question,selected.map(file=>file.name));repaintChats();
   files.length=0;draw();
   const w=msg(msgs,"Je prépare ma réponse…","a");
   activeRequest=new AbortController();setSendingState(true);
@@ -1373,6 +1379,7 @@ if(forgot)forgot.onclick=async event=>{
 if($("lsw"))$("lsw").addEventListener("click",event=>{event.preventDefault();registerMode=!registerMode;const consent=$("termsConsent");if(consent){consent.classList.toggle("active",registerMode);$("acceptTerms").checked=false}hideVerification();showLoginMessage("");});
 if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
 onAuthStateChanged(auth,async user=>{
+ window.dispatchEvent(new CustomEvent("algo-auth-user-changed",{detail:{uid:user?.uid||null}}));
  profile=null;updateAccount(user);
  if(user&&user.emailVerified){
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
