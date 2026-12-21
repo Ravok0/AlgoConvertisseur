@@ -247,3 +247,32 @@ def test_saved_examples_cannot_be_deleted_by_another_user(tmp_path, monkeypatch)
     forbidden = client.delete(f"/api/auth/examples/{example_id}", headers=headers)
     assert forbidden.status_code == 404
     app.dependency_overrides.clear()
+
+
+def test_admin_role_is_revoked_when_firebase_email_changes_away_from_owner(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    monkeypatch.setattr("v2_backend.auth.settings.admin_email", "owner@example.com")
+    with sessions() as db:
+        db.add(User(
+            firebase_uid="owner-firebase-uid",
+            email="owner@example.com",
+            role="admin",
+            email_verified_at=datetime.now(timezone.utc),
+        ))
+        db.commit()
+
+    mock_firebase(
+        monkeypatch,
+        uid="owner-firebase-uid",
+        email="new-address@example.com",
+        verified=True,
+    )
+    response = client.post(
+        "/api/auth/sync",
+        headers={"Authorization": "Bearer valid-firebase-token"},
+    )
+    assert response.status_code == 200
+    assert response.json()["role"] == "user"
+    with sessions() as db:
+        assert db.query(User).one().role == "user"
+    app.dependency_overrides.clear()
