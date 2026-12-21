@@ -49,9 +49,9 @@ def prepare_attachments(items: list[dict]) -> tuple[list[dict], list[dict]]:
         total += len(raw)
         if total > MAX_TOTAL_BYTES:
             raise HTTPException(status_code=413, detail="La taille totale des fichiers dépasse 8 Mo.")
-        if mime == "image/jpeg" and not raw.startswith(b"\\xff\\xd8\\xff"):
+        if mime == "image/jpeg" and not raw.startswith(b"\xff\xd8\xff"):
             raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image JPEG.")
-        if mime == "image/png" and not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if mime == "image/png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
             raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image PNG.")
         if mime == "image/webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
             raise HTTPException(status_code=415, detail=f"Le contenu de {name} ne correspond pas à une image WEBP.")
