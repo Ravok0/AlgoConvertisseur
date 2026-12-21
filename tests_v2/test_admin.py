@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from v2_backend.auth import get_current_user
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import DailyUsage, User
+from v2_backend.models import AuditEvent, DailyUsage, FeedbackMessage, User
 
 
 def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
@@ -141,5 +141,66 @@ def test_admin_cannot_change_roles_from_dashboard(tmp_path, monkeypatch):
         assert response.status_code == 400
         with sessions() as db:
             assert db.get(User, target_id).role == "user"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_list_search_and_filter_feedback_messages(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add_all([
+                FeedbackMessage(reason="bug", subject="Erreur de boucle", message="La boucle ne termine pas.", email="a@example.com"),
+                FeedbackMessage(reason="idea", subject="Mode sombre", message="Ajouter une option sombre.", email="b@example.com", status="resolved"),
+            ])
+            db.commit()
+
+        all_messages = client.get("/api/admin/messages")
+        assert all_messages.status_code == 200
+        assert all_messages.json()["total"] == 2
+        assert len(all_messages.json()["messages"]) == 2
+
+        new_messages = client.get("/api/admin/messages?status=new&q=boucle")
+        assert new_messages.status_code == 200
+        assert new_messages.json()["total"] == 1
+        assert new_messages.json()["messages"][0]["subject"] == "Erreur de boucle"
+
+        resolved = client.get("/api/admin/messages?status=resolved")
+        assert resolved.json()["total"] == 1
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_resolve_and_reopen_feedback_message(tmp_path, monkeypatch):
+    client, sessions, engine, admin = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            item = FeedbackMessage(reason="help", subject="Question", message="Comment utiliser le site ?")
+            db.add(item)
+            db.commit()
+            message_id = item.id
+
+        resolved = client.patch(f"/api/admin/messages/{message_id}", json={"status": "resolved"})
+        assert resolved.status_code == 200
+        assert resolved.json()["status"] == "resolved"
+        assert resolved.json()["resolved_at"] is not None
+
+        reopened = client.patch(f"/api/admin/messages/{message_id}", json={"status": "new"})
+        assert reopened.status_code == 200
+        assert reopened.json()["status"] == "new"
+        assert reopened.json()["resolved_at"] is None
+
+        with sessions() as db:
+            events = db.query(AuditEvent).filter_by(event_type="admin_feedback_status_updated").all()
+            assert len(events) == 2
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_access_feedback_inbox(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        response = client.get("/api/admin/messages")
+        assert response.status_code == 403
     finally:
         cleanup(engine)
