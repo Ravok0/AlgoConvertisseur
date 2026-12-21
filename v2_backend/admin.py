@@ -57,7 +57,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     total_users = db.scalar(select(func.count(User.id))) or 0
     active_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0
     verified_users = db.scalar(select(func.count(User.id)).where(User.email_verified_at.is_not(None))) or 0
-    new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == today)) or 0
+    new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == now.date())) or 0
     total_examples = db.scalar(select(func.count(UserExample.id))) or 0
     usage_rows = db.execute(
         select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
