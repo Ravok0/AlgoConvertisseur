@@ -385,8 +385,8 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 .name-cell{flex-wrap:wrap;justify-content:flex-end}.sicon{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.sicon:hover{background:var(--panel);color:var(--ink)}.sicon .i{width:18px;height:18px}.profile-editor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}.profile-editor input{width:min(220px,38vw);min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);font:14px Inter,system-ui,Arial,sans-serif}.profile-editor .sbtn{min-height:36px;padding:0 12px}.profile-editor small{flex-basis:100%;text-align:right;color:var(--bad);font-size:12px}
 @keyframes typed-word-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}.typed-word{display:inline;animation:typed-word-in .2s ease-out both}.go.is-stopping{width:42px;height:42px;min-width:42px;border-radius:50%;background:#fff;color:#252525;border:1px solid rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .18s ease,background .18s ease}.go.is-stopping:hover{transform:scale(1.06);background:#f0f0f0}.go.is-stopping .i{width:17px;height:17px;fill:currentColor;stroke:none}@media(prefers-reduced-motion:reduce){.typed-word{animation:none!important}.go.is-stopping{transition:none}}
 /* Vérification e-mail : interface OTP fidèle à la maquette validée */
-#login .glass:has(#verifyBox){width:min(480px,92vw);padding:28px 34px 30px;border-radius:30px;background:rgba(255,255,255,.62)}
-#login .glass:has(#verifyBox) h2{margin:26px 0 14px;font-size:32px;letter-spacing:-.6px}
+#login .glass:has(#verifyBox:not(.hidden)){width:min(480px,92vw);padding:28px 34px 30px;border-radius:30px;background:rgba(255,255,255,.62)}
+#login .glass:has(#verifyBox:not(.hidden)) h2{margin:26px 0 14px;font-size:32px;letter-spacing:-.6px}
 #verifyBox{margin:0!important;text-align:center!important;color:#16233c}
 .verify-icon{width:80px;height:80px;margin:0 auto 22px;border-radius:50%;background:#16233c;color:#fff;display:grid;place-items:center;box-shadow:0 12px 26px rgba(22,35,60,.2)}
 .verify-icon .i{width:32px;height:32px}
@@ -404,7 +404,7 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 .verify-edit{display:inline-block;margin:4px 0 14px;color:#16233c;text-decoration:underline;font-size:14px}
 #verifyMsg{min-height:22px;margin:8px 0 0;color:#34445d;font-size:13px;line-height:1.45}
 .verify-hint{margin:10px 0 0;color:#53647c;font-size:13px}
-@media(max-width:480px){#login .glass:has(#verifyBox){width:calc(100vw - 28px);padding:24px 16px 22px;border-radius:25px}#login .glass:has(#verifyBox) h2{font-size:27px;margin-top:20px}.verify-icon{width:68px;height:68px;margin-bottom:18px}.verify-digits{gap:6px;margin-bottom:24px}.verify-digit{width:min(13vw,52px);height:62px;border-radius:13px;font-size:25px}.verify-intro{font-size:15px;margin-bottom:22px}#verifySubmit{min-height:54px}}
+@media(max-width:480px){#login .glass:has(#verifyBox:not(.hidden)){width:calc(100vw - 28px);padding:24px 16px 22px;border-radius:25px}#login .glass:has(#verifyBox:not(.hidden)) h2{font-size:27px;margin-top:20px}.verify-icon{width:68px;height:68px;margin-bottom:18px}.verify-digits{gap:6px;margin-bottom:24px}.verify-digit{width:min(13vw,52px);height:62px;border-radius:13px;font-size:25px}.verify-intro{font-size:15px;margin-bottom:22px}#verifySubmit{min-height:54px}}
 @media(max-width:350px){.verify-digits{gap:4px}.verify-digit{width:12.4vw;height:56px;font-size:22px}}
 </style>
 <style id="addons-v8">
