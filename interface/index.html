@@ -844,7 +844,7 @@ function renderActionProposal(d,proposal,item){
   card.append(download);
   if(proposal.algorithm){
    const insert=el("button","action-confirm","Autoriser l’insertion dans l’éditeur");insert.type="button";
-   insert.onclick=()=>{const editor=$("al");if(!editor)return;editor.value=proposal.algorithm;paint("al",editor.value);go("trad");insert.textContent="Correction insérée";insert.disabled=true};
+   insert.onclick=()=>{const editor=$("al");if(!editor)return;editor.value=proposal.algorithm;paint("al",editor.value);go("trad");insert.textContent="Algorithme inséré";insert.disabled=true;const translate=el("button","action-confirm","Autoriser la traduction");translate.type="button";translate.onclick=async()=>{if(translate.disabled)return;translate.disabled=true;const result=await runTranslation();const status=el("p","",result.success?"Traduction terminée avec le moteur officiel d'AlgoConvertisseur.":"La traduction a échoué : "+result.error);card.append(status);if(result.success){const output=el("pre","action-output");output.textContent=result.code;card.append(output)}else translate.disabled=false};card.append(translate)};
    card.append(insert);
   }
   d.append(card);return;
