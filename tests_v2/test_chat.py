@@ -498,12 +498,12 @@ def test_extract_document_solution_action_without_closing_marker():
     payload = {
         "type": "create_document_solution",
         "filename": "verifier_majeur.txt",
-        "content": "Correction de l'exercice\\nAlgorithme VerifierMajeur",
-        "algorithm": "Algorithme VerifierMajeur\\nDébut\\nFin",
+        "content": "Correction de l'exercice\nAlgorithme VerifierMajeur",
+        "algorithm": "Algorithme VerifierMajeur\nDébut\nFin",
     }
     marker = "[[AC_ACTION]]" + json.dumps(payload, ensure_ascii=False)
     visible, proposal = _extract_action_proposal(
-        "Voici l'exercice corrigé.\\n\\n" + marker, None
+        "Voici l'exercice corrigé.\n\n" + marker, None
     )
     assert visible == "Voici l'exercice corrigé."
     assert proposal == payload
@@ -515,7 +515,7 @@ def test_malformed_action_marker_is_never_shown_to_user():
     from v2_backend.chat import _extract_action_proposal
 
     visible, proposal = _extract_action_proposal(
-        "Réponse utile.\\n[[AC_ACTION]]{ JSON incomplet", None
+        "Réponse utile.\n[[AC_ACTION]]{ JSON incomplet", None
     )
     assert visible == "Réponse utile."
     assert proposal is None
