@@ -268,11 +268,12 @@ def test_algorithm_photo_request_uses_official_converter(monkeypatch):
     )
 
     assert provider == "Gemini"
-    assert "Algorithme corrigé :" in answer
-    assert fence + "algo" in answer
-    assert "Traduction générée par notre moteur :" in answer
-    assert fence + "c" in answer
-    assert "#include" in answer
+    assert "remplacer le contenu de l'éditeur" in answer
+    assert "[[AC_ACTION]]" in answer
+    assert "Traduction générée par notre moteur" not in answer
+    clean, proposal = chat._extract_action_proposal(answer, "")
+    assert proposal == {"type": "replace_algorithm", "algorithm": algorithm}
+    assert "[[AC_ACTION]]" not in clean
 
 
 def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
