@@ -36,6 +36,7 @@ def test_admin_login_returns_to_admin_without_changing_default_site_login():
     login = (root / "interface/connexion.html").read_text(encoding="utf-8")
     admin = (root / "interface/admin.html").read_text(encoding="utf-8")
     assert 'get("next") === "/admin" ? "/admin" : "/"' in login
-    assert 'window.location.replace(returnTo)' in login
+    assert 'if (returnTo === "/admin") window.location.replace("/admin");' in login
+    assert 'else window.location.replace("/");' in login
+    assert '" /connexion?next=%2Fadmin"' not in admin
     assert '"/connexion?next=%2Fadmin"' in admin
-    assert 'window.location.replace("/")' not in login
