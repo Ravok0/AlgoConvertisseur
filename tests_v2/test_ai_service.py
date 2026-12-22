@@ -38,7 +38,7 @@ def test_provider_fallback_order_gemini_then_groq_then_openrouter(monkeypatch):
 
     assert answer == "Réponse Groq"
     assert provider == "Groq"
-    assert calls == [("Groq", "groq-test")]
+    assert calls == [("Gemini", "gemini-test"), ("Groq", "groq-test")]
 
 
 def test_all_configured_providers_are_attempted(monkeypatch):
@@ -71,7 +71,7 @@ def test_all_configured_providers_are_attempted(monkeypatch):
             )
         )
 
-    assert calls == ["Groq", "Gemini", "OpenRouter"]
+    assert calls == ["Gemini", "Groq", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
 
 
