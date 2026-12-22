@@ -151,7 +151,7 @@ def test_chat_refunds_credit_when_all_ai_providers_fail(tmp_path, monkeypatch):
         engine.dispose()
 
 
-def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
+def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):  # attachment guidance is appended
     import base64
 
     engine = create_engine(
@@ -195,7 +195,9 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
         )
         assert response.status_code == 200
         assert response.json()["provider"] == "Gemini"
-        assert received["message"] == "Explique cette photo."
+        assert received["message"].startswith("Explique cette photo.")
+        assert "INSTRUCTION PRIORITAIRE POUR LES FICHIERS JOINTS" in received["message"]
+        assert "TÂCHE SPÉCIALE" in received["message"]
         assert received["images"][0]["mime_type"] == "image/png"
     finally:
         app.dependency_overrides.clear()
@@ -236,3 +238,23 @@ def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
     assert _is_algorithm_photo_request("Corrige cet algorithme", image)
     assert not _is_algorithm_photo_request("Bonjour", image)
     assert not _is_algorithm_photo_request("Corrige cet algorithme", [])
+
+
+
+def test_uploaded_exercise_without_extra_instruction_gets_direct_task_guidance():
+    from v2_backend.chat import _attachment_intent_instruction
+
+    guidance = _attachment_intent_instruction(
+        [{"name": "Nouveau Document texte.txt", "text": "Ecrit un algoritim qui demande à utilise si majeur ou pas"}],
+        [],
+    )
+
+    assert "fais directement le travail demandé" in guidance
+    assert "Ne réponds pas par un résumé" in guidance
+    assert "Pose une seule question uniquement" in guidance
+
+
+def test_no_attachment_does_not_add_attachment_guidance():
+    from v2_backend.chat import _attachment_intent_instruction
+
+    assert _attachment_intent_instruction([], []) == ""
