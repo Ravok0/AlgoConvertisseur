@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from v2_backend.auth import get_current_user
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
+from v2_backend.models import AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 
 def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
@@ -268,5 +268,31 @@ def test_non_owner_cannot_access_user_examples(tmp_path, monkeypatch):
     try:
         response = client.get("/api/admin/examples")
         assert response.status_code == 403
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_list_real_server_errors(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add_all([
+                ErrorLog(method="POST", path="/api/chat", status_code=502, error_type="HTTPServerError", message="Le serveur a renvoyé une erreur HTTP."),
+                ErrorLog(method="GET", path="/health", status_code=503, error_type="HTTPServerError", message="Le serveur a renvoyé une erreur HTTP."),
+            ])
+            db.commit()
+        response = client.get("/api/admin/errors?limit=1")
+        assert response.status_code == 200
+        assert response.json()["total"] == 2
+        assert len(response.json()["errors"]) == 1
+        assert response.json()["errors"][0]["status_code"] in (502, 503)
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_access_server_errors(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        assert client.get("/api/admin/errors").status_code == 403
     finally:
         cleanup(engine)
