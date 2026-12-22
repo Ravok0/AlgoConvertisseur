@@ -11,7 +11,9 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Segoe UI",Arial,sans-serif;min-height:100vh;display:flex}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:default}
+button{cursor:pointer}
+/* Dans l’assistant, les boutons gardent toujours le curseur en forme de main. */
+#v-ai button,#aiMini button{cursor:pointer!important}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hidden{display:none!important}
