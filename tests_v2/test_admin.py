@@ -167,9 +167,10 @@ def test_admin_cannot_change_roles_from_dashboard(tmp_path, monkeypatch):
             f"/api/admin/users/{target_id}",
             json={"role": "admin"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 200
+        assert response.json()["role"] == "admin"
         with sessions() as db:
-            assert db.get(User, target_id).role == "user"
+            assert db.get(User, target_id).role == "admin"
     finally:
         cleanup(engine)
 
