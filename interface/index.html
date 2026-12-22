@@ -11,7 +11,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Segoe UI",Arial,sans-serif;min-height:100vh;display:flex}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
+button{cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hidden{display:none!important}
@@ -239,7 +239,7 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 #v-ex .card strong,#v-learn .card strong,#v-help .card strong{font-size:18px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
 #v-ex .tag,#v-learn .tag{background:none;padding:0;border-radius:0;font:700 11px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#2457ad}
 #v-ex .card .mut{color:var(--muted);font-size:14px;margin:0}
-.card pre.cc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--ink);font:13px/1.6 ui-monospace,Consolas,monospace;max-height:172px;overflow:hidden;position:relative;margin:0;white-space:pre}
+.card pre.cc{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--ink);font:13px/1.6 ui-monospace,Consolas,monospace;max-height:220px;max-width:100%;overflow:auto;position:relative;margin:0;white-space:pre;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.card pre.cc::-webkit-scrollbar{width:7px;height:7px}.card pre.cc::-webkit-scrollbar-track{background:transparent}.card pre.cc::-webkit-scrollbar-thumb{background:#a6afbd;border-radius:8px}.card pre.cc::-webkit-scrollbar-thumb:hover{background:#7e8998}
 .card pre.cc i{font-style:normal}
 #v-ex .card .btn{align-self:flex-start;margin-top:2px}
 .srow2{display:flex;align-items:center;gap:10px}
@@ -833,7 +833,7 @@ const ICO={Bases:"code",Conditions:"branch",Boucles:"repeat","Mes exemples":"edi
 function useEx(s){al.value=s.c;paint("al",s.c);setOut("");status("");drawer(false);go("trad")}
 function card(s,i,custom){const c=el("div","card");c.style.setProperty("--n",i);const top=el("div","ctop2"),ic=el("span","cico");ic.innerHTML='<svg class="i"><use href="#i-'+(ICO[s.l]||"code")+'"/></svg>';top.append(ic,el("span","tag",s.l));
  if(custom){const d=el("button","cdel");d.type="button";d.setAttribute("aria-label","Supprimer « "+s.t+" »");d.innerHTML='<svg class="i"><use href="#i-trash"/></svg>';d.onclick=()=>{CUSTOM=CUSTOM.filter(x=>x!==s);saveC();cards()};top.append(d)}
- const b=el("button","btn blue","Utiliser cet exemple");b.onclick=()=>useEx(s);const p=el("pre","cc");p.innerHTML=hl(s.c);c.append(top,el("strong","",s.t),el("span","mut",s.d||""),p,b);return c}
+ const b=el("button","btn blue","Utiliser cet exemple");b.onclick=()=>useEx(s);const p=el("pre","cc");p.tabIndex=0;p.setAttribute("aria-label","Code complet de l’exemple "+s.t);p.innerHTML=hl(s.c);c.append(top,el("strong","",s.t),el("span","mut",s.d||""),p,b);return c}
 let showH=false,showM=false;
 function renderMine(){const m=$("mine");m.replaceChildren();if(!CUSTOM.length){m.append(el("p","mut","Aucun pour l’instant."));return}
  (showM?CUSTOM:CUSTOM.slice(0,3)).forEach(s=>{const b=el("button","arow");b.innerHTML='<svg class="i"><use href="#i-folder"/></svg>';b.append(el("span","at",s.t));b.onclick=()=>useEx(s);m.append(b)});
