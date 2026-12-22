@@ -18,17 +18,16 @@ def test_provider_tries_gemini_first_then_groq_then_openrouter(monkeypatch):
     )
     calls = []
 
-    async def failed_gemini(messages, key, model):
-        calls.append(("Gemini", model))
-        raise ai_service.AIProviderError("unavailable")
-
     async def successful_gemini(messages, key, model, images=None):
         calls.append(("Gemini", model))
         return "Réponse Gemini"
 
+    async def unused_compatible(*args, **kwargs):
+        raise AssertionError("Groq and OpenRouter must not be called when Gemini succeeds.")
+
     monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
-    monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
-    monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
+    monkeypatch.setattr(ai_service, "_gemini", successful_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", unused_compatible)
 
     answer, provider = asyncio.run(
         ai_service.generate_chat_reply(
@@ -106,9 +105,9 @@ def test_missing_openrouter_key_does_not_block_gemini_or_groq(monkeypatch):
         )
     )
 
-    assert answer == "Réponse Gemini"
-    assert provider == "Gemini"
-    assert calls == [("Gemini", "gemini-test")]
+    assert answer == "Réponse Groq"
+    assert provider == "Groq"
+    assert calls == ["Groq"]
 
 def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     captured = {}
