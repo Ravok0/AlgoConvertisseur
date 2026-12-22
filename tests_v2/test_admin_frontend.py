@@ -42,3 +42,14 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'if(adminLoginReturn){window.location.replace("/admin");return}' in site
     assert 'user&&user.emailVerified&&adminLoginReturn' in site
     assert 'location.href="/connexion?next=%2Fadmin"' not in admin
+
+
+def test_admin_and_homepage_use_the_same_firebase_project_config():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    admin = (root / "interface/admin.html").read_text(encoding="utf-8")
+    site_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', site)
+    admin_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', admin)
+    assert site_key, "Firebase API key is missing from the homepage."
+    assert admin_key, "Firebase API key is missing from the admin page."
+    assert admin_key.group(1) == site_key.group(1), "Admin and homepage must use the same Firebase project."
