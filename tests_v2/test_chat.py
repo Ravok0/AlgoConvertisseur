@@ -428,7 +428,7 @@ def test_extract_document_solution_action_is_validated_and_cleaned():
         "algorithm": "Algorithme Majorite\\nDébut\\nFin",
     }
     marker = "[[AC_ACTION]]" + json.dumps(payload, ensure_ascii=False) + "[[/AC_ACTION]]"
-    clean, proposal = _extract_action_proposal("Voici la correction.\\n" + marker, "")
+    clean, proposal = _extract_action_proposal("Voici la correction.\n" + marker, "")
     assert clean == "Voici la correction."
     assert proposal == payload
 
