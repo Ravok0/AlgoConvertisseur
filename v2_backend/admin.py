@@ -401,3 +401,36 @@ def list_errors(
             "message": row.message, "created_at": row.created_at.isoformat(),
         } for row in rows],
     }
+
+
+@router.get("/assistant")
+@limiter.limit("30/minute")
+def assistant_status(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Return safe AI configuration and aggregate provider usage for the owner."""
+    from datetime import datetime, timedelta, timezone
+    from .config import get_settings
+
+    settings = get_settings()
+    providers = [
+        {"name": "Gemini", "configured": bool(settings.gemini_api_key), "model": settings.gemini_model, "order": 1, "supports_images": True},
+        {"name": "Groq", "configured": bool(settings.groq_api_key), "model": settings.groq_model, "order": 2, "supports_images": False},
+        {"name": "OpenRouter", "configured": bool(settings.openrouter_api_key), "model": settings.openrouter_model, "order": 3, "supports_images": False},
+    ]
+    since = datetime.now(timezone.utc) - timedelta(days=7)
+    rows = db.execute(
+        select(AuditEvent.target_id, func.count(AuditEvent.id))
+        .where(AuditEvent.event_type == "ai_provider_used", AuditEvent.created_at >= since)
+        .group_by(AuditEvent.target_id)
+    ).all()
+    usage = {name: int(count) for name, count in rows if name}
+    return {
+        "providers": providers,
+        "fallback_order": ["Gemini", "Groq", "OpenRouter"],
+        "usage_7d": [{"provider": item["name"], "requests": usage.get(item["name"], 0)} for item in providers],
+        "total_requests_7d": sum(usage.values()),
+        "tracking_note": "Les statistiques commencent à être collectées à partir de l’activation de cette version. Aucun contenu de conversation n’est conservé dans ces statistiques.",
+    }
