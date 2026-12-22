@@ -488,3 +488,34 @@ def test_document_exercise_prompt_is_added_for_attached_text_file(tmp_path, monk
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+
+def test_extract_document_solution_action_without_closing_marker():
+    import json
+    from v2_backend.chat import _extract_action_proposal
+
+    payload = {
+        "type": "create_document_solution",
+        "filename": "verifier_majeur.txt",
+        "content": "Correction de l'exercice\nAlgorithme VerifierMajeur",
+        "algorithm": "Algorithme VerifierMajeur\nDébut\nFin",
+    }
+    marker = "[[AC_ACTION]]" + json.dumps(payload, ensure_ascii=False)
+    visible, proposal = _extract_action_proposal(
+        "Voici l'exercice corrigé.\n\n" + marker, None
+    )
+    assert visible == "Voici l'exercice corrigé."
+    assert proposal == payload
+    assert "[[AC_ACTION]]" not in visible
+    assert '"type": "create_document_solution"' not in visible
+
+
+def test_malformed_action_marker_is_never_shown_to_user():
+    from v2_backend.chat import _extract_action_proposal
+
+    visible, proposal = _extract_action_proposal(
+        "Réponse utile.\n[[AC_ACTION]]{ JSON incomplet", None
+    )
+    assert visible == "Réponse utile."
+    assert proposal is None
