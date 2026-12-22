@@ -559,6 +559,8 @@ def assistant_status(
     usage = {name: int(count) for name, count in rows if name}
     today = datetime.now(timezone.utc).date().isoformat()
     questions_today = db.scalar(select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)) or 0
+    users_today = db.scalar(select(func.count(DailyUsage.id)).where(DailyUsage.usage_date == today, DailyUsage.credits_used > 0)) or 0
+    average_credits_per_user_today = round(max(0, int(questions_today)) / users_today, 2) if users_today else 0
     top_rows = db.execute(
         select(User.id, User.email, User.display_name, DailyUsage.credits_used)
         .join(DailyUsage, DailyUsage.user_id == User.id)
@@ -571,6 +573,8 @@ def assistant_status(
         "usage_7d": [{"provider": item["name"], "requests": usage.get(item["name"], 0)} for item in providers],
         "total_requests_7d": sum(usage.values()),
         "questions_today": max(0, int(questions_today)),
+        "users_today": users_today,
+        "average_credits_per_user_today": average_credits_per_user_today,
         "daily_credit_limit": get_daily_credit_limit(db),
         "top_users_today": [{"id": row.id, "email": row.email, "display_name": row.display_name,
                             "credits_used": max(0, int(row.credits_used or 0))} for row in top_rows],
@@ -593,7 +597,8 @@ def user_detail(request: Request, user_id: int, admin: User = Depends(require_ad
                        .order_by(DailyUsage.usage_date.desc()).limit(30)).all()
     return {
         "user": {"id": target.id, "email": target.email, "display_name": target.display_name,
-                 "role": target.role, "is_active": target.is_active,
+                 "role": target.role, "is_owner": target.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "is_active": target.is_active,
                  "email_verified": target.email_verified_at is not None,
                  "created_at": target.created_at.isoformat(),
                  "last_seen_at": target.last_seen_at.isoformat() if target.last_seen_at else None,
