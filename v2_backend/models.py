@@ -73,6 +73,14 @@ class DailyUsage(Base):
     credits_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class AppSetting(Base):
+    """Persistent application-wide settings editable only by the owner admin."""
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(String(500), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
