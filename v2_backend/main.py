@@ -258,19 +258,26 @@ async def translate(request: Request, db: Session = Depends(get_db)):
             if not requester_is_owner:
                 return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance."}, status_code=503)
         generated_code = generate_c(algorithm)
+        tracked_user = None
         if request.headers.get("authorization"):
             try:
                 claims = _claims_from_request(request, require_verified=True)
                 tracked_user = db.scalar(select(User).where(User.firebase_uid == str(claims.get("uid", ""))))
-                if tracked_user is not None and tracked_user.is_active:
-                    from datetime import datetime, timezone
-                    tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
-                    tracked_user.last_seen_at = datetime.now(timezone.utc)
-                    db.add(AuditEvent(actor_user_id=tracked_user.id, event_type="translation_completed",
-                                      target_type="user", target_id=str(tracked_user.id), details="{}"))
-                    db.commit()
             except Exception:
                 db.rollback()
+                tracked_user = None
+        from datetime import datetime, timezone
+        if tracked_user is not None and tracked_user.is_active:
+            tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
+            tracked_user.last_seen_at = datetime.now(timezone.utc)
+        db.add(AuditEvent(
+            actor_user_id=tracked_user.id if tracked_user is not None else None,
+            event_type="translation_completed",
+            target_type="user" if tracked_user is not None else "anonymous",
+            target_id=str(tracked_user.id) if tracked_user is not None else None,
+            details="{}",
+        ))
+        db.commit()
         return {"success": True, "code": generated_code}
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JSONResponse({"error": "La requête reçue est invalide."}, status_code=400)

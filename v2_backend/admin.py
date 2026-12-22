@@ -1,5 +1,6 @@
 """Administrative API for the AlgoConvertisseur owner dashboard."""
 import json
+import html
 import platform
 import json
 import time
@@ -111,7 +112,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     total_examples = db.scalar(select(func.count(UserExample.id))) or 0
     online_users = db.scalar(select(func.count(User.id)).where(User.last_seen_at >= now - timedelta(minutes=5))) or 0
     banned_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0
-    total_translations = db.scalar(select(func.coalesce(func.sum(User.translation_count), 0))) or 0
+    total_translations = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")) or 0
     usage_rows = db.execute(
         select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
         .where(DailyUsage.usage_date >= since)
@@ -129,7 +130,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     ).all()
     daily_translations = [{"date": str(day), "translations": int(count or 0)} for day, count in translation_rows]
     recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
-    recent_events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(12)).all()
+    recent_events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).limit(12)).all()
     credits_used_today = db.scalar(
         select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)
     ) or 0
@@ -368,8 +369,8 @@ def list_events(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    total = db.scalar(select(func.count(AuditEvent.id))) or 0
-    events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)).all()
+    total = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type != "translation_completed")) or 0
+    events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)).all()
     return {
         "total": total, "offset": offset, "limit": limit,
         "events": [{
