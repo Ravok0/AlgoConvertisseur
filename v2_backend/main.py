@@ -28,7 +28,7 @@ from .limits import limiter
 from .email_service import send_auth_email
 from .auth import _claims_from_request
 from .database import get_db, SessionLocal
-from .models import AppSetting, AuditEvent, ErrorLog, FeedbackMessage, User
+from .models import AppSetting, AuditEvent, ErrorLog, FeedbackMessage, User, UserExample
 
 settings = get_settings()
 app = FastAPI(
@@ -377,6 +377,23 @@ def submit_feedback(request: Request, payload: FeedbackPayload, db: Session = De
         "message": "Ton message a bien été enregistré." if not email_sent else "Ton message a bien été envoyé.",
         "email_sent": email_sent,
     }
+
+@app.get("/api/public-examples")
+def public_examples(db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(UserExample, User).outerjoin(User, UserExample.user_id == User.id)
+        .where(UserExample.is_public.is_(True))
+        .order_by(UserExample.updated_at.desc(), UserExample.id.desc())
+        .limit(50)
+    ).all()
+    return {"examples": [{
+        "id": example.id,
+        "title": example.title,
+        "algorithm": example.algorithm,
+        "author": owner.display_name if owner else None,
+        "created_at": example.created_at.isoformat(),
+    } for example, owner in rows]}
+
 
 @app.get("/api/site-config")
 def public_site_config(db: Session = Depends(get_db)):
