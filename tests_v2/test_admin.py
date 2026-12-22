@@ -662,3 +662,75 @@ def test_admin_user_detail_returns_activity(tmp_path, monkeypatch):
         cleanup(engine)
 
 # Admin dashboard regression coverage is kept with the backend tests.
+
+
+def test_public_examples_endpoint_returns_only_published_examples(tmp_path, monkeypatch):
+    from v2_backend.database import get_db
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'public_examples.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        with testing_session() as db:
+            author = User(email="public-author@example.com", role="user", is_active=True)
+            db.add(author)
+            db.flush()
+            db.add_all([
+                UserExample(user_id=author.id, title="Visible", algorithm="Ecrire(1)", is_public=True),
+                UserExample(user_id=author.id, title="Privé", algorithm="Ecrire(2)", is_public=False),
+            ])
+            db.commit()
+        response = TestClient(app).get("/api/public-examples")
+        assert response.status_code == 200
+        assert [item["title"] for item in response.json()["examples"]] == ["Visible"]
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_admin_can_disable_assistant_for_users(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="assistant_enabled", value="false"))
+            db.commit()
+        response = client.post("/api/chat", json={
+            "messages": [{"role": "user", "content": "Bonjour"}]
+        })
+        assert response.status_code == 503
+        assert "désactivé" in response.json()["detail"]
+    finally:
+        cleanup(engine)
+
+
+def test_public_site_config_exposes_only_non_secret_controls(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add_all([
+                AppSetting(key="announcement", value="Bienvenue !"),
+                AppSetting(key="maintenance_mode", value="true"),
+                AppSetting(key="registrations_enabled", value="false"),
+            ])
+            db.commit()
+        response = client.get("/api/site-config")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["announcement"] == "Bienvenue !"
+        assert data["maintenance_mode"] is True
+        assert data["registrations_enabled"] is False
+        assert "api_key" not in data and "secret" not in data
+    finally:
+        cleanup(engine)
