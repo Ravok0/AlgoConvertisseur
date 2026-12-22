@@ -817,7 +817,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.conta
 // historique des discussions
 function recU(t,files=[]){const title=(t||"").replace(/\s+/g," ").trim().slice(0,40)||(files.length?files.join(", ").slice(0,40):"Nouvelle discussion");if(!cur){cur={t:title,m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}else if(!cur.m.length)cur.t=title;cur.m.push({c:"u",t,files});saveCh();renderHist()}
 function recA(t,action_proposal=null){if(cur&&t){cur.m.push({c:"a",t,action_proposal});saveCh()}}
-function renderActionProposal(d,proposal){
+function renderActionProposal(d,proposal,item){
  if(!proposal)return;
  const card=el("div","action-proposal");
  const replace=proposal.type==="replace_algorithm";
@@ -828,11 +828,14 @@ function renderActionProposal(d,proposal){
  button.onclick=async()=>{
   if(button.disabled)return;
   button.disabled=true;
+  if(item){item.action_proposal=null;saveCh()}
   if(replace){
    const editor=$("al");if(!editor){button.disabled=false;return}
    editor.value=proposal.algorithm;paint("al",editor.value);go("trad");
    card.replaceChildren(el("p","","Le contenu de l'éditeur a été remplacé comme tu l'as autorisé."));
   }else{
+   const editor=$("al");
+   if(!editor||editor.value!==proposal.algorithm_snapshot){card.replaceChildren(el("p","","L’algorithme a changé depuis cette proposition. Demande-moi de le vérifier à nouveau avant de lancer la traduction."));return}
    go("trad");const result=await runTranslation();
    card.replaceChildren(el("p","",result.success?"Traduction terminée par le moteur officiel.":"La traduction a échoué : "+result.error));
    if(result.success){const output=el("pre","action-output");output.textContent=result.code;d.insertBefore(output,d.querySelector(".macts"))}
@@ -840,7 +843,7 @@ function renderActionProposal(d,proposal){
  };
  card.append(button);d.append(card);
 }
-function repaintChats(){$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c);if(item.c==="a"){renderReply(d,item.t);renderActionProposal(d,item.action_proposal);addActs(d,item)}else{if(item.t)d.textContent=item.t;if(Array.isArray(item.files)&&item.files.length){const f=el("div","attached-names");f.textContent=item.files.join(" · ");d.append(f)}}host.append(d)});host.scrollTop=host.scrollHeight});syncAi()}
+function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c);if(item.c==="a"){renderReply(d,item.t);renderActionProposal(d,item.action_proposal,item);addActs(d,item)}else{if(item.t)d.textContent=item.t;if(Array.isArray(item.files)&&item.files.length){const f=el("div","attached-names");f.textContent=item.files.join(" · ");d.append(f)}}host.append(d)});host.scrollTop=host.scrollHeight});syncAi()}
 function moreRow(host,n,flag,set){const b=el("button","arow more");b.type="button";b.append(el("span","at",flag?"Afficher moins":"Afficher plus ("+n+")"));b.onclick=()=>set(!flag);host.append(b)}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
@@ -932,7 +935,7 @@ function composer(host,msgs,full){
    if(!history.length||history[history.length-1].role!=="user")history.push({role:"user",content:question});
    const algorithm=$("al")?$("al").value.slice(0,12000):"";
    const result=await window.__algoAuth.sendChat({messages:history,attachments,algorithm:algorithm||null},activeRequest.signal);
-   const answer=result.answer||"Je n’ai pas reçu de réponse exploitable.";recA(answer,result.action_proposal||null);repaintChats();[msgs,$("mmsgs")].forEach(host=>{const replies=host.querySelectorAll(".m.a");const latest=replies[replies.length-1];if(latest)animateReply(latest)});
+   const answer=result.answer||"Je n’ai pas reçu de réponse exploitable.";recA(answer,result.action_proposal?{...result.action_proposal,algorithm_snapshot:algorithm}:null);repaintChats();[msgs,$("mmsgs")].forEach(host=>{const replies=host.querySelectorAll(".m.a");const latest=replies[replies.length-1];if(latest)animateReply(latest)});
    window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit);
   }catch(error){
    if(error?.name==="AbortError"){const stopped="Réponse arrêtée.";recA(stopped);repaintChats()}else{const errorText=error&&error.message?error.message:"Une erreur est survenue. Réessaie.";recA(errorText);repaintChats()}
