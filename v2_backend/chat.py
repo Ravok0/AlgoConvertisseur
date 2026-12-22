@@ -1,5 +1,6 @@
 """Authenticated chatbot endpoint and atomic daily-credit accounting."""
 from datetime import datetime, timezone
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
@@ -133,7 +134,7 @@ def give_ten_credits(
             event_type="admin_bonus_credits_granted",
             target_type="user",
             target_id=str(user.id),
-            details='{"credits":10,"command":"/give10credi","scope":"utc_day"}',
+            details=json.dumps({"credits": daily_limit, "command": "/give10credi", "scope": "utc_day"}),
         ))
         db.commit()
     except Exception:
@@ -142,7 +143,7 @@ def give_ten_credits(
 
     return {
         "ok": True,
-        "message": "10 crédits bonus ont été ajoutés à ton compte pour aujourd’hui.",
+        "message": f"{daily_limit} crédits bonus ont été ajoutés à ton compte pour aujourd’hui.",
         "credits_remaining": max(0, daily_limit - credits_used),
         "daily_credit_limit": daily_limit,
     }
