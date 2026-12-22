@@ -244,6 +244,15 @@ def _extract_action_proposal(answer: str, current_algorithm: str | None) -> tupl
     elif isinstance(raw, dict) and raw.get("type") == "translate":
         if isinstance(current_algorithm, str) and current_algorithm.strip():
             proposal = {"type": "translate"}
+    elif isinstance(raw, dict) and raw.get("type") == "create_document_solution":
+        filename = raw.get("filename")
+        content = raw.get("content")
+        algorithm = raw.get("algorithm")
+        if (isinstance(filename, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,60}\.txt", filename)
+                and isinstance(content, str) and content.strip() and len(content) <= 20000
+                and (algorithm is None or (isinstance(algorithm, str) and len(algorithm) <= 12000))):
+            proposal = {"type": "create_document_solution", "filename": filename,
+                        "content": content.strip(), "algorithm": algorithm.strip() if algorithm else None}
     clean = re.sub(pattern, "", answer, flags=re.DOTALL).strip()
     return clean, proposal
 
@@ -321,6 +330,23 @@ async def chat(
             "L'utilisateur a joint un ou plusieurs fichiers sans ajouter de texte. "
             "Analyse leur contenu et explique les éléments importants de façon pédagogique. "
             "Ne prétends pas connaître une consigne que l'utilisateur n'a pas donnée."
+        )
+    question_lower = messages[-1]["content"].lower()
+    exercise_cues = ("corrige", "corriger", "correction", "résous", "resous", "résoudre",
+                     "exercice", "exo", "solution", "fais l'exercice", "faire l'exercice")
+    document_exercise = bool(documents) and any(cue in question_lower for cue in exercise_cues)
+    if document_exercise:
+        messages[-1]["content"] += (
+            "\n\nTÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT : le texte extrait du fichier "
+            "est l'énoncé à traiter, pas un document à simplement résumer. Résous réellement "
+            "l'exercice demandé, en français clair. Donne directement la correction complète, "
+            "sans long rapport ni analyse de ton processus. Si l'énoncé demande un algorithme, "
+            "fournis un algorithme complet en bloc ```algo```. Termine la réponse par un marqueur "
+            "[[AC_ACTION]] contenant un JSON valide de type create_document_solution avec les "
+            "champs filename (nom simple terminé par .txt), content (contenu complet du fichier "
+            "corrigé, en texte UTF-8) et algorithm (algorithme seul, ou null si aucun algorithme "
+            "n'est demandé), puis [[/AC_ACTION]]. Le client proposera le téléchargement et "
+            "l'insertion dans l'éditeur avec des boutons distincts ; n'effectue aucune action toi-même."
         )
     if editor_context:
         messages[-1]["content"] += (

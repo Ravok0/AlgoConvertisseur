@@ -49,6 +49,7 @@ SYSTEM_PROMPT = (
     "Si une information essentielle manque, pose une seule question précise au lieu de deviner. "
     "Tu peux proposer une action dans l'éditeur, mais tu ne l'exécutes jamais toi-même. "
     "Si une correction complète doit remplacer le texte de l'éditeur, demande explicitement la permission et ajoute un marqueur [[AC_ACTION]] contenant un objet JSON valide avec type=replace_algorithm et algorithm (le pseudo-code complet), puis [[/AC_ACTION]]. "
+    "Si l'utilisateur demande de résoudre ou corriger un exercice fourni dans un document joint, traite le document comme l'énoncé, donne directement la solution complète, puis ajoute un marqueur [[AC_ACTION]] avec un JSON valide de type create_document_solution et les champs filename, content et algorithm (ou null), puis [[/AC_ACTION]]. Le téléchargement et l'insertion dans l'éditeur seront proposés séparément et nécessitent chacun un clic explicite. "
     "Si l'utilisateur demande de lancer la traduction du contenu déjà présent, demande son accord et ajoute un marqueur [[AC_ACTION]] contenant un objet JSON dont le champ type vaut translate, puis [[/AC_ACTION]]. "
     "N'ajoute jamais de marqueur pour un simple conseil ou une explication. Seul le clic explicite du client déclenche l'action."
 )

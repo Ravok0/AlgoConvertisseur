@@ -415,3 +415,75 @@ def test_action_proposal_requires_valid_explicitly_supported_action():
     invalid = '[[AC_ACTION]]{"type":"delete_account"}[[/AC_ACTION]]'
     _, rejected = _extract_action_proposal(invalid, "Algorithme Test")
     assert rejected is None
+
+
+def test_extract_document_solution_action_is_validated_and_cleaned():
+    import json
+    from v2_backend.chat import _extract_action_proposal
+
+    payload = {
+        "type": "create_document_solution",
+        "filename": "exercice-corrige.txt",
+        "content": "Algorithme Majorite\\nDébut\\nFin",
+        "algorithm": "Algorithme Majorite\\nDébut\\nFin",
+    }
+    marker = "[[AC_ACTION]]" + json.dumps(payload, ensure_ascii=False) + "[[/AC_ACTION]]"
+    clean, proposal = _extract_action_proposal("Voici la correction.\n" + marker, "")
+    assert clean == "Voici la correction."
+    assert proposal == payload
+
+    payload["filename"] = "../private.txt"
+    marker = "[[AC_ACTION]]" + json.dumps(payload) + "[[/AC_ACTION]]"
+    clean, proposal = _extract_action_proposal(marker, "")
+    assert clean == ""
+    assert proposal is None
+
+
+def test_document_exercise_prompt_is_added_for_attached_text_file(tmp_path, monkeypatch):
+    import base64
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-exercise-document.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="exercise@example.com", role="user", is_active=True
+    )
+    received = {}
+
+    async def fake_reply(messages):
+        received["content"] = messages[-1]["content"]
+        return "Solution prête.", "Gemini"
+
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
+    document = base64.b64encode(
+        "Écris un algorithme qui demande l'âge et affiche majeur ou mineur.".encode()
+    ).decode()
+    try:
+        response = TestClient(app, client=("document-exercise-test", 50011)).post(
+            "/api/chat",
+            json={
+                "messages": [{"role": "user", "content": "Corrige l'exercice de ce document."}],
+                "attachments": [{
+                    "name": "exo.txt",
+                    "mime_type": "text/plain",
+                    "data": document,
+                }],
+            },
+        )
+        assert response.status_code == 200
+        assert "TÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT" in received["content"]
+        assert "create_document_solution" in received["content"]
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
