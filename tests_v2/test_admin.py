@@ -324,3 +324,29 @@ def test_non_owner_cannot_view_ai_provider_status(tmp_path, monkeypatch):
         assert client.get("/api/admin/assistant").status_code == 403
     finally:
         cleanup(engine)
+
+
+def test_admin_can_view_live_server_diagnostics_without_secrets(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        response = client.get("/api/admin/server")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["service"] == "AlgoConvertisseur API"
+        assert data["status"] == "online"
+        assert data["database"]["status"] == "online"
+        assert data["database"]["engine"] == "sqlite"
+        assert data["uptime_seconds"] >= 0
+        assert "database_url" not in data
+        assert "api_key" not in data
+        assert "secret" not in data
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_view_server_diagnostics(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        assert client.get("/api/admin/server").status_code == 403
+    finally:
+        cleanup(engine)
