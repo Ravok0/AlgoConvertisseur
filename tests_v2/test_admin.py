@@ -531,3 +531,131 @@ def test_admin_user_detail_includes_usage_and_sanctions(tmp_path, monkeypatch):
         assert len(response.json()["sanctions"]) == 1
     finally:
         cleanup(engine)
+
+
+def test_admin_can_update_persistent_site_settings(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        response = client.put("/api/admin/settings", json={
+            "daily_credit_limit": 18, "registrations_enabled": False,
+            "assistant_enabled": False, "maintenance_mode": True,
+            "announcement": "Maintenance dimanche",
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["daily_credit_limit"] == 18
+        assert data["registrations_enabled"] is False
+        assert data["assistant_enabled"] is False
+        assert data["maintenance_mode"] is True
+        assert data["announcement"] == "Maintenance dimanche"
+        with sessions() as db:
+            assert db.get(AppSetting, "registrations_enabled").value == "false"
+            assert db.get(AppSetting, "announcement").value == "Maintenance dimanche"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_ban_temporarily_and_unban_user(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="banned@example.com", role="user", is_active=True)
+            db.add(target); db.commit(); target_id = target.id
+        banned = client.post(f"/api/admin/users/{target_id}/ban",
+                             json={"reason": "Spam répété", "duration_days": 7})
+        assert banned.status_code == 200
+        assert banned.json()["is_active"] is False
+        assert banned.json()["ban_reason"] == "Spam répété"
+        assert banned.json()["banned_until"] is not None
+        unbanned = client.post(f"/api/admin/users/{target_id}/unban")
+        assert unbanned.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.is_active is True and target.ban_reason is None and target.banned_until is None
+    finally:
+        cleanup(engine)
+
+
+def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatch):
+    client, sessions, engine, owner = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="moderator@example.com", role="user", is_active=True)
+            db.add(target); db.commit(); target_id = target.id
+        granted = client.patch(f"/api/admin/users/{target_id}", json={"role": "admin"})
+        assert granted.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.role == "admin"
+            assert "moderator@example.com" in db.get(AppSetting, "admin_emails").value
+        app.dependency_overrides[get_current_user] = lambda: target
+        assert client.get("/api/admin/overview").status_code == 200
+        app.dependency_overrides[get_current_user] = lambda: owner
+        assert client.patch(f"/api/admin/users/{target_id}", json={"role": "user"}).status_code == 200
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_publish_and_delete_example(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            author = User(email="author@example.com", role="user", is_active=True)
+            db.add(author); db.flush()
+            example = UserExample(user_id=author.id, title="Somme", algorithm="Ecrire(1+1)")
+            db.add(example); db.commit(); example_id = example.id
+        published = client.patch(f"/api/admin/examples/{example_id}", json={"is_public": True})
+        assert published.status_code == 200 and published.json()["is_public"] is True
+        assert client.delete(f"/api/admin/examples/{example_id}").status_code == 200
+        with sessions() as db:
+            assert db.get(UserExample, example_id) is None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_resolve_error(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            error = ErrorLog(method="POST", path="/api/translate", status_code=500,
+                             error_type="RuntimeError", message="Erreur contrôlée")
+            db.add(error); db.commit(); error_id = error.id
+        response = client.patch(f"/api/admin/errors/{error_id}", json={"resolved": True})
+        assert response.status_code == 200 and response.json()["resolved"] is True
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_reply_to_feedback(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    sent = []
+    monkeypatch.setattr("v2_backend.admin.send_auth_email",
+                        lambda recipient, subject, text_body, html_body: sent.append(recipient))
+    try:
+        with sessions() as db:
+            item = FeedbackMessage(reason="bug", subject="Problème", message="Le bouton ne répond pas.",
+                                   email="learner@example.com")
+            db.add(item); db.commit(); message_id = item.id
+        response = client.post(f"/api/admin/messages/{message_id}/reply",
+                               json={"reply": "Merci, le problème est corrigé."})
+        assert response.status_code == 200 and response.json()["status"] == "resolved"
+        assert sent == ["learner@example.com"]
+        with sessions() as db:
+            item = db.get(FeedbackMessage, message_id)
+            assert item.admin_reply == "Merci, le problème est corrigé." and item.replied_at is not None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_user_detail_returns_activity(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="detail@example.com", role="user", is_active=True,
+                          translation_count=12, last_seen_at=datetime.now(timezone.utc))
+            db.add(target); db.commit(); target_id = target.id
+        response = client.get(f"/api/admin/users/{target_id}")
+        assert response.status_code == 200
+        assert response.json()["user"]["translation_count"] == 12
+    finally:
+        cleanup(engine)
