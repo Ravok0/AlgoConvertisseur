@@ -14,6 +14,15 @@ button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 /* Dans l’assistant, les boutons gardent toujours le curseur en forme de main. */
 #v-ai button,#aiMini button{cursor:pointer!important}
+.action-menu-wrap{position:relative;display:inline-flex;max-width:100%}
+.action-menu-trigger{display:inline-flex;align-items:center;gap:12px}
+.action-menu-trigger .i{width:18px;height:18px}
+.action-menu{position:absolute;z-index:25;top:calc(100% + 7px);left:0;min-width:250px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(20,30,50,.16);display:flex;flex-direction:column;gap:3px}
+.action-menu-item{width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:9px;background:transparent;color:var(--ink);display:flex;align-items:center;gap:10px;text-align:left;font:500 14px Inter,system-ui,Arial,sans-serif}
+.action-menu-item:hover:not(:disabled){background:var(--panel)}
+.action-menu-item:disabled{opacity:.5;cursor:default}
+.action-menu-item .i{width:18px;height:18px;color:var(--blue)}
+.action-error{color:var(--bad);font-size:14px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hidden{display:none!important}
@@ -811,7 +820,7 @@ function syncAssistantTranslation(algorithm,code,fromAssistant){
 }
 $("go").onclick=runTranslation;
 $("clear").onclick=()=>{al.value="";paint("al","");setOut("");status("")};
-$("copy").onclick=async()=>{if(!outText)return;try{await navigator.clipboard.writeText(outText);$("copy").classList.add("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-check");$("copyTxt").textContent="Copié";setTimeout(()=>{$("copy").classList.remove("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-copy");$("copyTxt").textContent="Copier"},1600)}catch(e){status("Copie impossible : sélectionne le code.","bad")}};
+$("copy").onclick=()=>{if(!outText)return;copyText(outText,$("copy"),$("copyTxt"))}try{await navigator.clipboard.writeText(outText);$("copy").classList.add("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-check");$("copyTxt").textContent="Copié";setTimeout(()=>{$("copy").classList.remove("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-copy");$("copyTxt").textContent="Copier"},1600)}catch(e){status("Copie impossible : sélectionne le code.","bad")}};
 $("file").onchange=e=>{const f=e.target.files[0];if(!f||f.size>100000)return status("Fichier trop gros.","bad");const r=new FileReader();r.onload=()=>{al.value=r.result;paint("al",al.value)};r.readAsText(f)};
 // exemples
 const SAMPLES=[
@@ -877,7 +886,7 @@ function renderActionProposal(d,proposal,item){
   head.append(name,copy);block.append(head,pre);card.append(block);
  };
  if(proposal.type==="create_document_solution"){
-  card.append(el("p","","La correction de ton document est prête. Tu peux récupérer le nouveau fichier ou autoriser séparément son insertion dans le traducteur."));
+  card.append(el("p","","La correction de ton document est prête. Tu peux récupérer le nouveau fichier ou choisir comment l’utiliser dans le traducteur."));
   const download=el("button","action-confirm",proposal.downloaded?"Fichier téléchargé":"Télécharger le .txt corrigé");
   download.type="button";download.disabled=!!proposal.downloaded;
   download.onclick=()=>{
@@ -892,50 +901,52 @@ function renderActionProposal(d,proposal,item){
   };
   card.append(download);
   if(proposal.algorithm){
-   const insert=el("button","action-confirm",proposal.inserted?"Algorithme inséré":proposal.inserting?"Insertion en cours…":"Autoriser l’insertion dans l’éditeur");
-   insert.type="button";insert.disabled=!!(proposal.inserted||proposal.inserting);
-   insert.onclick=()=>{
-    if(proposal.inserted||proposal.inserting)return;
-    const editor=$("al");if(!editor)return;
-    proposal.inserting=true;persist();insert.disabled=true;insert.textContent="Insertion en cours…";
-    try{
-     editor.value=proposal.algorithm;paint("al",editor.value);go("trad");
-     proposal.inserted=true;proposal.inserting=false;persist();insert.textContent="Algorithme inséré";
-     if(!card.querySelector("[data-translate-document]"))addDocumentTranslation();
-    }catch(error){
-     proposal.inserting=false;persist();insert.disabled=false;insert.textContent="Réessayer l’insertion";
-    }
+   const actionWrap=el("div","action-menu-wrap"),actionButton=el("button","action-confirm action-menu-trigger");
+   actionButton.type="button";actionButton.setAttribute("aria-haspopup","true");actionButton.setAttribute("aria-expanded","false");
+   actionButton.innerHTML='<span class="action-menu-label"></span><svg class="i"><use href="#i-chevron-down"/></svg>';
+   const label=actionButton.querySelector(".action-menu-label"),menu=el("div","action-menu hidden");
+   menu.setAttribute("role","menu");
+   const insertChoice=el("button","action-menu-item"),translateChoice=el("button","action-menu-item");
+   insertChoice.type=translateChoice.type="button";insertChoice.setAttribute("role","menuitem");translateChoice.setAttribute("role","menuitem");
+   insertChoice.innerHTML='<svg class="i"><use href="#i-download"/></svg><span>Insérer dans le traducteur</span>';
+   translateChoice.innerHTML='<svg class="i"><use href="#i-play"/></svg><span>Insérer et traduire</span>';
+   menu.append(insertChoice,translateChoice);actionWrap.append(actionButton,menu);card.append(actionWrap);
+   const closeMenu=()=>{menu.classList.add("hidden");actionButton.setAttribute("aria-expanded","false")};
+   const updateActionLabel=()=>{
+    label.textContent=proposal.translation_status==="success"?"Traduction terminée":proposal.inserted?"Algorithme inséré":"Choisir une action";
+    insertChoice.querySelector("span").textContent=proposal.inserted?"Réinsérer dans le traducteur":"Insérer dans le traducteur";
+    translateChoice.querySelector("span").textContent=proposal.inserted?"Traduire l’algorithme inséré":"Insérer et traduire";
+    translateChoice.disabled=proposal.translation_status==="running"||proposal.translation_status==="success";
+    insertChoice.disabled=!!proposal.inserting||proposal.translation_status==="running";
    };
-   card.append(insert);
-   function addDocumentTranslation(){
-    const translate=el("button","action-confirm",proposal.translation_status==="success"?"Traduction terminée":proposal.translation_status==="running"?"Traduction en cours…":proposal.translation_status==="error"?"Réessayer la traduction":"Autoriser la traduction");
-    translate.type="button";translate.dataset.translateDocument="true";
-    translate.disabled=proposal.translation_status==="success"||proposal.translation_status==="running";
-    translate.onclick=async()=>{
-     if(proposal.translation_status==="success"||proposal.translation_status==="running")return;
-     const editor=$("al");
-     if(!editor||editor.value!==proposal.algorithm){translate.disabled=false;translate.textContent="L’algorithme a changé : vérifie-le avant de traduire";return}
-     proposal.translation_status="running";persist();translate.disabled=true;translate.textContent="Traduction en cours…";
-     const result=await runTranslation("assistant");
-     if(result.success){
-      proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null;
-      persist();translate.textContent="Traduction terminée";
-     }else{
-      proposal.translation_status="error";proposal.translation_error=result.error;persist();
-      translate.disabled=false;translate.textContent="Réessayer la traduction";
-      const error=el("p","","La traduction a échoué : "+result.error);card.append(error);
-     }
-     if(result.success){const old=card.querySelector(".action-output");if(old)old.remove();addOutput(result.code)}
-    };
-    card.append(translate);
-    if(proposal.translation_status==="success"&&proposal.translation_code)addOutput(proposal.translation_code);
-    else if(proposal.translation_status==="error"&&proposal.translation_error)card.append(el("p","","La traduction a échoué : "+proposal.translation_error));
-   }
-   if(proposal.inserted)addDocumentTranslation();
+   actionButton.onclick=()=>{const opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);actionButton.setAttribute("aria-expanded",String(opening))};
+   insertChoice.onclick=()=>{
+    if(proposal.inserting||proposal.translation_status==="running")return;
+    const editor=$("al");if(!editor)return;
+    proposal.inserting=true;persist();updateActionLabel();closeMenu();
+    try{editor.value=proposal.algorithm;paint("al",editor.value);setOut("");status("");proposal.inserted=true;proposal.inserting=false;persist();updateActionLabel();go("trad")}
+    catch(error){proposal.inserting=false;persist();updateActionLabel();showToast("Impossible d’insérer l’algorithme.",true)}
+   };
+   translateChoice.onclick=async()=>{
+    if(proposal.translation_status==="running"||proposal.translation_status==="success")return;
+    const editor=$("al");if(!editor)return;
+    editor.value=proposal.algorithm;paint("al",editor.value);proposal.inserted=true;proposal.inserting=false;
+    proposal.translation_status="running";proposal.translation_error=null;persist();updateActionLabel();closeMenu();go("trad");
+    const result=await runTranslation("assistant");
+    if(result.success){proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null}
+    else{proposal.translation_status="error";proposal.translation_error=result.error}
+    persist();updateActionLabel();
+    const old=card.querySelector(".action-output");if(old)old.remove();
+    const oldError=card.querySelector(".action-error");if(oldError)oldError.remove();
+    if(result.success)addOutput(result.code);else card.append(el("p","action-error","La traduction a échoué : "+result.error));
+   };
+   updateActionLabel();
+   if(proposal.translation_status==="success"&&proposal.translation_code)addOutput(proposal.translation_code);
+   else if(proposal.translation_status==="error"&&proposal.translation_error)card.append(el("p","action-error","La traduction a échoué : "+proposal.translation_error));
   }
   d.append(card);return;
  }
- const replace=proposal.type==="replace_algorithm";
+  const replace=proposal.type==="replace_algorithm";
  const label=replace?"M'autorises-tu à remplacer le contenu de l'éditeur par cette correction ?":"M'autorises-tu à lancer la traduction de l'algorithme actuel avec le moteur AlgoConvertisseur ?";
  if(proposal.status==="done"){
   card.append(el("p","",replace?"Le contenu de l’éditeur a été remplacé comme tu l’as autorisé.":"Traduction terminée par le moteur officiel."));
@@ -1142,8 +1153,22 @@ function inlineReply(parent,text){
  }
 }
 async function copyText(value,button,label){
- try{await navigator.clipboard.writeText(value);button.classList.add("copied");button.setAttribute("aria-label","Copié");button.title="Copié";button.dataset.done="1";button.querySelector("use").setAttribute("href","#i-check");if(label)label.textContent="Copié";setTimeout(()=>{button.classList.remove("copied");button.setAttribute("aria-label","Copier");button.title="Copier";button.querySelector("use").setAttribute("href","#i-copy");if(label)label.textContent="Copier"},1500)}
- catch(error){button.title="Copie indisponible";setTimeout(()=>button.title="Copier",1600)}
+ const text=String(value??"");
+ if(!text){if(button)button.title="Aucun code à copier";return false}
+ let copied=false;
+ try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);copied=true}}catch(error){}
+ if(!copied){
+  let field;
+  try{field=document.createElement("textarea");field.value=text;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";field.style.pointerEvents="none";document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);copied=document.execCommand("copy");field.remove()}
+  catch(error){if(field)field.remove()}
+ }
+ if(!copied){if(button){button.title="Copie impossible : sélectionne le code manuellement";button.setAttribute("aria-label","Copie impossible")}return false}
+ if(button){
+  button.classList.add("copied");button.setAttribute("aria-label","Copié");button.title="Copié";button.dataset.done="1";
+  const use=button.querySelector("use");if(use)use.setAttribute("href","#i-check");if(label)label.textContent="Copié";
+  setTimeout(()=>{button.classList.remove("copied");button.setAttribute("aria-label","Copier");button.title="Copier";const icon=button.querySelector("use");if(icon)icon.setAttribute("href","#i-copy");if(label)label.textContent="Copier"},1500);
+ }
+ return true;
 }
 function highlightCode(node,source,language){
  const text=String(source||""),kind=String(language||"").toLowerCase(),isC=/^(c|cpp|c\+\+|h)$/.test(kind);
