@@ -837,37 +837,97 @@ function recA(t,action_proposal=null){if(cur&&t){cur.m.push({c:"a",t,action_prop
 function renderActionProposal(d,proposal,item){
  if(!proposal)return;
  const card=el("div","action-proposal");
+ const persist=()=>{if(item){item.action_proposal=proposal;saveCh()}};
+ const addOutput=code=>{const output=el("pre","action-output");output.textContent=code;card.append(output)};
  if(proposal.type==="create_document_solution"){
   card.append(el("p","","La correction de ton document est prête. Tu peux récupérer le nouveau fichier ou autoriser séparément son insertion dans le traducteur."));
-  const download=el("button","action-confirm","Télécharger le .txt corrigé");download.type="button";
-  download.onclick=()=>{const blob=new Blob([proposal.content],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download=proposal.filename||"exercice-corrige.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);download.textContent="Fichier téléchargé"};
+  const download=el("button","action-confirm",proposal.downloaded?"Fichier téléchargé":"Télécharger le .txt corrigé");
+  download.type="button";download.disabled=!!proposal.downloaded;
+  download.onclick=()=>{
+   if(proposal.downloaded||download.disabled)return;
+   download.disabled=true;download.textContent="Téléchargement…";
+   try{
+    const blob=new Blob([proposal.content],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");
+    a.href=url;a.download=proposal.filename||"exercice-corrige.txt";document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    proposal.downloaded=true;persist();download.textContent="Fichier téléchargé";
+   }catch(error){download.disabled=false;download.textContent="Réessayer le téléchargement"}
+  };
   card.append(download);
   if(proposal.algorithm){
-   const insert=el("button","action-confirm","Autoriser l’insertion dans l’éditeur");insert.type="button";
-   insert.onclick=()=>{const editor=$("al");if(!editor)return;editor.value=proposal.algorithm;paint("al",editor.value);go("trad");insert.textContent="Algorithme inséré";insert.disabled=true;const translate=el("button","action-confirm","Autoriser la traduction");translate.type="button";translate.onclick=async()=>{if(translate.disabled)return;translate.disabled=true;const result=await runTranslation();const status=el("p","",result.success?"Traduction terminée avec le moteur officiel d'AlgoConvertisseur.":"La traduction a échoué : "+result.error);card.append(status);if(result.success){const output=el("pre","action-output");output.textContent=result.code;card.append(output)}else translate.disabled=false};card.append(translate)};
+   const insert=el("button","action-confirm",proposal.inserted?"Algorithme inséré":proposal.inserting?"Insertion en cours…":"Autoriser l’insertion dans l’éditeur");
+   insert.type="button";insert.disabled=!!(proposal.inserted||proposal.inserting);
+   insert.onclick=()=>{
+    if(proposal.inserted||proposal.inserting)return;
+    const editor=$("al");if(!editor)return;
+    proposal.inserting=true;persist();insert.disabled=true;insert.textContent="Insertion en cours…";
+    try{
+     editor.value=proposal.algorithm;paint("al",editor.value);go("trad");
+     proposal.inserted=true;proposal.inserting=false;persist();insert.textContent="Algorithme inséré";
+     if(!card.querySelector("[data-translate-document]"))addDocumentTranslation();
+    }catch(error){
+     proposal.inserting=false;persist();insert.disabled=false;insert.textContent="Réessayer l’insertion";
+    }
+   };
    card.append(insert);
+   function addDocumentTranslation(){
+    const translate=el("button","action-confirm",proposal.translation_status==="success"?"Traduction terminée":proposal.translation_status==="running"?"Traduction en cours…":proposal.translation_status==="error"?"Réessayer la traduction":"Autoriser la traduction");
+    translate.type="button";translate.dataset.translateDocument="true";
+    translate.disabled=proposal.translation_status==="success"||proposal.translation_status==="running";
+    translate.onclick=async()=>{
+     if(proposal.translation_status==="success"||proposal.translation_status==="running")return;
+     const editor=$("al");
+     if(!editor||editor.value!==proposal.algorithm){translate.disabled=false;translate.textContent="L’algorithme a changé : vérifie-le avant de traduire";return}
+     proposal.translation_status="running";persist();translate.disabled=true;translate.textContent="Traduction en cours…";
+     const result=await runTranslation();
+     if(result.success){
+      proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null;
+      persist();translate.textContent="Traduction terminée";
+     }else{
+      proposal.translation_status="error";proposal.translation_error=result.error;persist();
+      translate.disabled=false;translate.textContent="Réessayer la traduction";
+      const error=el("p","","La traduction a échoué : "+result.error);card.append(error);
+     }
+     if(result.success){const old=card.querySelector(".action-output");if(old)old.remove();addOutput(result.code)}
+    };
+    card.append(translate);
+    if(proposal.translation_status==="success"&&proposal.translation_code)addOutput(proposal.translation_code);
+    else if(proposal.translation_status==="error"&&proposal.translation_error)card.append(el("p","","La traduction a échoué : "+proposal.translation_error));
+   }
+   if(proposal.inserted)addDocumentTranslation();
   }
   d.append(card);return;
  }
  const replace=proposal.type==="replace_algorithm";
  const label=replace?"M'autorises-tu à remplacer le contenu de l'éditeur par cette correction ?":"M'autorises-tu à lancer la traduction de l'algorithme actuel avec le moteur AlgoConvertisseur ?";
+ if(proposal.status==="done"){
+  card.append(el("p","",replace?"Le contenu de l’éditeur a été remplacé comme tu l’as autorisé.":"Traduction terminée par le moteur officiel."));
+  if(proposal.translation_code)addOutput(proposal.translation_code);
+  d.append(card);return;
+ }
  card.append(el("p","",label));
- const button=el("button","action-confirm",replace?"Autoriser et remplacer":"Autoriser et traduire");
- button.type="button";
+ const button=el("button","action-confirm",proposal.status==="running"?"Action en cours…":replace?"Autoriser et remplacer":"Autoriser et traduire");
+ button.type="button";button.disabled=proposal.status==="running";
  button.onclick=async()=>{
-  if(button.disabled)return;
-  button.disabled=true;
-  if(item){item.action_proposal=null;saveCh()}
+  if(button.disabled||proposal.status==="done"||proposal.status==="running")return;
+  proposal.status="running";persist();button.disabled=true;button.textContent="Action en cours…";
   if(replace){
-   const editor=$("al");if(!editor){button.disabled=false;return}
+   const editor=$("al");if(!editor){proposal.status="error";persist();button.disabled=false;button.textContent="Réessayer";return}
    editor.value=proposal.algorithm;paint("al",editor.value);go("trad");
-   card.replaceChildren(el("p","","Le contenu de l'éditeur a été remplacé comme tu l'as autorisé."));
+   proposal.status="done";persist();card.replaceChildren(el("p","","Le contenu de l’éditeur a été remplacé comme tu l’as autorisé."));
   }else{
    const editor=$("al");
-   if(!editor||editor.value!==proposal.algorithm_snapshot){card.replaceChildren(el("p","","L’algorithme a changé depuis cette proposition. Demande-moi de le vérifier à nouveau avant de lancer la traduction."));return}
+   if(!editor||editor.value!==proposal.algorithm_snapshot){
+    proposal.status="error";persist();card.replaceChildren(el("p","","L’algorithme a changé depuis cette proposition. Demande-moi de le vérifier à nouveau avant de lancer la traduction."));return;
+   }
    go("trad");const result=await runTranslation();
-   card.replaceChildren(el("p","",result.success?"Traduction terminée par le moteur officiel.":"La traduction a échoué : "+result.error));
-   if(result.success){const output=el("pre","action-output");output.textContent=result.code;d.insertBefore(output,d.querySelector(".macts"))}
+   if(result.success){
+    proposal.status="done";proposal.translation_code=result.code;persist();
+    card.replaceChildren(el("p","","Traduction terminée par le moteur officiel."));addOutput(result.code);
+   }else{
+    proposal.status="error";persist();button.disabled=false;button.textContent="Réessayer la traduction";
+    card.replaceChildren(el("p","","La traduction a échoué : "+result.error),button);
+   }
   }
  };
  card.append(button);d.append(card);
