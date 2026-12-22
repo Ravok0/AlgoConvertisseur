@@ -14,7 +14,6 @@ from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
 from .models import DailyUsage, User
-from converter.generator_c import generate_c
 import re
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -190,11 +189,15 @@ async def _answer_algorithm_photo(messages: list[dict], images: list[dict]) -> t
     if not algorithm:
         return ("Je n'ai pas pu reconstituer un algorithme complet et fiable depuis cette photo. Envoie une image plus nette ou recopie les lignes illisibles ; je préfère ne pas inventer le code.", provider)
     fence = chr(96) * 3
-    try:
-        c_code = generate_c(algorithm)
-    except ValueError as error:
-        return ("J'ai reconstitué l'algorithme, mais notre moteur a détecté cette erreur : " + str(error) + "\n\nAlgorithme proposé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nCorrigeons cette erreur avant de générer le C.", provider)
-    answer = ("J'ai lu l'algorithme sur ta photo et je l'ai vérifié avec le moteur AlgoConvertisseur.\n\nAlgorithme corrigé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nTraduction générée par notre moteur :\n" + fence + "c\n" + c_code + "\n" + fence)
+    marker = "[[AC_ACTION]]" + __import__("json").dumps(
+        {"type": "replace_algorithm", "algorithm": algorithm}, ensure_ascii=False
+    ) + "[[/AC_ACTION]]"
+    answer = (
+        "J'ai reconstitué l'algorithme de la photo. Vérifie-le ci-dessous. "
+        "Si tu m'autorises, je pourrai remplacer le contenu de l'éditeur ; "
+        "la traduction C sera lancée séparément uniquement après ton accord.\n\n"
+        + fence + "algo\n" + algorithm + "\n" + fence + "\n\n" + marker
+    )
     return answer, provider
 
 
