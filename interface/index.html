@@ -88,7 +88,7 @@ main{flex:1;min-width:0;padding:14px 22px 22px;display:flex;flex-direction:colum
 /* exemples */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
-.card pre{margin:0;font:13px/1.6 ui-monospace,Consolas,monospace;color:var(--muted);white-space:pre-wrap}
+.card pre{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:220px;max-height:220px;margin:0;padding:14px 16px;background:var(--soft);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre;overflow:scroll;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.card pre::-webkit-scrollbar{width:7px;height:7px}.card pre::-webkit-scrollbar-track{background:transparent}.card pre::-webkit-scrollbar-thumb{background:#a6afbd;border-radius:8px}.card pre::-webkit-scrollbar-thumb:hover{background:#7e8998}
 /* connexion */
 #login{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:linear-gradient(#d4e3f5,#7fa6d6 60%,#3f6ea6);overflow:hidden}
 #login svg.forest{position:absolute;inset:auto 0 0 0;width:100%;height:60%}
