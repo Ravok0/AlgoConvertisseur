@@ -391,3 +391,26 @@ def test_chat_rejects_empty_message_without_attachment(tmp_path):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_action_proposal_requires_valid_explicitly_supported_action():
+    import json
+    from v2_backend.chat import _extract_action_proposal
+
+    algorithm = "Algorithme Test\\nDébut\\nEcrire(1)\\nFin"
+    marker = "[[AC_ACTION]]" + json.dumps(
+        {"type": "replace_algorithm", "algorithm": algorithm}, ensure_ascii=False
+    ) + "[[/AC_ACTION]]"
+    answer, proposal = _extract_action_proposal("Correction proposée. " + marker, "")
+    assert answer == "Correction proposée."
+    assert proposal == {"type": "replace_algorithm", "algorithm": algorithm}
+
+    translate = '[[AC_ACTION]]{"type":"translate"}[[/AC_ACTION]]'
+    _, accepted = _extract_action_proposal(translate, "Algorithme Test")
+    _, rejected = _extract_action_proposal(translate, "")
+    assert accepted == {"type": "translate"}
+    assert rejected is None
+
+    invalid = '[[AC_ACTION]]{"type":"delete_account"}[[/AC_ACTION]]'
+    _, rejected = _extract_action_proposal(invalid, "Algorithme Test")
+    assert rejected is None
