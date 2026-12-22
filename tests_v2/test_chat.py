@@ -258,3 +258,42 @@ def test_no_attachment_does_not_add_attachment_guidance():
     from v2_backend.chat import _attachment_intent_instruction
 
     assert _attachment_intent_instruction([], []) == ""
+
+
+
+def test_action_proposal_extracts_valid_algorithm_replacement():
+    import json
+    from v2_backend.chat import _extract_action_proposal
+
+    algorithm = "Algorithme Test\nDébut\n    Ecrire(\"Bonjour\")\nFin"
+    marker = "[[AC_ACTION]]" + json.dumps(
+        {"type": "replace_algorithm", "algorithm": algorithm}, ensure_ascii=False
+    ) + "[[/AC_ACTION]]"
+    answer, proposal = _extract_action_proposal(
+        "Voici la correction.\n\n" + marker, "Ancien algorithme"
+    )
+
+    assert answer == "Voici la correction."
+    assert proposal == {"type": "replace_algorithm", "algorithm": algorithm}
+
+
+def test_action_proposal_allows_translation_only_with_editor_content():
+    from v2_backend.chat import _extract_action_proposal
+
+    marker = '[[AC_ACTION]]{"type":"translate"}[[/AC_ACTION]]'
+    answer, proposal = _extract_action_proposal("Je peux lancer la traduction. " + marker, "Algorithme Test")
+
+    assert answer == "Je peux lancer la traduction."
+    assert proposal == {"type": "translate"}
+    _, rejected = _extract_action_proposal(marker, "")
+    assert rejected is None
+
+
+def test_malformed_action_proposal_is_never_executable():
+    from v2_backend.chat import _extract_action_proposal
+
+    malformed = '[[AC_ACTION]]{"type":"delete_everything"}[[/AC_ACTION]]'
+    answer, proposal = _extract_action_proposal("Réponse. " + malformed, "Algorithme Test")
+
+    assert answer == "Réponse."
+    assert proposal is None
