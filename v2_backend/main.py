@@ -11,9 +11,11 @@ import html
 from pydantic import BaseModel, Field
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -25,6 +27,8 @@ from .config import get_settings
 from .limits import limiter
 from .email_service import send_auth_email
 from .auth import _claims_from_request
+from .database import get_db, SessionLocal
+from .models import ErrorLog, FeedbackMessage, User
 
 settings = get_settings()
 app = FastAPI(
@@ -110,9 +114,33 @@ class ChatBodyLimitMiddleware:
 app.add_middleware(ChatBodyLimitMiddleware, max_body_size=MAX_CHAT_BODY_SIZE)
 
 
+def record_server_error(request: Request, status_code: int, error_type: str, message: str) -> None:
+    # Keep only operational metadata; never persist request bodies, headers,
+    # tokens, query strings, or exception traces that may contain secrets.
+    try:
+        with SessionLocal() as db:
+            db.add(ErrorLog(
+                method=(request.method or "GET")[:10],
+                path=(request.url.path or "/")[:500],
+                status_code=status_code,
+                error_type=(error_type or "ServerError")[:120],
+                message=(message or "Erreur interne du serveur.")[:500],
+            ))
+            db.commit()
+    except Exception:
+        # Logging must never break the user's request or mask the original error.
+        pass
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as error:
+        record_server_error(request, 500, type(error).__name__, "Erreur interne non interceptée.")
+        raise
+    if response.status_code >= 500:
+        record_server_error(request, response.status_code, "HTTPServerError", "Le serveur a renvoyé une erreur HTTP.")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -249,7 +277,7 @@ class FeedbackPayload(BaseModel):
 
 @app.post("/api/feedback")
 @limiter.limit("5/hour")
-def submit_feedback(request: Request, payload: FeedbackPayload):
+def submit_feedback(request: Request, payload: FeedbackPayload, db: Session = Depends(get_db)):
     """Send a validated user feedback message to the configured site mailbox."""
     if payload.reason not in {"bug", "idea", "help", "other"}:
         return JSONResponse({"detail": "La catégorie du message est invalide."}, status_code=422)
@@ -262,16 +290,28 @@ def submit_feedback(request: Request, payload: FeedbackPayload):
     if contact_email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email):
         return JSONResponse({"detail": "Adresse e-mail invalide."}, status_code=422)
     settings = get_settings()
-    if not settings.email_from:
-        return JSONResponse({"detail": "Le formulaire de contact est momentanément indisponible."}, status_code=503)
     categories = {"bug": "Signalement de bug", "idea": "Proposition d’idée", "help": "Demande d’aide", "other": "Autre"}
     subject = (payload.subject.strip() or categories[payload.reason])[:80]
+    linked_user = None
+    if claims:
+        linked_user = db.scalar(select(User).where(User.firebase_uid == str(claims.get("uid", ""))))
+    saved = FeedbackMessage(
+        user_id=linked_user.id if linked_user else None,
+        reason=payload.reason,
+        subject=subject,
+        message=payload.message.strip(),
+        email=contact_email,
+        algorithm=(payload.algorithm[:12000] if payload.algorithm and payload.reason == "bug" else None),
+    )
+    db.add(saved)
+    db.commit()
     lines = [
         "Nouveau message depuis AlgoConvertisseur",
         "Catégorie : " + categories[payload.reason],
         "Objet : " + subject,
         "E-mail de réponse : " + (contact_email or "Non renseigné"),
         "Compte : " + (str(claims.get("email")) if claims else "Visiteur"),
+        "Référence du message : " + str(saved.id),
         "",
         payload.message.strip(),
     ]
@@ -279,16 +319,23 @@ def submit_feedback(request: Request, payload: FeedbackPayload):
         lines.extend(["", "Algorithme joint :", payload.algorithm[:12000]])
     text_body = "\n".join(lines)
     safe_body = html.escape(text_body).replace("\n", "<br>")
-    try:
-        send_auth_email(
-            settings.email_from,
-            "[AlgoConvertisseur] " + categories[payload.reason] + " — " + subject,
-            text_body,
-            "<div style='font-family:Arial,sans-serif;line-height:1.6'>" + safe_body + "</div>",
-        )
-    except Exception:
-        return JSONResponse({"detail": "Impossible d’envoyer le message pour le moment. Réessaie plus tard."}, status_code=503)
-    return {"ok": True, "message": "Ton message a bien été envoyé."}
+    email_sent = False
+    if settings.email_from:
+        try:
+            send_auth_email(
+                settings.email_from,
+                "[AlgoConvertisseur] " + categories[payload.reason] + " — " + subject,
+                text_body,
+                "<div style='font-family:Arial,sans-serif;line-height:1.6'>" + safe_body + "</div>",
+            )
+            email_sent = True
+        except Exception:
+            pass
+    return {
+        "ok": True,
+        "message": "Ton message a bien été enregistré." if not email_sent else "Ton message a bien été envoyé.",
+        "email_sent": email_sent,
+    }
 
 @app.get("/health", include_in_schema=False)
 def health():

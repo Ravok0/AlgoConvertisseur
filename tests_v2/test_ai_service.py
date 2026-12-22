@@ -7,7 +7,7 @@ from pydantic import SecretStr
 from v2_backend import ai_service
 
 
-def test_provider_tries_groq_first_then_gemini_then_openrouter(monkeypatch):
+def test_provider_tries_gemini_first_then_groq_then_openrouter(monkeypatch):
     settings = SimpleNamespace(
         gemini_api_key=SecretStr("gemini-secret"),
         groq_api_key=SecretStr("groq-secret"),
@@ -18,17 +18,16 @@ def test_provider_tries_groq_first_then_gemini_then_openrouter(monkeypatch):
     )
     calls = []
 
-    async def failed_gemini(messages, key, model):
+    async def successful_gemini(messages, key, model, images=None):
         calls.append(("Gemini", model))
-        raise ai_service.AIProviderError("unavailable")
+        return "Réponse Gemini"
 
-    async def successful_groq(base_url, messages, key, model, provider):
-        calls.append((provider, model))
-        return "Réponse Groq"
+    async def unused_compatible(*args, **kwargs):
+        raise AssertionError("Groq and OpenRouter must not be called when Gemini succeeds.")
 
     monkeypatch.setattr(ai_service, "get_settings", lambda: settings)
-    monkeypatch.setattr(ai_service, "_gemini", failed_gemini)
-    monkeypatch.setattr(ai_service, "_openai_compatible", successful_groq)
+    monkeypatch.setattr(ai_service, "_gemini", successful_gemini)
+    monkeypatch.setattr(ai_service, "_openai_compatible", unused_compatible)
 
     answer, provider = asyncio.run(
         ai_service.generate_chat_reply(
@@ -36,9 +35,9 @@ def test_provider_tries_groq_first_then_gemini_then_openrouter(monkeypatch):
         )
     )
 
-    assert answer == "Réponse Groq"
-    assert provider == "Groq"
-    assert calls == [("Groq", "groq-test")]
+    assert answer == "Réponse Gemini"
+    assert provider == "Gemini"
+    assert calls == [("Gemini", "gemini-test")]
 
 
 def test_all_configured_providers_are_attempted(monkeypatch):
@@ -71,7 +70,7 @@ def test_all_configured_providers_are_attempted(monkeypatch):
             )
         )
 
-    assert calls == ["Groq", "Gemini", "OpenRouter"]
+    assert calls == ["Gemini", "Groq", "OpenRouter"]
     assert "private provider detail" not in str(error.value)
 
 
