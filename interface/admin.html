@@ -64,7 +64,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 const app=initializeApp({apiKey:"AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a"});
 const auth=getAuth(app),$=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let token="",view="Accueil",users=[],offset=0,total=0,query="",overview=null,searchTimer=null,messagesStatus="all",messagesQuery="",messagesOffset=0,messagesSearchTimer=null;examplesQuery="",examplesOffset=0,examplesSearchTimer=null;
+let token="",view="Accueil",users=[],offset=0,total=0,query="",overview=null,searchTimer=null,messagesStatus="all",messagesQuery="",messagesOffset=0,messagesSearchTimer=null,examplesQuery="",examplesOffset=0,examplesSearchTimer=null;
 const views=["Accueil","Utilisateurs","Messages","Exemples","Journal","Réglages","Erreurs","Assistant","Serveur"];
 function notice(msg,bad=false){let n=$("#notice");if(!n){n=document.createElement("div");n.id="notice";n.className="card";$("main").prepend(n)}n.textContent=msg;n.style.borderColor=bad?"#ff5d6c":"var(--o)";n.hidden=false}
 async function api(path,opts={}){const r=await fetch("/api/admin"+path,{...opts,headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"Erreur serveur.");return d}
