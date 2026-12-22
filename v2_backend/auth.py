@@ -9,6 +9,7 @@ import html
 import logging
 import secrets
 import hmac
+import json
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -29,7 +30,7 @@ from .firebase_service import (
     verify_firebase_id_token,
 )
 from .limits import limiter
-from .models import EmailToken, User, UserExample
+from .models import AppSetting, EmailToken, User, UserExample
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -77,6 +78,9 @@ def _sync_user(db: Session, claims: dict) -> User:
         # A changed Firebase email must be verified again before app access.
         user.email_verified_at = None
     if user is None:
+        registration_setting = db.get(AppSetting, "registrations_enabled")
+        if registration_setting is not None and registration_setting.value.lower() == "false":
+            raise HTTPException(status_code=403, detail="Les inscriptions sont temporairement fermées.")
         # Link an existing SQL account only when Firebase proves control of the
         # same email address. Never accept a UID or role supplied by the client.
         user = db.scalar(select(User).where(User.email == email))
@@ -96,19 +100,39 @@ def _sync_user(db: Session, claims: dict) -> User:
             )
             db.add(user)
 
+    now = datetime.now(timezone.utc)
+    if user.banned_until is not None:
+        banned_until = user.banned_until
+        if banned_until.tzinfo is None:
+            banned_until = banned_until.replace(tzinfo=timezone.utc)
+        if banned_until <= now:
+            user.is_active = True
+            user.banned_until = None
+            user.ban_reason = None
     if not user.is_active:
-        raise HTTPException(status_code=403, detail="Ce compte est indisponible.")
+        reason = f" Motif : {user.ban_reason}" if user.ban_reason else ""
+        until = ""
+        if user.banned_until is not None:
+            until = " Jusqu'au " + user.banned_until.isoformat() + "."
+        raise HTTPException(status_code=403, detail="Ce compte est suspendu." + reason + until)
 
-    # Promote only the explicitly configured, verified owner account.
-    # The email comes from server configuration, never from the browser.
-    if settings.admin_email:
-        configured_admin_email = settings.admin_email.strip().lower()
-        if claims.get("email_verified") is True and email == configured_admin_email:
-            user.role = "admin"
-        elif user.role == "admin":
-            # An administrator whose Firebase email changes away from the
-            # configured owner address must not retain elevated privileges.
-            user.role = "user"
+    # The owner can grant additional admin rights through a server-side
+    # allowlist. Client-provided roles are never trusted.
+    allowed_admins = set()
+    admin_setting = db.get(AppSetting, "admin_emails")
+    if admin_setting is not None:
+        try:
+            allowed_admins = {str(item).strip().lower() for item in json.loads(admin_setting.value) if item}
+        except (TypeError, ValueError):
+            allowed_admins = set()
+    configured_admin_email = (settings.admin_email or "").strip().lower()
+    if claims.get("email_verified") is True and (
+        email == configured_admin_email or email in allowed_admins
+    ):
+        user.role = "admin"
+    elif user.role == "admin":
+        user.role = "user"
+    user.last_seen_at = now
 
     # Firebase is authoritative for identity fields; SQL remains authoritative
     # for role, account status, quotas, and application data.
