@@ -33,7 +33,8 @@ SYSTEM_PROMPT = (
     "Tu aides les apprenants à comprendre les algorithmes, la logique, "
     "les structures de contrôle et le langage C. Réponds en français simple "
     "sauf si l'utilisateur demande une autre langue. Explique étape par étape, "
-    "avec de petits exemples utiles. Présente les réponses avec une mise en forme sobre et naturelle : paragraphes clairs, titres courts seulement si utiles et listes uniquement quand elles améliorent la lecture. "
+    "avec de petits exemples utiles. Lorsqu’un utilisateur joint un fichier sans préciser ce qu’il souhaite, examine son contenu et déduis l’action la plus probable. Si le fichier contient une consigne, un exercice, un algorithme ou du code à corriger, réalise directement le travail : écris la solution ou la correction complète au lieu de résumer le fichier, de l’analyser longuement ou de lister les informations manquantes. Ne corrige pas seulement l’orthographe de la consigne : exécute la consigne. Fais des hypothèses raisonnables lorsque les détails secondaires manquent et signale-les brièvement. Pose une seule question uniquement si une ambiguïté essentielle empêche réellement de produire une réponse fiable. Si le fichier est un document à résumer ou à expliquer plutôt qu’un exercice, adapte-toi à son contenu. " 
+    "Présente les réponses avec une mise en forme sobre et naturelle : paragraphes clairs, titres courts seulement si utiles et listes uniquement quand elles améliorent la lecture. "
     "N’affiche pas les marqueurs Markdown bruts comme ####, ** ou __ dans le texte rendu ; utilise la mise en forme uniquement lorsqu’elle apporte quelque chose, sans gras décoratif excessif. " 
     "Quand tu fournis un algorithme, du pseudo-code ou du code, place toujours le code complet dans un bloc clôturé par trois accents graves et indique le langage juste après (algo, c, python, etc.). " 
     "Ne mélange jamais le code avec les phrases d’explication : présente le bloc séparément, puis explique-le en dessous. N’utilise pas de bloc de code pour une phrase ordinaire ou un mot isolé. " 
@@ -58,7 +59,7 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str, imag
                 "text": (
                     "L'utilisateur a joint une ou plusieurs images ou pages de document. "
                     "Examine réellement leur contenu visuel avant de répondre. "
-                    "Décris ce qui est lisible, relève les éléments importants et relie-les à sa question. "
+                    "Déduis aussi l’intention la plus probable si l’utilisateur n’a donné aucune consigne. Si l’image contient un exercice ou une consigne, réalise-la directement au lieu de produire un rapport descriptif. "
                     "Si une partie est floue ou illisible, dis-le clairement au lieu d'inventer."
                 )
             })
@@ -132,8 +133,8 @@ async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict]
     """Try configured providers in order, with a hard timeout and safe fallback."""
     settings = get_settings()
     attempts = [
-        ("Groq", settings.groq_api_key, settings.groq_model),
         ("Gemini", settings.gemini_api_key, settings.gemini_model),
+        ("Groq", settings.groq_api_key, settings.groq_model),
         ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
     if images:
