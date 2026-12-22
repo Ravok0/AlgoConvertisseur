@@ -660,3 +660,5 @@ def test_admin_user_detail_returns_activity(tmp_path, monkeypatch):
         assert response.json()["user"]["translation_count"] == 12
     finally:
         cleanup(engine)
+
+# Admin dashboard regression coverage is kept with the backend tests.
