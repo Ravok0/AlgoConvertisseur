@@ -121,7 +121,7 @@ def _attachment_intent_instruction(documents: list[dict], images: list[dict]) ->
     if not documents and not images:
         return ""
     return (
-        "\\n\\nINSTRUCTION PRIORITAIRE POUR LES FICHIERS JOINTS : "
+        "\n\nINSTRUCTION PRIORITAIRE POUR LES FICHIERS JOINTS : "
         "l’utilisateur n’a pas forcément besoin d’ajouter une question. Lis le ou les fichiers et identifie leur objectif. "
         "Si le contenu est une consigne, un exercice, un algorithme ou un programme à réaliser/corriger, fais directement le travail demandé et fournis le résultat complet. "
         "Ne réponds pas par un résumé du fichier, une analyse de la formulation, une liste de fautes ou une longue explication sur les informations manquantes. "
