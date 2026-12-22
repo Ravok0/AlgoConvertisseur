@@ -110,6 +110,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     verified_users = db.scalar(select(func.count(User.id)).where(User.email_verified_at.is_not(None))) or 0
     new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == now.date())) or 0
     total_examples = db.scalar(select(func.count(UserExample.id))) or 0
+    pending_messages = db.scalar(select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new")) or 0
     online_users = db.scalar(select(func.count(User.id)).where(User.last_seen_at >= now - timedelta(minutes=5))) or 0
     banned_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0
     total_translations = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")) or 0
@@ -140,6 +141,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "total_users": total_users, "active_users": active_users,
             "verified_users": verified_users, "new_today": new_today,
             "total_examples": total_examples,
+            "pending_messages": pending_messages,
             "online_users": online_users,
             "banned_users": banned_users,
             "total_translations": max(0, int(total_translations)),
