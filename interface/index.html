@@ -656,7 +656,22 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
   body.ac-keyboard-open main{padding-bottom:12px!important}
 }
 </style>
-</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<style id="attachment-preview-v1">
+/* Aperçus visuels des pièces jointes, dans le compositeur et les messages */
+.attachment-preview-list{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.attachment-preview{position:relative;display:flex;align-items:center;gap:10px;min-width:0;max-width:260px;padding:8px 12px;border:1px solid var(--line,#dce2ea);border-radius:15px;background:var(--panel,#fff);color:var(--ink,#202938)}
+.attachment-preview img{width:58px;height:58px;flex:0 0 58px;object-fit:cover;border-radius:10px;background:#eef1f5}
+.attachment-preview .attachment-file-icon{width:48px;height:54px;flex:0 0 48px;border-radius:10px;background:#edf2fa;color:#315b91;display:grid;place-items:center;font-size:11px;font-weight:800;text-transform:uppercase}
+.attachment-preview .attachment-meta{display:flex;flex-direction:column;min-width:0;gap:4px}
+.attachment-preview .attachment-name{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.attachment-preview .attachment-type{font-size:11px;color:var(--muted,#718096)}
+.attachment-preview .attachment-remove{border:0;background:transparent;color:inherit;cursor:pointer;font-size:19px;line-height:1;padding:2px 5px;border-radius:8px}
+.attachment-preview .attachment-remove:hover{background:#eef1f5}
+.m .attachment-preview-list{margin-top:10px}
+.m .attachment-preview{background:rgba(255,255,255,.72)}
+.action-proposal .action-confirm+.action-confirm{margin-left:8px}
+@media(max-width:560px){.attachment-preview{max-width:100%;min-width:0}.attachment-preview .attachment-name{max-width:calc(100vw - 190px)}}
+</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></symbol>
@@ -815,11 +830,25 @@ $("exForm").onsubmit=e=>{e.preventDefault();const t=$("exName").value.trim(),d=$
  CUSTOM.unshift({t,d,l:"Mes exemples",c});saveC();filt="Mes exemples";document.querySelectorAll("#filters .chip").forEach(x=>x.classList.toggle("on",x.textContent===filt));cards();["exName","exDesc","exCode"].forEach(i=>$(i).value="");closeX()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!xm.classList.contains("hidden"))closeX()});
 // historique des discussions
-function recU(t,files=[]){const title=(t||"").replace(/\s+/g," ").trim().slice(0,40)||(files.length?files.join(", ").slice(0,40):"Nouvelle discussion");if(!cur){cur={t:title,m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}else if(!cur.m.length)cur.t=title;cur.m.push({c:"u",t,files});saveCh();renderHist()}
+function recU(t,files=[]){const title=(t||"").replace(/\s+/g," ").trim().slice(0,40)||(files.length?files.map(f=>f.name).join(", ").slice(0,40):"Nouvelle discussion");if(!cur){cur={t:title,m:[]};CHATS.unshift(cur);CHATS.length=Math.min(CHATS.length,30)}else if(!cur.m.length)cur.t=title;cur.m.push({c:"u",t,files});saveCh();renderHist()}
+async function attachmentMeta(file){const ext=(file.name.split(".").pop()||"fichier").toLowerCase();const meta={name:file.name,type:ext,size:file.size,kind:file.type.startsWith("image/")?"image":"document",preview:null};if(meta.kind==="image"){try{const bitmap=await createImageBitmap(file);const scale=Math.min(1,180/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();meta.preview=canvas.toDataURL("image/jpeg",.62)}catch(error){}}return meta}
+function renderAttachmentCard(host,item,removable=false,onRemove=null){const card=el("div","attachment-preview");if(item.kind==="image"&&item.preview){const img=el("img");img.src=item.preview;img.alt="Aperçu de "+item.name;card.append(img)}else{const icon=el("span","attachment-file-icon",(item.type||"FILE").slice(0,5));card.append(icon)}const meta=el("div","attachment-meta");meta.append(el("span","attachment-name",item.name),el("span","attachment-type",(item.type||"fichier").toUpperCase()+" · "+(item.size?Math.max(1,Math.round(item.size/1024))+" Ko":"Pièce jointe")));card.append(meta);if(removable){const remove=el("button","attachment-remove","×");remove.type="button";remove.setAttribute("aria-label","Retirer "+item.name);remove.onclick=onRemove;card.append(remove)}host.append(card)}
 function recA(t,action_proposal=null){if(cur&&t){cur.m.push({c:"a",t,action_proposal});saveCh()}}
 function renderActionProposal(d,proposal,item){
  if(!proposal)return;
  const card=el("div","action-proposal");
+ if(proposal.type==="create_document_solution"){
+  card.append(el("p","","La correction de ton document est prête. Tu peux récupérer le nouveau fichier ou autoriser séparément son insertion dans le traducteur."));
+  const download=el("button","action-confirm","Télécharger le .txt corrigé");download.type="button";
+  download.onclick=()=>{const blob=new Blob([proposal.content],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download=proposal.filename||"exercice-corrige.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);download.textContent="Fichier téléchargé"};
+  card.append(download);
+  if(proposal.algorithm){
+   const insert=el("button","action-confirm","Autoriser l’insertion dans l’éditeur");insert.type="button";
+   insert.onclick=()=>{const editor=$("al");if(!editor)return;editor.value=proposal.algorithm;paint("al",editor.value);go("trad");insert.textContent="Correction insérée";insert.disabled=true};
+   card.append(insert);
+  }
+  d.append(card);return;
+ }
  const replace=proposal.type==="replace_algorithm";
  const label=replace?"M'autorises-tu à remplacer le contenu de l'éditeur par cette correction ?":"M'autorises-tu à lancer la traduction de l'algorithme actuel avec le moteur AlgoConvertisseur ?";
  card.append(el("p","",label));
@@ -843,7 +872,7 @@ function renderActionProposal(d,proposal,item){
  };
  card.append(button);d.append(card);
 }
-function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c);if(item.c==="a"){renderReply(d,item.t);renderActionProposal(d,item.action_proposal,item);addActs(d,item)}else{if(item.t)d.textContent=item.t;if(Array.isArray(item.files)&&item.files.length){const f=el("div","attached-names");f.textContent=item.files.join(" · ");d.append(f)}}host.append(d)});host.scrollTop=host.scrollHeight});syncAi()}
+function repaintChats(){[$("msgs"),$("mmsgs")].forEach(host=>{host.replaceChildren();if(cur&&Array.isArray(cur.m))cur.m.forEach(item=>{const d=el("div","m "+item.c);if(item.c==="a"){renderReply(d,item.t);renderActionProposal(d,item.action_proposal,item);addActs(d,item)}else{if(item.t)d.append(el("span","",item.t));if(Array.isArray(item.files)&&item.files.length){const list=el("div","attachment-preview-list");item.files.forEach(f=>{if(typeof f==="string")renderAttachmentCard(list,{name:f,type:(f.split(".").pop()||"file"),size:0,kind:"document"});else renderAttachmentCard(list,f)});d.append(list)}}host.append(d)});host.scrollTop=host.scrollHeight});syncAi()}
 function moreRow(host,n,flag,set){const b=el("button","arow more");b.type="button";b.append(el("span","at",flag?"Afficher moins":"Afficher plus ("+n+")"));b.onclick=()=>set(!flag);host.append(b)}
 function renderHist(){const h=$("hist"),q=$("aQ").value.trim().toLowerCase();h.replaceChildren();const l=CHATS.filter(c=>c.t.toLowerCase().includes(q));
  if(!l.length){h.append(el("p","mut",CHATS.length?"Aucun résultat.":"Aucune discussion pour l’instant."));return}
@@ -876,7 +905,7 @@ function composer(host,msgs,full){
  plus.onclick=e=>{e.stopPropagation();if(mobile())ff.click();else menu.classList.toggle("hidden")};
  cam.onclick=()=>fp.click();mP.onclick=()=>{menu.classList.add("hidden");fp.click()};mF.onclick=()=>{menu.classList.add("hidden");ff.click()};
  document.addEventListener("click",()=>menu.classList.add("hidden"));
- function draw(){tray.replaceChildren();files.forEach((f,i)=>{const c=el("span","fchip",f.name.length>22?f.name.slice(0,20)+"…":f.name),x=el("button","","×");x.type="button";x.setAttribute("aria-label","Retirer "+f.name);x.onclick=()=>{files.splice(i,1);draw();refresh()};c.append(x);tray.append(c)});refresh()}
+ let previewUrls=[];function draw(){previewUrls.forEach(url=>URL.revokeObjectURL(url));previewUrls=[];tray.replaceChildren();const list=el("div","attachment-preview-list");files.forEach((f,i)=>{const item={name:f.name,type:(f.name.split(".").pop()||"file"),size:f.size,kind:f.type.startsWith("image/")?"image":"document",preview:null};if(item.kind==="image"){item.preview=URL.createObjectURL(f);previewUrls.push(item.preview)}renderAttachmentCard(list,item,true,()=>{files.splice(i,1);draw();refresh()})});if(files.length)tray.append(list);refresh()}
  function add(l){[...l].forEach(f=>{if(files.length>=3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");return}if(f.size>4194304){msg(msgs,"« "+f.name+" » dépasse 4 Mo.","a");return}const total=files.reduce((n,x)=>n+x.size,0)+f.size;if(total>8388608){msg(msgs,"La taille totale des fichiers dépasse 8 Mo.","a");return}files.push(f)});draw()}
  fp.onchange=ff.onchange=e=>{add(e.target.files);e.target.value=""};
  ana.onclick=()=>{const c=($("al")&&$("al").value||"").trim();ta.value=c?"Analyse cet algorithme et dis-moi s’il y a des erreurs :\n\n"+c.slice(0,3000):"Donne-moi des conseils pour bien écrire un algorithme.";refresh();ta.focus()};
@@ -915,7 +944,8 @@ function composer(host,msgs,full){
   const selected=[...files];
   const question=v;
   ta.value="";
-  recU(question,selected.map(file=>file.name));repaintChats();
+  const attachmentCards=await Promise.all(selected.map(attachmentMeta));
+  recU(question,attachmentCards);repaintChats();
   files.length=0;draw();
   const w=msg(msgs,"Je prépare ma réponse…","a");
   activeRequest=new AbortController();setSendingState(true);
