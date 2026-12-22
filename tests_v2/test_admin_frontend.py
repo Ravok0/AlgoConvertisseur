@@ -7,7 +7,7 @@ import tempfile
 import pytest
 
 
-@pytest.mark.parametrize("relative_path", ["interface/admin.html", "interface/index.html"])
+@pytest.mark.parametrize("relative_path", ["interface/admin.html", "interface/index.html", "interface/connexion.html"])
 def test_frontend_inline_javascript_is_valid(relative_path):
     node = shutil.which("node")
     if not node:
@@ -29,3 +29,13 @@ def test_frontend_inline_javascript_is_valid(relative_path):
             assert result.returncode == 0, f"{relative_path} inline script {index + 1}: {result.stderr}"
         finally:
             Path(temporary_path).unlink(missing_ok=True)
+
+
+def test_admin_login_returns_to_admin_without_changing_default_site_login():
+    root = Path(__file__).resolve().parents[1]
+    login = (root / "interface/connexion.html").read_text(encoding="utf-8")
+    admin = (root / "interface/admin.html").read_text(encoding="utf-8")
+    assert 'get("next") === "/admin" ? "/admin" : "/"' in login
+    assert 'if (returnTo === "/admin") window.location.replace("/admin");' in login
+    assert 'else window.location.replace("/");' in login
+    assert '"/connexion?next=%2Fadmin"' in admin

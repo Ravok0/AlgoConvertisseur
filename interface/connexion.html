@@ -148,6 +148,12 @@ const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 const $ = id => document.getElementById(id);
+// Keep the requested destination limited to the admin page; normal site login still returns home.
+const returnTo = new URLSearchParams(window.location.search).get("next") === "/admin" ? "/admin" : "/";
+function continueAfterLogin() {
+  if (returnTo === "/admin") window.location.replace("/admin");
+  else window.location.replace("/");
+}
 $("authClose").addEventListener("click",()=>{window.location.href="/"});
 let mode = "login";
 const rememberPreference = localStorage.getItem("algo.remember-session");
@@ -254,7 +260,7 @@ async function syncAndContinue(user) {
     return false;
   }
   await api("me", user, undefined, "GET");
-  window.location.replace("/");
+  continueAfterLogin();
   return true;
 }
 
@@ -310,7 +316,7 @@ $("googleButton").addEventListener("click", async () => {
       return;
     }
     await api("me", credential.user, undefined, "GET");
-    window.location.replace("/");
+    continueAfterLogin();
   } catch (error) {
     showMessage(friendlyError(error));
   } finally {
@@ -375,7 +381,7 @@ $("verificationForm").addEventListener("submit", async event => {
     if (!user.emailVerified) throw new Error("La vérification Firebase n'est pas encore actualisée. Reconnecte-toi puis réessaie.");
     hideVerificationForm();
     showMessage(result.message || "Adresse vérifiée.", "ok");
-    window.location.replace("/");
+    continueAfterLogin();
   } catch (error) {
     showMessage(friendlyError(error));
   } finally {
@@ -389,7 +395,7 @@ onAuthStateChanged(auth, user => {
   // Une session déjà ouverte retourne à l'accueil. Pendant une connexion en cours,
   // on laisse syncAndContinue terminer la synchronisation avant la redirection.
   if (user && user.emailVerified && !busy) {
-    window.location.replace("/");
+    continueAfterLogin();
     return;
   }
   if (user && !user.emailVerified && !$("message").textContent) {
