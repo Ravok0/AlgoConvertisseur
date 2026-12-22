@@ -296,3 +296,31 @@ def test_non_owner_cannot_access_server_errors(tmp_path, monkeypatch):
         assert client.get("/api/admin/errors").status_code == 403
     finally:
         cleanup(engine)
+
+
+def test_admin_can_view_ai_provider_status_and_usage(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add_all([
+                AuditEvent(event_type="ai_provider_used", target_type="ai_provider", target_id="Gemini", details="Demande chatbot traitée avec succès."),
+                AuditEvent(event_type="ai_provider_used", target_type="ai_provider", target_id="Groq", details="Demande chatbot traitée avec succès."),
+            ])
+            db.commit()
+        response = client.get("/api/admin/assistant")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["fallback_order"] == ["Gemini", "Groq", "OpenRouter"]
+        assert data["total_requests_7d"] == 2
+        assert {item["provider"] for item in data["usage_7d"]} == {"Gemini", "Groq", "OpenRouter"}
+        assert all("api_key" not in item and "secret" not in item for item in data["providers"])
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_view_ai_provider_status(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        assert client.get("/api/admin/assistant").status_code == 403
+    finally:
+        cleanup(engine)
