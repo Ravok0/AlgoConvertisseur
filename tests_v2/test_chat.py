@@ -298,7 +298,7 @@ def test_credit_refund_uses_original_reservation_date(tmp_path):
         user = User(email="midnight@example.com", role="user", is_active=True)
         db.add(user)
         db.commit()
-        used, remaining, reservation_date = _consume_one_credit(db, user.id)
+        used, remaining, reservation_date = _consume_one_credit(db, user.id, 10)
         assert used == 1
         assert remaining == 9
 
