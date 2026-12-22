@@ -151,7 +151,7 @@ def test_chat_refunds_credit_when_all_ai_providers_fail(tmp_path, monkeypatch):
         engine.dispose()
 
 
-def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
+def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):  # attachment guidance is appended
     import base64
 
     engine = create_engine(
