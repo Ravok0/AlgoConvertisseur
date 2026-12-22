@@ -380,7 +380,7 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{min-width:0;max-width:100%;overflow-x:hidden}.ai .msgs,.mmsgs{min-width:0;max-width:100%;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.ascroll{scrollbar-width:thin;scrollbar-color:#a6afbd transparent}.ai .msgs::-webkit-scrollbar,.mmsgs::-webkit-scrollbar,.ascroll::-webkit-scrollbar{width:5px}.ai .msgs::-webkit-scrollbar-track,.mmsgs::-webkit-scrollbar-track,.ascroll::-webkit-scrollbar-track{background:transparent}.ai .msgs::-webkit-scrollbar-thumb,.mmsgs::-webkit-scrollbar-thumb,.ascroll::-webkit-scrollbar-thumb{background:#a6afbd;border-radius:8px}.ai .msgs::-webkit-scrollbar-thumb:hover,.mmsgs::-webkit-scrollbar-thumb:hover,.ascroll::-webkit-scrollbar-thumb:hover{background:#7e8998}.pill textarea{overflow-x:hidden;overflow-y:auto;scrollbar-width:none}.pill textarea::-webkit-scrollbar{display:none}#miniComposer .cam,#miniComposer .anab{display:none!important}#miniComposer .pill{padding:6px 8px}#miniComposer .pill textarea{font-size:15px;padding:8px 6px;min-height:40px!important;max-height:120px}
 
 /* Couleurs de syntaxe sur les blocs clairs */
-.reply pre .tok-keyword{color:#7c3aed;font-weight:650}.reply pre .tok-type{color:#1d4ed8;font-weight:600}.reply pre .tok-string{color:#15803d}.reply pre .tok-number{color:#c2410c}.reply pre .tok-comment{color:#748096;font-style:italic}.reply pre .tok-operator{color:#be123c}.reply pre .tok-punct{color:#526174}
+.codeblock pre .tok-keyword{color:#7c3aed;font-weight:650}.codeblock pre .tok-type{color:#1d4ed8;font-weight:600}.codeblock pre .tok-string{color:#15803d}.codeblock pre .tok-number{color:#c2410c}.codeblock pre .tok-comment{color:#748096;font-style:italic}.codeblock pre .tok-operator{color:#be123c}.codeblock pre .tok-punct{color:#526174}
 
 /* Édition accessible du nom de compte */
 .name-cell{flex-wrap:wrap;justify-content:flex-end}.sicon{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.sicon:hover{background:var(--panel);color:var(--ink)}.sicon .i{width:18px;height:18px}.profile-editor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}.profile-editor input{width:min(220px,38vw);min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);font:14px Inter,system-ui,Arial,sans-serif}.profile-editor .sbtn{min-height:36px;padding:0 12px}.profile-editor small{flex-basis:100%;text-align:right;color:var(--bad);font-size:12px}
@@ -773,7 +773,7 @@ const guideLightbox=$("guideLightbox"),guideImage=$("guideLightboxImage"),guideC
 function closeGuideLightbox(){guideLightbox.classList.remove("open");guideLightbox.setAttribute("aria-hidden","true");document.body.style.overflow="";guideImage.removeAttribute("src")}
 $("steps").addEventListener("click",event=>{const button=event.target.closest(".shot-zoom");if(!button)return;const image=button.closest(".shot").querySelector("img");guideImage.src=image.src;guideImage.alt=image.alt;guideCaption.textContent=image.alt;guideLightbox.classList.add("open");guideLightbox.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";guideClose.focus()});
 guideClose.onclick=closeGuideLightbox;guideLightbox.addEventListener("click",event=>{if(event.target===guideLightbox)closeGuideLightbox()});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&guideLightbox.classList.contains("open"))closeGuideLightbox()});
-function go(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));document.querySelectorAll(".nav[data-go]").forEach(b=>b.classList.toggle("on",b.dataset.go===v));document.body.dataset.view=v;if(v!=="trad")$("aiMini").classList.add("hidden");window.scrollTo(0,0)}
+function go(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));document.querySelectorAll(".nav[data-go]").forEach(b=>b.classList.toggle("on",b.dataset.go===v));document.body.dataset.view=v;if(v!=="trad")$("aiMini").classList.add("hidden");if(v==="ai"&&typeof repaintChats==="function")repaintChats();window.scrollTo(0,0)}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 $("collapse").onclick=()=>$("side").classList.toggle("open");
 $("learnBtn").onclick=()=>{$("side").classList.add("open");$("sub").classList.toggle("open");$("learnBtn").classList.toggle("exp");go("learn")};
@@ -788,12 +788,22 @@ al.addEventListener("scroll",()=>{$("alH").scrollTop=al.scrollTop;$("alH").scrol
 $("outH").addEventListener("scroll",()=>{$("outG").scrollTop=$("outH").scrollTop});
 let outText="";function setOut(t){outText=t;paint("out",t,true)}
 function status(t,c){const s=$("status");s.className="status "+(c||"");s.replaceChildren();if(c==="load"){const p=document.createElement("span");p.className="spin";s.append(p)}s.append(t)}
-async function runTranslation(){
- if(!al.value.trim()){status("Écris d’abord un algorithme.","bad");return {success:false,error:"Écris d’abord un algorithme."}}
+function syncAssistantTranslation(algorithm,code,fromAssistant){
+  let changed=false;
+  CHATS.forEach(chat=>chat.m.forEach(item=>{
+   const proposal=item.action_proposal;if(!proposal)return;
+   if(proposal.type==="create_document_solution"&&proposal.inserted&&proposal.algorithm===algorithm){proposal.translation_status="success";proposal.translation_code=code;proposal.translation_error=null;changed=true}
+   else if(proposal.type==="translate_algorithm"&&proposal.algorithm_snapshot===algorithm){proposal.status="done";proposal.translation_code=code;changed=true}
+  }));
+  if(changed){saveCh();if(!fromAssistant&&document.body.dataset.view==="ai")repaintChats()}
+ }
+ async function runTranslation(source="translator"){
+  const translatedAlgorithm=al.value;
+  if(!al.value.trim()){status("Écris d’abord un algorithme.","bad");return {success:false,error:"Écris d’abord un algorithme."}}
  $("go").classList.add("busy");status("Traduction en cours…","load");
- try{const r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({algorithm:al.value})}),d=await r.json();
+ try{const r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({algorithm:translatedAlgorithm})}),d=await r.json();
   if(!r.ok||!d.success){setOut("");const error=(d.line?"Ligne "+d.line+" : ":"")+(d.error||"Erreur inconnue.");status("✗ "+error,"bad");return {success:false,error}}
-  setOut(d.code);status("✓ Traduction terminée.","ok");return {success:true,code:d.code}}
+  setOut(d.code);status("✓ Traduction terminée.","ok");syncAssistantTranslation(translatedAlgorithm,d.code,source==="assistant");return {success:true,code:d.code}}
  catch(e){const error="Impossible de contacter le moteur. Vérifie ta connexion.";status(error,"bad");return {success:false,error}}
  finally{$("go").classList.remove("busy")}
 }
@@ -904,7 +914,7 @@ function renderActionProposal(d,proposal,item){
      const editor=$("al");
      if(!editor||editor.value!==proposal.algorithm){translate.disabled=false;translate.textContent="L’algorithme a changé : vérifie-le avant de traduire";return}
      proposal.translation_status="running";persist();translate.disabled=true;translate.textContent="Traduction en cours…";
-     const result=await runTranslation();
+     const result=await runTranslation("assistant");
      if(result.success){
       proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null;
       persist();translate.textContent="Traduction terminée";
@@ -945,7 +955,7 @@ function renderActionProposal(d,proposal,item){
    if(!editor||editor.value!==proposal.algorithm_snapshot){
     proposal.status="error";persist();card.replaceChildren(el("p","","L’algorithme a changé depuis cette proposition. Demande-moi de le vérifier à nouveau avant de lancer la traduction."));return;
    }
-   go("trad");const result=await runTranslation();
+   go("trad");const result=await runTranslation("assistant");
    if(result.success){
     proposal.status="done";proposal.translation_code=result.code;persist();
     card.replaceChildren(el("p","","Traduction terminée par le moteur officiel."));addOutput(result.code);
