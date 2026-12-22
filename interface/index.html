@@ -63,6 +63,7 @@ main{flex:1;min-width:0;padding:14px 22px 22px;display:flex;flex-direction:colum
 .dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 @keyframes dot{50%{transform:translateY(-5px);opacity:.4}}
 /* assistant */
+.action-proposal{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#f6f8fc;color:var(--ink)}.action-proposal p{margin:0 0 10px}.action-confirm{min-height:40px;padding:0 14px;border:0;border-radius:20px;background:var(--blue);color:#fff;font-weight:600}.action-confirm:disabled{opacity:.6;cursor:default}.action-output{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f8;color:var(--ink);padding:12px;border-radius:12px;max-width:100%;overflow:auto}
 .ai{flex:1;background:var(--panel);border:1px solid #fff;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
 .orb{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9bb8ff 45%,#7a6cff);box-shadow:0 14px 40px rgba(90,100,255,.35);animation:float 4s ease-in-out infinite}
 .ai h2{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.02em}.ai h2 em{font-style:normal;color:var(--blue)}
@@ -567,10 +568,16 @@ al.addEventListener("scroll",()=>{$("alH").scrollTop=al.scrollTop;$("alH").scrol
 $("outH").addEventListener("scroll",()=>{$("outG").scrollTop=$("outH").scrollTop});
 let outText="";function setOut(t){outText=t;paint("out",t,true)}
 function status(t,c){const s=$("status");s.className="status "+(c||"");s.replaceChildren();if(c==="load"){const p=document.createElement("span");p.className="spin";s.append(p)}s.append(t)}
-$("go").onclick=async()=>{if(!al.value.trim()){status("Écris d’abord un algorithme.","bad");return}$("go").classList.add("busy");status("Traduction en cours…","load");
+async function runTranslation(){
+ if(!al.value.trim()){status("Écris d’abord un algorithme.","bad");return {success:false,error:"Écris d’abord un algorithme."}}
+ $("go").classList.add("busy");status("Traduction en cours…","load");
  try{const r=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({algorithm:al.value})}),d=await r.json();
-  if(!r.ok||!d.success){setOut("");status("✗ "+(d.line?"Ligne "+d.line+" : ":"")+(d.error||"Erreur inconnue."),"bad")}else{setOut(d.code);status("✓ Traduction terminée.","ok")}}
- catch(e){status("Impossible de contacter le moteur. Vérifie ta connexion.","bad")}$("go").classList.remove("busy")};
+  if(!r.ok||!d.success){setOut("");const error=(d.line?"Ligne "+d.line+" : ":"")+(d.error||"Erreur inconnue.");status("✗ "+error,"bad");return {success:false,error}}
+  setOut(d.code);status("✓ Traduction terminée.","ok");return {success:true,code:d.code}}
+ catch(e){const error="Impossible de contacter le moteur. Vérifie ta connexion.";status(error,"bad");return {success:false,error}}
+ finally{$("go").classList.remove("busy")}
+}
+$("go").onclick=runTranslation;
 $("clear").onclick=()=>{al.value="";paint("al","");setOut("");status("")};
 $("copy").onclick=async()=>{if(!outText)return;try{await navigator.clipboard.writeText(outText);$("copy").classList.add("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-check");$("copyTxt").textContent="Copié";setTimeout(()=>{$("copy").classList.remove("copied");$("copyIcon").firstElementChild.setAttribute("href","#i-copy");$("copyTxt").textContent="Copier"},1600)}catch(e){status("Copie impossible : sélectionne le code.","bad")}};
 $("file").onchange=e=>{const f=e.target.files[0];if(!f||f.size>100000)return status("Fichier trop gros.","bad");const r=new FileReader();r.onload=()=>{al.value=r.result;paint("al",al.value)};r.readAsText(f)};
@@ -716,7 +723,7 @@ function composer(host,msgs,full){
   const userMsg=msg(msgs,prompt,"u");showAttachmentCards(userMsg,selected);
   const pending=el("div","m a");const dots=el("span","typing-dots");dots.append(el("i"),el("i"),el("i"));pending.append(dots);msgs.append(pending);msgs.scrollTop=msgs.scrollHeight;
   const payload=selected.map(({name,mime_type,data})=>({name,mime_type,data}));
-  try{const result=await window.acSendAI(prompt,payload);pending.replaceChildren();const body=el("div","answer-body");renderRichText(body,result.answer);pending.append(body);if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderSelected();if(full)saveActiveChat(prompt,result.answer,userMsg)}
+  try{const result=await window.acSendAI(prompt,payload);pending.replaceChildren();const body=el("div","answer-body");renderRichText(body,result.answer);pending.append(body);if(result.action_proposal){const proposal=result.action_proposal,card=el("div","action-proposal"),label=proposal.type==="replace_algorithm"?"Remplacer le contenu de l’éditeur par la correction proposée ?":"Lancer la traduction de l’algorithme actuel avec le moteur AlgoConvertisseur ?";card.append(el("p","",label));const action=el("button","action-confirm",proposal.type==="replace_algorithm"?"Autoriser et remplacer":"Autoriser et traduire");action.type="button";action.onclick=async()=>{action.disabled=true;if(proposal.type==="replace_algorithm"){al.value=proposal.algorithm;paint("al",al.value);go("trad");card.replaceChildren(el("p","","L’algorithme a été remplacé dans l’éditeur."));}else{go("trad");const result=await runTranslation();card.replaceChildren(el("p","",result.success?"Traduction terminée par le moteur officiel.":"La traduction a échoué : "+result.error));if(result.success){const output=el("pre","action-output");output.textContent=result.code;pending.append(output);}}};card.append(action);pending.append(card);}if(result.provider)pending.append(el("small","meta","Réponse via "+result.provider));selected.splice(0);renderSelected();if(full)saveActiveChat(prompt,result.answer,userMsg)}
   catch(error){pending.replaceChildren();renderRichText(pending,error.message||"La demande n’a pas abouti.");if(error.code==="LOGIN_REQUIRED")setTimeout(()=>{window.location.href="/connexion"},900)}
   finally{busy=false;ta.disabled=false;snd.disabled=false;plus.disabled=false;ta.focus();msgs.scrollTop=msgs.scrollHeight}
  }
@@ -807,7 +814,7 @@ window.acSendAI=async (question,attachments=[])=>{
  conversation.push({role:"user",content:question},{role:"assistant",content:result.answer});
  if(conversation.length>20)conversation=conversation.slice(-20);
  setCredits(result.credits_remaining);
- return {answer:result.answer,provider:result.provider};
+ return {answer:result.answer,provider:result.provider,action_proposal:result.action_proposal||null};
 };
 window.acClearAI=()=>{conversation=[];conversationAttachments=[]};
 renderHistory();if(chatSessions.length){const latest=chatSessions.slice().sort((a,b)=>b.updatedAt-a.updatedAt)[0];openSavedChat(latest.id)}
