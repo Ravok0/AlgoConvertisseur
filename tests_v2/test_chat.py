@@ -204,12 +204,13 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):  # attac
         engine.dispose()
 
 
-def test_algorithm_photo_request_uses_official_converter(monkeypatch):
+def test_algorithm_photo_request_proposes_replacement_without_translating(monkeypatch):
     import asyncio
     from v2_backend import chat
 
     algorithm = "Algorithme Test\nVariables n : entier\nDébut\n    Ecrire(n)\nFin"
     fence = chr(96) * 3
+
     async def fake_vision(messages, images=None):
         assert images
         assert "Ne génère PAS de code C" in messages[-1]["content"]
@@ -224,11 +225,13 @@ def test_algorithm_photo_request_uses_official_converter(monkeypatch):
     )
 
     assert provider == "Gemini"
-    assert "Algorithme corrigé :" in answer
-    assert fence + "algo" in answer
-    assert "Traduction générée par notre moteur :" in answer
-    assert fence + "c" in answer
-    assert "#include" in answer
+    assert "remplacer le contenu de l'éditeur" in answer
+    assert "[[AC_ACTION]]" in answer
+    assert "Traduction générée par notre moteur" not in answer
+    clean, proposal = chat._extract_action_proposal(answer, "")
+    assert proposal["type"] == "replace_algorithm"
+    assert proposal["algorithm"] == algorithm
+    assert "[[AC_ACTION]]" not in clean
 
 
 def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
