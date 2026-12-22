@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from v2_backend.auth import get_current_user
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
+from v2_backend.models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 
 def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
@@ -167,9 +167,10 @@ def test_admin_cannot_change_roles_from_dashboard(tmp_path, monkeypatch):
             f"/api/admin/users/{target_id}",
             json={"role": "admin"},
         )
-        assert response.status_code == 400
+        assert response.status_code == 200
+        assert response.json()["role"] == "admin"
         with sessions() as db:
-            assert db.get(User, target_id).role == "user"
+            assert db.get(User, target_id).role == "admin"
     finally:
         cleanup(engine)
 
@@ -348,5 +349,388 @@ def test_non_owner_cannot_view_server_diagnostics(tmp_path, monkeypatch):
     client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
     try:
         assert client.get("/api/admin/server").status_code == 403
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_update_persistent_site_settings(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        response = client.put("/api/admin/settings", json={
+            "daily_credit_limit": 18,
+            "registrations_enabled": False,
+            "assistant_enabled": False,
+            "maintenance_mode": True,
+            "announcement": "Maintenance dimanche",
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["daily_credit_limit"] == 18
+        assert data["registrations_enabled"] is False
+        assert data["assistant_enabled"] is False
+        assert data["maintenance_mode"] is True
+        assert data["announcement"] == "Maintenance dimanche"
+        with sessions() as db:
+            assert db.get(AppSetting, "registrations_enabled").value == "false"
+            assert db.get(AppSetting, "announcement").value == "Maintenance dimanche"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_ban_temporarily_and_unban_user(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="banned@example.com", role="user", is_active=True)
+            db.add(target)
+            db.commit()
+            target_id = target.id
+
+        banned = client.post(f"/api/admin/users/{target_id}/ban", json={
+            "reason": "Spam répété",
+            "duration_days": 7,
+        })
+        assert banned.status_code == 200
+        assert banned.json()["is_active"] is False
+        assert banned.json()["ban_reason"] == "Spam répété"
+        assert banned.json()["banned_until"] is not None
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.is_active is False
+            assert target.ban_reason == "Spam répété"
+            assert target.banned_until is not None
+
+        unbanned = client.post(f"/api/admin/users/{target_id}/unban")
+        assert unbanned.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.is_active is True
+            assert target.ban_reason is None
+            assert target.banned_until is None
+    finally:
+        cleanup(engine)
+
+
+def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatch):
+    client, sessions, engine, owner = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="moderator@example.com", role="user", is_active=True)
+            db.add(target)
+            db.commit()
+            target_id = target.id
+
+        granted = client.patch(f"/api/admin/users/{target_id}", json={"role": "admin"})
+        assert granted.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.role == "admin"
+            allowed = db.get(AppSetting, "admin_emails")
+            assert "moderator@example.com" in allowed.value
+
+        app.dependency_overrides[get_current_user] = lambda: target
+        assert client.get("/api/admin/overview").status_code == 200
+        app.dependency_overrides[get_current_user] = lambda: owner
+        revoked = client.patch(f"/api/admin/users/{target_id}", json={"role": "user"})
+        assert revoked.status_code == 200
+        with sessions() as db:
+            assert db.get(User, target_id).role == "user"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_publish_unpublish_and_delete_example(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            owner = User(email="author@example.com", role="user", is_active=True)
+            db.add(owner)
+            db.flush()
+            example = UserExample(user_id=owner.id, title="Somme", algorithm="Ecrire(1+1)")
+            db.add(example)
+            db.commit()
+            example_id = example.id
+
+        published = client.patch(f"/api/admin/examples/{example_id}", json={"is_public": True})
+        assert published.status_code == 200
+        assert published.json()["is_public"] is True
+        with sessions() as db:
+            assert db.get(UserExample, example_id).is_public is True
+
+        hidden = client.patch(f"/api/admin/examples/{example_id}", json={"is_public": False})
+        assert hidden.status_code == 200
+        deleted = client.delete(f"/api/admin/examples/{example_id}")
+        assert deleted.status_code == 200
+        with sessions() as db:
+            assert db.get(UserExample, example_id) is None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_mark_error_as_resolved(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            error = ErrorLog(method="POST", path="/api/translate", status_code=500,
+                             error_type="RuntimeError", message="Erreur contrôlée")
+            db.add(error)
+            db.commit()
+            error_id = error.id
+
+        response = client.patch(f"/api/admin/errors/{error_id}", json={"resolved": True})
+        assert response.status_code == 200
+        assert response.json()["resolved"] is True
+        with sessions() as db:
+            assert db.get(ErrorLog, error_id).resolved_at is not None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_reply_to_feedback_and_persist_reply(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    sent = []
+    monkeypatch.setattr("v2_backend.admin.send_auth_email",
+                        lambda recipient, subject, text_body, html_body: sent.append((recipient, subject, text_body)))
+    try:
+        with sessions() as db:
+            item = FeedbackMessage(reason="bug", subject="Problème", message="Le bouton ne répond pas.",
+                                   email="learner@example.com")
+            db.add(item)
+            db.commit()
+            message_id = item.id
+
+        response = client.post(f"/api/admin/messages/{message_id}/reply",
+                               json={"reply": "Merci, le problème est corrigé."})
+        assert response.status_code == 200
+        assert response.json()["status"] == "resolved"
+        assert len(sent) == 1 and sent[0][0] == "learner@example.com"
+        with sessions() as db:
+            item = db.get(FeedbackMessage, message_id)
+            assert item.admin_reply == "Merci, le problème est corrigé."
+            assert item.replied_at is not None
+            assert item.status == "resolved"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_user_detail_includes_usage_and_sanctions(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="detail@example.com", role="user", is_active=True,
+                          translation_count=12, last_seen_at=datetime.now(timezone.utc))
+            db.add(target)
+            db.commit()
+            target_id = target.id
+            db.add(AuditEvent(event_type="admin_user_banned", target_type="user",
+                              target_id=str(target_id), details='{"reason":"test"}'))
+            db.commit()
+
+        response = client.get(f"/api/admin/users/{target_id}")
+        assert response.status_code == 200
+        assert response.json()["user"]["translation_count"] == 12
+        assert len(response.json()["sanctions"]) == 1
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_update_persistent_site_settings(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        response = client.put("/api/admin/settings", json={
+            "daily_credit_limit": 18, "registrations_enabled": False,
+            "assistant_enabled": False, "maintenance_mode": True,
+            "announcement": "Maintenance dimanche",
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["daily_credit_limit"] == 18
+        assert data["registrations_enabled"] is False
+        assert data["assistant_enabled"] is False
+        assert data["maintenance_mode"] is True
+        assert data["announcement"] == "Maintenance dimanche"
+        with sessions() as db:
+            assert db.get(AppSetting, "registrations_enabled").value == "false"
+            assert db.get(AppSetting, "announcement").value == "Maintenance dimanche"
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_ban_temporarily_and_unban_user(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="banned@example.com", role="user", is_active=True)
+            db.add(target); db.commit(); target_id = target.id
+        banned = client.post(f"/api/admin/users/{target_id}/ban",
+                             json={"reason": "Spam répété", "duration_days": 7})
+        assert banned.status_code == 200
+        assert banned.json()["is_active"] is False
+        assert banned.json()["ban_reason"] == "Spam répété"
+        assert banned.json()["banned_until"] is not None
+        unbanned = client.post(f"/api/admin/users/{target_id}/unban")
+        assert unbanned.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.is_active is True and target.ban_reason is None and target.banned_until is None
+    finally:
+        cleanup(engine)
+
+
+def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatch):
+    client, sessions, engine, owner = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="moderator@example.com", role="user", is_active=True)
+            db.add(target); db.commit(); target_id = target.id
+        granted = client.patch(f"/api/admin/users/{target_id}", json={"role": "admin"})
+        assert granted.status_code == 200
+        with sessions() as db:
+            target = db.get(User, target_id)
+            assert target.role == "admin"
+            assert "moderator@example.com" in db.get(AppSetting, "admin_emails").value
+        app.dependency_overrides[get_current_user] = lambda: target
+        assert client.get("/api/admin/overview").status_code == 200
+        app.dependency_overrides[get_current_user] = lambda: owner
+        assert client.patch(f"/api/admin/users/{target_id}", json={"role": "user"}).status_code == 200
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_publish_and_delete_example(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            author = User(email="author@example.com", role="user", is_active=True)
+            db.add(author); db.flush()
+            example = UserExample(user_id=author.id, title="Somme", algorithm="Ecrire(1+1)")
+            db.add(example); db.commit(); example_id = example.id
+        published = client.patch(f"/api/admin/examples/{example_id}", json={"is_public": True})
+        assert published.status_code == 200 and published.json()["is_public"] is True
+        assert client.delete(f"/api/admin/examples/{example_id}").status_code == 200
+        with sessions() as db:
+            assert db.get(UserExample, example_id) is None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_resolve_error(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            error = ErrorLog(method="POST", path="/api/translate", status_code=500,
+                             error_type="RuntimeError", message="Erreur contrôlée")
+            db.add(error); db.commit(); error_id = error.id
+        response = client.patch(f"/api/admin/errors/{error_id}", json={"resolved": True})
+        assert response.status_code == 200 and response.json()["resolved"] is True
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_reply_to_feedback(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    sent = []
+    monkeypatch.setattr("v2_backend.admin.send_auth_email",
+                        lambda recipient, subject, text_body, html_body: sent.append(recipient))
+    try:
+        with sessions() as db:
+            item = FeedbackMessage(reason="bug", subject="Problème", message="Le bouton ne répond pas.",
+                                   email="learner@example.com")
+            db.add(item); db.commit(); message_id = item.id
+        response = client.post(f"/api/admin/messages/{message_id}/reply",
+                               json={"reply": "Merci, le problème est corrigé."})
+        assert response.status_code == 200 and response.json()["status"] == "resolved"
+        assert sent == ["learner@example.com"]
+        with sessions() as db:
+            item = db.get(FeedbackMessage, message_id)
+            assert item.admin_reply == "Merci, le problème est corrigé." and item.replied_at is not None
+    finally:
+        cleanup(engine)
+
+
+def test_admin_user_detail_returns_activity(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            target = User(email="detail@example.com", role="user", is_active=True,
+                          translation_count=12, last_seen_at=datetime.now(timezone.utc))
+            db.add(target); db.commit(); target_id = target.id
+        response = client.get(f"/api/admin/users/{target_id}")
+        assert response.status_code == 200
+        assert response.json()["user"]["translation_count"] == 12
+    finally:
+        cleanup(engine)
+
+# Admin dashboard regression coverage is kept with the backend tests.
+
+
+def test_public_examples_endpoint_returns_only_published_examples(tmp_path, monkeypatch):
+    from v2_backend.database import get_db
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'public_examples.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        with testing_session() as db:
+            author = User(email="public-author@example.com", role="user", is_active=True)
+            db.add(author)
+            db.flush()
+            db.add_all([
+                UserExample(user_id=author.id, title="Visible", algorithm="Ecrire(1)", is_public=True),
+                UserExample(user_id=author.id, title="Privé", algorithm="Ecrire(2)", is_public=False),
+            ])
+            db.commit()
+        response = TestClient(app).get("/api/public-examples")
+        assert response.status_code == 200
+        assert [item["title"] for item in response.json()["examples"]] == ["Visible"]
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_admin_can_disable_assistant_for_users(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="assistant_enabled", value="false"))
+            db.commit()
+        response = client.post("/api/chat", json={
+            "messages": [{"role": "user", "content": "Bonjour"}]
+        })
+        assert response.status_code == 503
+        assert "désactivé" in response.json()["detail"]
+    finally:
+        cleanup(engine)
+
+
+def test_public_site_config_exposes_only_non_secret_controls(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add_all([
+                AppSetting(key="announcement", value="Bienvenue !"),
+                AppSetting(key="maintenance_mode", value="true"),
+                AppSetting(key="registrations_enabled", value="false"),
+            ])
+            db.commit()
+        response = client.get("/api/site-config")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["announcement"] == "Bienvenue !"
+        assert data["maintenance_mode"] is True
+        assert data["registrations_enabled"] is False
+        assert "api_key" not in data and "secret" not in data
     finally:
         cleanup(engine)

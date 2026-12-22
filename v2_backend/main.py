@@ -28,7 +28,7 @@ from .limits import limiter
 from .email_service import send_auth_email
 from .auth import _claims_from_request
 from .database import get_db, SessionLocal
-from .models import ErrorLog, FeedbackMessage, User
+from .models import AppSetting, AuditEvent, ErrorLog, FeedbackMessage, User, UserExample
 
 settings = get_settings()
 app = FastAPI(
@@ -224,7 +224,7 @@ def guide_capture(filename: str):
 
 @app.post("/api/translate")
 @limiter.limit("30/minute")
-async def translate(request: Request):
+async def translate(request: Request, db: Session = Depends(get_db)):
     try:
         raw_body = await request.body()
         if not raw_body:
@@ -245,7 +245,48 @@ async def translate(request: Request):
                 status_code=413,
             )
 
-        return {"success": True, "code": generate_c(algorithm)}
+        try:
+            maintenance = db.get(AppSetting, "maintenance_mode")
+        except Exception:
+            db.rollback()
+            maintenance = None
+        if maintenance is not None and maintenance.value.lower() == "true":
+            owner_email = (settings.admin_email or "").strip().lower()
+            requester_is_owner = False
+            if owner_email and request.headers.get("authorization"):
+                try:
+                    maintenance_claims = _claims_from_request(request, require_verified=True)
+                    requester_is_owner = str(maintenance_claims.get("email", "")).strip().lower() == owner_email
+                except Exception:
+                    requester_is_owner = False
+            if not requester_is_owner:
+                return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance."}, status_code=503)
+        generated_code = generate_c(algorithm)
+        tracked_user = None
+        if request.headers.get("authorization"):
+            try:
+                claims = _claims_from_request(request, require_verified=True)
+                tracked_user = db.scalar(select(User).where(User.firebase_uid == str(claims.get("uid", ""))))
+            except Exception:
+                db.rollback()
+                tracked_user = None
+        from datetime import datetime, timezone
+        if tracked_user is not None and tracked_user.is_active:
+            tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
+            tracked_user.last_seen_at = datetime.now(timezone.utc)
+        try:
+            db.add(AuditEvent(
+                actor_user_id=tracked_user.id if tracked_user is not None else None,
+                event_type="translation_completed",
+                target_type="user" if tracked_user is not None else "anonymous",
+                target_id=str(tracked_user.id) if tracked_user is not None else None,
+                details="{}",
+            ))
+            db.commit()
+        except Exception:
+            # Analytics are best-effort; they must never break public translation.
+            db.rollback()
+        return {"success": True, "code": generated_code}
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JSONResponse({"error": "La requête reçue est invalide."}, status_code=400)
     except ValueError as error:
@@ -336,6 +377,37 @@ def submit_feedback(request: Request, payload: FeedbackPayload, db: Session = De
         "message": "Ton message a bien été enregistré." if not email_sent else "Ton message a bien été envoyé.",
         "email_sent": email_sent,
     }
+
+@app.get("/api/public-examples")
+def public_examples(db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(UserExample, User).outerjoin(User, UserExample.user_id == User.id)
+        .where(UserExample.is_public.is_(True))
+        .order_by(UserExample.updated_at.desc(), UserExample.id.desc())
+        .limit(50)
+    ).all()
+    return {"examples": [{
+        "id": example.id,
+        "title": example.title,
+        "algorithm": example.algorithm,
+        "author": owner.display_name if owner else None,
+        "created_at": example.created_at.isoformat(),
+    } for example, owner in rows]}
+
+
+@app.get("/api/site-config")
+def public_site_config(db: Session = Depends(get_db)):
+    def read_bool(key: str, default: bool) -> bool:
+        setting = db.get(AppSetting, key)
+        return default if setting is None else setting.value.lower() == "true"
+    announcement = db.get(AppSetting, "announcement")
+    return {
+        "registrations_enabled": read_bool("registrations_enabled", True),
+        "assistant_enabled": read_bool("assistant_enabled", True),
+        "maintenance_mode": read_bool("maintenance_mode", False),
+        "announcement": announcement.value if announcement else "",
+    }
+
 
 @app.get("/health", include_in_schema=False)
 def health():

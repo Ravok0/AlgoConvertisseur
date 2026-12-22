@@ -1,6 +1,8 @@
 """Administrative API for the AlgoConvertisseur owner dashboard."""
 import json
+import html
 import platform
+import json
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -17,6 +19,9 @@ from .database import get_db
 from .limits import limiter
 from .config import get_settings
 from .models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
+from .email_service import send_auth_email
+from firebase_admin import auth as firebase_auth
+from .firebase_service import get_firebase_app
 
 settings = get_settings()
 SERVER_STARTED_AT = datetime.now(timezone.utc)
@@ -25,11 +30,31 @@ SERVER_STARTED_MONOTONIC = time.monotonic()
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
-def require_admin(user: User = Depends(get_current_user)) -> User:
+def _allowed_admin_emails(db: Session) -> set[str]:
+    setting = db.get(AppSetting, "admin_emails")
+    if setting is None:
+        return set()
+    try:
+        return {str(value).strip().lower() for value in json.loads(setting.value) if value}
+    except (TypeError, ValueError):
+        return set()
+
+
+def _is_owner(user: User) -> bool:
     configured_owner = (settings.admin_email or "").strip().lower()
-    if not configured_owner or user.email.strip().lower() != configured_owner or user.role != "admin":
-        raise HTTPException(status_code=403, detail="Accès réservé au compte administrateur officiel.")
+    return bool(configured_owner and user.email.strip().lower() == configured_owner)
+
+
+def require_admin(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    if user.role != "admin" or not (_is_owner(user) or user.email.strip().lower() in _allowed_admin_emails(db)):
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs autorisés.")
     return user
+
+
+def require_owner(admin: User = Depends(require_admin)) -> User:
+    if not _is_owner(admin):
+        raise HTTPException(status_code=403, detail="Cette action est réservée à l'administrateur principal.")
+    return admin
 
 
 def _audit(db: Session, actor: User, event_type: str, target_type: str | None = None,
@@ -56,6 +81,23 @@ class DailyCreditLimitUpdate(BaseModel):
     daily_credit_limit: int = Field(ge=1, le=1000)
 
 
+class BanUserPayload(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    duration_days: int = Field(ge=0, le=3650)
+
+
+class MessageReplyPayload(BaseModel):
+    reply: str = Field(min_length=2, max_length=4000)
+
+
+class AdminSettingsUpdate(BaseModel):
+    daily_credit_limit: int | None = Field(default=None, ge=1, le=1000)
+    registrations_enabled: bool | None = None
+    assistant_enabled: bool | None = None
+    maintenance_mode: bool | None = None
+    announcement: str | None = Field(default=None, max_length=160)
+
+
 @router.get("/overview")
 @limiter.limit("60/minute")
 def overview(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
@@ -68,6 +110,10 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     verified_users = db.scalar(select(func.count(User.id)).where(User.email_verified_at.is_not(None))) or 0
     new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == now.date())) or 0
     total_examples = db.scalar(select(func.count(UserExample.id))) or 0
+    pending_messages = db.scalar(select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new")) or 0
+    online_users = db.scalar(select(func.count(User.id)).where(User.last_seen_at >= now - timedelta(minutes=5))) or 0
+    banned_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0
+    total_translations = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")) or 0
     usage_rows = db.execute(
         select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
         .where(DailyUsage.usage_date >= since)
@@ -75,8 +121,17 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
         .order_by(DailyUsage.usage_date.asc())
     ).all()
     usage = [{"date": day, "credits_used": max(0, int(count or 0))} for day, count in usage_rows]
+    translation_rows = db.execute(
+        select(func.date(AuditEvent.created_at), func.count(AuditEvent.id))
+        .where(AuditEvent.event_type == "translation_completed", AuditEvent.created_at >= datetime.combine(
+            now.date() - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc
+        ))
+        .group_by(func.date(AuditEvent.created_at))
+        .order_by(func.date(AuditEvent.created_at).asc())
+    ).all()
+    daily_translations = [{"date": str(day), "translations": int(count or 0)} for day, count in translation_rows]
     recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
-    recent_events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(12)).all()
+    recent_events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).limit(12)).all()
     credits_used_today = db.scalar(
         select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)
     ) or 0
@@ -86,12 +141,18 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "total_users": total_users, "active_users": active_users,
             "verified_users": verified_users, "new_today": new_today,
             "total_examples": total_examples,
+            "pending_messages": pending_messages,
+            "online_users": online_users,
+            "banned_users": banned_users,
+            "total_translations": max(0, int(total_translations)),
             "credits_used_today": max(0, int(credits_used_today)),
         },
         "daily_usage": usage,
+        "daily_translations": daily_translations,
         "recent_users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active,
+            "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "is_active": u.is_active,
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
         } for u in recent_users],
@@ -111,12 +172,26 @@ def list_users(
     q: str = Query(default="", max_length=200),
     offset: int = Query(default=0, ge=0, le=100000),
     limit: int = Query(default=25, ge=1, le=100),
+    status: str = Query(default="all", pattern="^(all|online|banned|active)$"),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     daily_credit_limit = get_daily_credit_limit(db)
     stmt = select(User)
     count_stmt = select(func.count(User.id))
+    now = datetime.now(timezone.utc)
+    if status == "online":
+        condition = User.last_seen_at >= now - timedelta(minutes=5)
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
+    elif status == "banned":
+        condition = User.is_active.is_(False)
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
+    elif status == "active":
+        condition = User.is_active.is_(True)
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
     if q.strip():
         term = f"%{q.strip().lower()}%"
         condition = or_(func.lower(User.email).like(term), func.lower(func.coalesce(User.display_name, "")).like(term))
@@ -137,6 +212,11 @@ def list_users(
             "role": u.role, "is_active": u.is_active,
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
+            "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
+            "online": bool(u.last_seen_at and (now - (u.last_seen_at if u.last_seen_at.tzinfo else u.last_seen_at.replace(tzinfo=timezone.utc))).total_seconds() <= 300),
+            "translation_count": max(0, int(u.translation_count or 0)),
+            "ban_reason": u.ban_reason,
+            "banned_until": u.banned_until.isoformat() if u.banned_until else None,
             "credits_used_today": max(0, usage_map.get(u.id, 0)),
             "credits_remaining_today": max(0, daily_credit_limit - usage_map.get(u.id, 0)),
         } for u in users],
@@ -157,17 +237,31 @@ def update_user(
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
     if target.id == admin.id and data.is_active is False:
         raise HTTPException(status_code=400, detail="Tu ne peux pas désactiver ton propre compte.")
+    changes = {}
     if data.role is not None:
-        raise HTTPException(status_code=400, detail="Le rôle administrateur est contrôlé par la configuration sécurisée du serveur.")
+        if not _is_owner(admin):
+            raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier les droits.")
+        if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower():
+            raise HTTPException(status_code=400, detail="Le compte administrateur principal est protégé.")
+        allowed = _allowed_admin_emails(db)
+        if data.role == "admin":
+            allowed.add(target.email.strip().lower())
+            target.role = "admin"
+        else:
+            allowed.discard(target.email.strip().lower())
+            target.role = "user"
+        setting = db.get(AppSetting, "admin_emails")
+        serialized = json.dumps(sorted(allowed), ensure_ascii=False)
+        if setting is None:
+            db.add(AppSetting(key="admin_emails", value=serialized))
+        else:
+            setting.value = serialized
+        changes["role"] = data.role
     if target.email.strip().lower() == (settings.admin_email or "").strip().lower() and data.is_active is False:
         raise HTTPException(status_code=400, detail="Le compte administrateur officiel ne peut pas être désactivé depuis cette console.")
-    changes = {}
     if data.is_active is not None and target.is_active != data.is_active:
         target.is_active = data.is_active
         changes["is_active"] = data.is_active
-    if data.role is not None and target.role != data.role:
-        target.role = data.role
-        changes["role"] = data.role
     if changes:
         _audit(db, admin, "admin_user_updated", "user", str(target.id), changes)
         db.commit()
@@ -220,30 +314,56 @@ def get_admin_settings(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return {"daily_credit_limit": get_daily_credit_limit(db), "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT}
+    def read_bool(key: str, default: bool) -> bool:
+        item = db.get(AppSetting, key)
+        return default if item is None else item.value.lower() == "true"
+    announcement = db.get(AppSetting, "announcement")
+    return {
+        "daily_credit_limit": get_daily_credit_limit(db),
+        "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT,
+        "registrations_enabled": read_bool("registrations_enabled", True),
+        "assistant_enabled": read_bool("assistant_enabled", True),
+        "maintenance_mode": read_bool("maintenance_mode", False),
+        "announcement": announcement.value if announcement else "",
+    }
 
 
 @router.put("/settings")
 @limiter.limit("10/minute")
 def update_admin_settings(
     request: Request,
-    data: DailyCreditLimitUpdate,
+    data: AdminSettingsUpdate,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    setting = db.get(AppSetting, "daily_credit_limit")
-    previous = get_daily_credit_limit(db)
-    if setting is None:
-        setting = AppSetting(key="daily_credit_limit", value=str(data.daily_credit_limit))
-        db.add(setting)
-    else:
-        setting.value = str(data.daily_credit_limit)
-    if previous != data.daily_credit_limit:
-        _audit(db, admin, "admin_daily_credit_limit_updated", "setting", "daily_credit_limit", {
-            "previous": previous, "current": data.daily_credit_limit,
-        })
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Aucun réglage à enregistrer.")
+    if any(key in changes for key in ("registrations_enabled", "maintenance_mode")) and not _is_owner(admin):
+        raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier ces réglages.")
+    for key, value in changes.items():
+        setting = db.get(AppSetting, key)
+        serialized = str(value).lower() if isinstance(value, bool) else str(value)
+        previous = get_daily_credit_limit(db) if key == "daily_credit_limit" else (setting.value if setting else None)
+        if previous != serialized:
+            if setting is None:
+                db.add(AppSetting(key=key, value=serialized))
+            else:
+                setting.value = serialized
+            event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
+            audit_previous = int(previous) if key == "daily_credit_limit" and previous is not None else previous
+            audit_current = int(value) if key == "daily_credit_limit" else serialized
+            _audit(db, admin, event_type, "setting", key, {
+                "previous": audit_previous, "current": audit_current,
+            })
     db.commit()
-    return {"daily_credit_limit": data.daily_credit_limit}
+    return {
+        "daily_credit_limit": get_daily_credit_limit(db),
+        "registrations_enabled": db.get(AppSetting, "registrations_enabled").value.lower() == "true" if db.get(AppSetting, "registrations_enabled") else True,
+        "assistant_enabled": db.get(AppSetting, "assistant_enabled").value.lower() == "true" if db.get(AppSetting, "assistant_enabled") else True,
+        "maintenance_mode": db.get(AppSetting, "maintenance_mode").value.lower() == "true" if db.get(AppSetting, "maintenance_mode") else False,
+        "announcement": db.get(AppSetting, "announcement").value if db.get(AppSetting, "announcement") else "",
+    }
 
 
 @router.get("/events")
@@ -255,8 +375,8 @@ def list_events(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    total = db.scalar(select(func.count(AuditEvent.id))) or 0
-    events = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)).all()
+    total = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type != "translation_completed")) or 0
+    events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).offset(offset).limit(limit)).all()
     return {
         "total": total, "offset": offset, "limit": limit,
         "events": [{
@@ -311,6 +431,8 @@ def list_messages(
             "algorithm": item.algorithm, "status": item.status,
             "created_at": item.created_at.isoformat(),
             "resolved_at": item.resolved_at.isoformat() if item.resolved_at else None,
+            "admin_reply": item.admin_reply,
+            "replied_at": item.replied_at.isoformat() if item.replied_at else None,
         } for item in rows],
     }
 
@@ -379,6 +501,7 @@ def list_examples(
             "user_name": owner.display_name if owner else None,
             "created_at": example.created_at.isoformat(),
             "updated_at": example.updated_at.isoformat(),
+            "is_public": example.is_public,
         } for example, owner in rows],
     }
 
@@ -392,17 +515,21 @@ def list_errors(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    total = db.scalar(select(func.count(ErrorLog.id))) or 0
+    total = db.scalar(select(func.count(ErrorLog.id)).where(ErrorLog.resolved_at.is_(None))) or 0
     rows = db.scalars(
-        select(ErrorLog).order_by(ErrorLog.created_at.desc(), ErrorLog.id.desc())
+        select(ErrorLog).where(ErrorLog.resolved_at.is_(None))
+        .order_by(ErrorLog.created_at.desc(), ErrorLog.id.desc())
         .offset(offset).limit(limit)
     ).all()
+    unresolved = total
     return {
-        "total": total, "offset": offset, "limit": limit,
+        "total": total, "unresolved": unresolved, "offset": offset, "limit": limit,
         "errors": [{
             "id": row.id, "method": row.method, "path": row.path,
             "status_code": row.status_code, "error_type": row.error_type,
             "message": row.message, "created_at": row.created_at.isoformat(),
+            "resolved": row.resolved_at is not None,
+            "resolved_at": row.resolved_at.isoformat() if row.resolved_at else None,
         } for row in rows],
     }
 
@@ -431,13 +558,188 @@ def assistant_status(
         .group_by(AuditEvent.target_id)
     ).all()
     usage = {name: int(count) for name, count in rows if name}
+    today = datetime.now(timezone.utc).date().isoformat()
+    questions_today = db.scalar(select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)) or 0
+    users_today = db.scalar(select(func.count(DailyUsage.id)).where(DailyUsage.usage_date == today, DailyUsage.credits_used > 0)) or 0
+    average_credits_per_user_today = round(max(0, int(questions_today)) / users_today, 2) if users_today else 0
+    top_rows = db.execute(
+        select(User.id, User.email, User.display_name, DailyUsage.credits_used)
+        .join(DailyUsage, DailyUsage.user_id == User.id)
+        .where(DailyUsage.usage_date == today)
+        .order_by(DailyUsage.credits_used.desc()).limit(5)
+    ).all()
     return {
         "providers": providers,
         "fallback_order": ["Gemini", "Groq", "OpenRouter"],
         "usage_7d": [{"provider": item["name"], "requests": usage.get(item["name"], 0)} for item in providers],
         "total_requests_7d": sum(usage.values()),
+        "questions_today": max(0, int(questions_today)),
+        "users_today": users_today,
+        "average_credits_per_user_today": average_credits_per_user_today,
+        "daily_credit_limit": get_daily_credit_limit(db),
+        "top_users_today": [{"id": row.id, "email": row.email, "display_name": row.display_name,
+                            "credits_used": max(0, int(row.credits_used or 0))} for row in top_rows],
         "tracking_note": "Les statistiques commencent à être collectées à partir de l’activation de cette version. Aucun contenu de conversation n’est conservé dans ces statistiques.",
     }
+
+
+
+
+@router.get("/users/{user_id}")
+@limiter.limit("30/minute")
+def user_detail(request: Request, user_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    events = db.scalars(select(AuditEvent).where(
+        AuditEvent.target_type == "user", AuditEvent.target_id == str(user_id)
+    ).order_by(AuditEvent.created_at.desc()).limit(30)).all()
+    usage = db.scalars(select(DailyUsage).where(DailyUsage.user_id == user_id)
+                       .order_by(DailyUsage.usage_date.desc()).limit(30)).all()
+    return {
+        "user": {"id": target.id, "email": target.email, "display_name": target.display_name,
+                 "role": target.role, "is_owner": target.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "is_active": target.is_active,
+                 "email_verified": target.email_verified_at is not None,
+                 "created_at": target.created_at.isoformat(),
+                 "last_seen_at": target.last_seen_at.isoformat() if target.last_seen_at else None,
+                 "translation_count": target.translation_count, "ban_reason": target.ban_reason,
+                 "banned_until": target.banned_until.isoformat() if target.banned_until else None},
+        "usage": [{"date": row.usage_date, "credits_used": row.credits_used} for row in usage],
+        "sanctions": [{"event_type": event.event_type, "details": event.details,
+                       "created_at": event.created_at.isoformat()} for event in events
+                      if event.event_type in {"admin_user_banned", "admin_user_unbanned"}],
+    }
+
+
+@router.post("/users/{user_id}/ban")
+@limiter.limit("10/minute")
+def ban_user(request: Request, user_id: int, data: BanUserPayload, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+        raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
+    now = datetime.now(timezone.utc)
+    target.is_active = False
+    target.ban_reason = data.reason.strip()
+    target.banned_until = now + timedelta(days=data.duration_days) if data.duration_days else None
+    _audit(db, admin, "admin_user_banned", "user", str(target.id), {
+        "reason": target.ban_reason, "duration_days": data.duration_days,
+        "banned_until": target.banned_until.isoformat() if target.banned_until else None,
+    })
+    db.commit()
+    return {"id": target.id, "is_active": False, "ban_reason": target.ban_reason,
+            "banned_until": target.banned_until.isoformat() if target.banned_until else None}
+
+
+@router.post("/users/{user_id}/unban")
+@limiter.limit("10/minute")
+def unban_user(request: Request, user_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    if target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+        raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
+    target.is_active = True
+    target.ban_reason = None
+    target.banned_until = None
+    _audit(db, admin, "admin_user_unbanned", "user", str(target.id), {})
+    db.commit()
+    return {"id": target.id, "is_active": True}
+
+
+@router.delete("/users/{user_id}")
+@limiter.limit("5/minute")
+def delete_user(request: Request, user_id: int, admin: User = Depends(require_owner), db: Session = Depends(get_db)):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+        raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
+    if target.firebase_uid:
+        try:
+            firebase_auth.delete_user(target.firebase_uid, app=get_firebase_app())
+        except firebase_auth.UserNotFoundError:
+            pass
+        except Exception:
+            raise HTTPException(status_code=502, detail="La suppression du compte Firebase a échoué. Aucune donnée locale n'a été supprimée.")
+    _audit(db, admin, "admin_user_deleted", "user", str(target.id), {"email": target.email})
+    db.delete(target)
+    db.commit()
+    return {"deleted": True, "id": user_id}
+
+
+@router.post("/messages/{message_id}/reply")
+@limiter.limit("10/minute")
+def reply_to_message(request: Request, message_id: int, data: MessageReplyPayload, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    item = db.get(FeedbackMessage, message_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Message introuvable.")
+    recipient = (item.email or "").strip()
+    if not recipient:
+        raise HTTPException(status_code=422, detail="Ce message ne contient aucune adresse e-mail de réponse.")
+    reply = data.reply.strip()
+    try:
+        send_auth_email(recipient, "Réponse à ton message — AlgoConvertisseur",
+                        f"Bonjour,\\n\\n{reply}\\n\\nL'équipe AlgoConvertisseur",
+                        "<div style='font-family:Arial,sans-serif;line-height:1.7'>Bonjour,<br><br>"
+                        + html.escape(reply).replace("\\n", "<br>")
+                        + "<br><br>L'équipe AlgoConvertisseur</div>")
+    except Exception:
+        raise HTTPException(status_code=502, detail="L'envoi de la réponse a échoué. Le message n'a pas été marqué comme traité.")
+    item.admin_reply = reply
+    item.replied_at = datetime.now(timezone.utc)
+    item.status = "resolved"
+    item.resolved_at = item.replied_at
+    item.resolved_by_user_id = admin.id
+    _audit(db, admin, "admin_feedback_replied", "feedback", str(item.id), {"recipient": recipient})
+    db.commit()
+    return {"id": item.id, "status": item.status, "admin_reply": item.admin_reply,
+            "replied_at": item.replied_at.isoformat()}
+
+
+@router.patch("/examples/{example_id}")
+@limiter.limit("20/minute")
+def update_example(request: Request, example_id: int, data: dict, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    if set(data) != {"is_public"} or not isinstance(data.get("is_public"), bool):
+        raise HTTPException(status_code=422, detail="Seul le statut de publication peut être modifié.")
+    example = db.get(UserExample, example_id)
+    if example is None:
+        raise HTTPException(status_code=404, detail="Exemple introuvable.")
+    example.is_public = data["is_public"]
+    _audit(db, admin, "admin_example_published" if example.is_public else "admin_example_unpublished",
+           "example", str(example.id), {"title": example.title})
+    db.commit()
+    return {"id": example.id, "is_public": example.is_public}
+
+
+@router.delete("/examples/{example_id}")
+@limiter.limit("10/minute")
+def delete_example(request: Request, example_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    example = db.get(UserExample, example_id)
+    if example is None:
+        raise HTTPException(status_code=404, detail="Exemple introuvable.")
+    title = example.title
+    db.delete(example)
+    _audit(db, admin, "admin_example_deleted", "example", str(example_id), {"title": title})
+    db.commit()
+    return {"deleted": True, "id": example_id}
+
+
+@router.patch("/errors/{error_id}")
+@limiter.limit("20/minute")
+def resolve_error(request: Request, error_id: int, data: dict, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    if set(data) != {"resolved"} or not isinstance(data.get("resolved"), bool):
+        raise HTTPException(status_code=422, detail="Statut d'erreur invalide.")
+    error = db.get(ErrorLog, error_id)
+    if error is None:
+        raise HTTPException(status_code=404, detail="Erreur introuvable.")
+    error.resolved_at = datetime.now(timezone.utc) if data["resolved"] else None
+    _audit(db, admin, "admin_error_resolved" if data["resolved"] else "admin_error_reopened",
+           "error", str(error.id), {"path": error.path})
+    db.commit()
+    return {"id": error.id, "resolved": error.resolved_at is not None}
 
 
 @router.get("/server")
@@ -446,11 +748,13 @@ def server_status(request: Request, admin: User = Depends(require_admin), db: Se
     """Expose safe runtime diagnostics without revealing infrastructure secrets."""
     database_engine = db.get_bind()
     database_status = "online"
+    response_time_started = time.monotonic()
     try:
         db.execute(text("SELECT 1"))
     except Exception:
         database_status = "unavailable"
         db.rollback()
+    database_response_ms = round((time.monotonic() - response_time_started) * 1000, 2)
     uptime_seconds = max(0, int(time.monotonic() - SERVER_STARTED_MONOTONIC))
     return {
         "service": "AlgoConvertisseur API",
@@ -460,7 +764,7 @@ def server_status(request: Request, admin: User = Depends(require_admin), db: Se
         "runtime": platform.system(),
         "started_at": SERVER_STARTED_AT.isoformat(),
         "uptime_seconds": uptime_seconds,
-        "database": {"status": database_status, "engine": database_engine.dialect.name},
+        "database": {"status": database_status, "engine": database_engine.dialect.name, "response_ms": database_response_ms},
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "security_note": "Aucune clé API, chaîne de connexion, variable secrète ou donnée utilisateur n’est exposée.",
     }
