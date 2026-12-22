@@ -899,7 +899,7 @@ function renderActionProposal(d,proposal,item){
   name.append(el("span","","</>"),el("span","","C"));
   copy.type="button";copy.setAttribute("aria-label","Copier le code C");copy.title="Copier le code C";copy.innerHTML='<svg class="i"><use href="#i-copy"/></svg><span>Copier</span>';
   const pre=el("pre"),source=el("code");highlightCode(source,code,"c");pre.append(source);
-  copy.onclick=()=>copyText(code,copy,copy.querySelector("span"));
+  copy.onclick=()=>copyText(source.textContent,copy,copy.querySelector("span"));
   head.append(name,copy);block.append(head,pre);card.append(block);
  };
  if(proposal.type==="create_document_solution"){
