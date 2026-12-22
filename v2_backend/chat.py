@@ -143,7 +143,7 @@ def give_ten_credits(
     return {
         "ok": True,
         "message": "10 crédits bonus ont été ajoutés à ton compte pour aujourd’hui.",
-        "credits_remaining": max(0, DAILY_CREDIT_LIMIT - credits_used),
+        "credits_remaining": max(0, daily_limit - credits_used),
         "daily_credit_limit": daily_limit,
     }
 
@@ -159,6 +159,7 @@ def give_test_credits(
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Cette commande est réservée à l’administrateur.")
 
+    daily_limit = get_daily_credit_limit(db)
     usage_date = datetime.now(timezone.utc).date().isoformat()
     dialect = db.get_bind().dialect.name
     insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
@@ -178,7 +179,7 @@ def give_test_credits(
             event_type="admin_test_credits_reset",
             target_type="user",
             target_id=str(user.id),
-            details='{"credits_remaining":10,"command":"/givecredit","scope":"utc_day"}',
+            details=json.dumps({"credits_remaining": daily_limit, "command": "/givecredit", "scope": "utc_day"}),
         ))
         db.commit()
     except Exception:
@@ -187,9 +188,9 @@ def give_test_credits(
 
     return {
         "ok": True,
-        "message": "Tes crédits de test ont été réinitialisés. Tu as 10 crédits disponibles aujourd’hui.",
-        "credits_remaining": max(0, DAILY_CREDIT_LIMIT - credits_used),
-        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "message": f"Tes crédits de test ont été réinitialisés. Tu as {daily_limit} crédits disponibles aujourd’hui.",
+        "credits_remaining": max(0, daily_limit - credits_used),
+        "daily_credit_limit": daily_limit,
     }
 
 
@@ -322,5 +323,5 @@ async def chat(
         "answer": answer,
         "credits_used_today": used,
         "credits_remaining": remaining,
-        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "daily_credit_limit": daily_limit,
     }
