@@ -291,3 +291,47 @@ def update_message_status(
         "id": item.id, "status": item.status,
         "resolved_at": item.resolved_at.isoformat() if item.resolved_at else None,
     }
+
+
+@router.get("/examples")
+@limiter.limit("60/minute")
+def list_examples(
+    request: Request,
+    q: str = Query(default="", max_length=200),
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=25, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    stmt = select(UserExample, User).outerjoin(User, UserExample.user_id == User.id)
+    count_stmt = select(func.count(UserExample.id))
+    if q.strip():
+        term = f"%{q.strip().lower()}%"
+        condition = or_(
+            func.lower(UserExample.title).like(term),
+            func.lower(UserExample.algorithm).like(term),
+            func.lower(func.coalesce(User.email, "")).like(term),
+            func.lower(func.coalesce(User.display_name, "")).like(term),
+        )
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.select_from(UserExample).outerjoin(
+            User, UserExample.user_id == User.id
+        ).where(condition)
+    total = db.scalar(count_stmt) or 0
+    rows = db.execute(
+        stmt.order_by(UserExample.created_at.desc(), UserExample.id.desc())
+        .offset(offset).limit(limit)
+    ).all()
+    return {
+        "total": total, "offset": offset, "limit": limit,
+        "examples": [{
+            "id": example.id,
+            "title": example.title,
+            "algorithm": example.algorithm,
+            "user_id": example.user_id,
+            "user_email": owner.email if owner else None,
+            "user_name": owner.display_name if owner else None,
+            "created_at": example.created_at.isoformat(),
+            "updated_at": example.updated_at.isoformat(),
+        } for example, owner in rows],
+    }
