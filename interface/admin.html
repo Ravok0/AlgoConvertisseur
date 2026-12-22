@@ -62,7 +62,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.3,1.4,.5,1)}dialog[open]::backdrop{
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-const firebaseApp=initializeApp({apiKey:"AIzaSyA0RD-UdygH9YtYv",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a"});
+const firebaseApp=initializeApp({apiKey:"AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a"});
 const auth=getAuth(firebaseApp);
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
