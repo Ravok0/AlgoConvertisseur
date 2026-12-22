@@ -332,21 +332,41 @@ async def chat(
             "Ne prétends pas connaître une consigne que l'utilisateur n'a pas donnée."
         )
     question_lower = messages[-1]["content"].lower()
+    summary_only_cues = ("résume", "resume", "fais un résumé", "faire un résumé",
+                         "synthèse", "synthese", "résumé uniquement", "ne résous pas",
+                         "ne resous pas", "sans résoudre", "sans resoudre")
     exercise_cues = ("corrige", "corriger", "correction", "résous", "resous", "résoudre",
-                     "exercice", "exo", "solution", "fais l'exercice", "faire l'exercice")
-    document_exercise = bool(documents) and any(cue in question_lower for cue in exercise_cues)
+                     "exercice", "exo", "solution", "fais l'exercice", "faire l'exercice",
+                     "algorithme", "écris", "ecris", "calculer", "déterminer", "determiner",
+                     "afficher", "saisir", "travail demandé", "travail demande")
+    # With a document attached, let the model inspect the extracted statement itself.
+    # A user does not need to know the exact wording "résous cet exercice".
+    document_exercise = bool(documents) and not any(
+        cue in question_lower for cue in summary_only_cues
+    )
     if document_exercise:
         messages[-1]["content"] += (
-            "\n\nTÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT : le texte extrait du fichier "
-            "est l'énoncé à traiter, pas un document à simplement résumer. Résous réellement "
-            "l'exercice demandé, en français clair. Donne directement la correction complète, "
-            "sans long rapport ni analyse de ton processus. Si l'énoncé demande un algorithme, "
-            "fournis un algorithme complet en bloc ```algo```. Termine la réponse par un marqueur "
-            "[[AC_ACTION]] contenant un JSON valide de type create_document_solution avec les "
-            "champs filename (nom simple terminé par .txt), content (contenu complet du fichier "
-            "corrigé, en texte UTF-8) et algorithm (algorithme seul, ou null si aucun algorithme "
-            "n'est demandé), puis [[/AC_ACTION]]. Le client proposera le téléchargement et "
-            "l'insertion dans l'éditeur avec des boutons distincts ; n'effectue aucune action toi-même."
+            "\n\nANALYSE INTELLIGENTE DU DOCUMENT JOINT : examine le texte extrait de chaque "
+            "document avant de répondre. Détermine toi-même s'il contient un ou plusieurs exercices "
+            "(consignes, questions, calculs ou tâches à programmer). Si c'est clairement un exercice "
+            "et que l'utilisateur n'a pas demandé explicitement un simple résumé, résous-le directement "
+            "et complètement, même si son message est vide ou dit seulement « regarde ce document ». "
+            "Ne demande pas à l'utilisateur de reformuler une consigne déjà présente dans le fichier. "
+            "Pour un exercice d'algorithmique, rédige un algorithme complet, cohérent et directement "
+            "compatible avec AlgoConvertisseur, avec les déclarations de variables et les structures "
+            "nécessaires. Affiche cet algorithme dans un bloc ```algo```. Si plusieurs exercices "
+            "sont présents, traite-les tous et prépare un algorithme distinct pour chacun ; si un seul "
+            "peut être inséré dans l'éditeur, indique clairement lequel. Pour un exercice qui ne demande "
+            "pas d'algorithme, donne tout de même sa correction sans inventer de pseudo-code. "
+            "Termine par un marqueur [[AC_ACTION]] avec un JSON valide de type create_document_solution, "
+            "filename (nom simple terminé par .txt), content (correction complète en texte UTF-8) et "
+            "algorithm (algorithme complet seul, ou null si aucun algorithme n'est demandé), puis "
+            "[[/AC_ACTION]]. Si le document ne contient pas d'exercice identifiable, dis-le simplement "
+            "et demande ce que l'utilisateur souhaite faire. Si l'utilisateur demande explicitement "
+            "un résumé ou une explication du document sans résolution, respecte cette demande et "
+            "n'ajoute aucun marqueur d'action. Le client proposera séparément le téléchargement, "
+            "l'insertion dans le Traducteur et la traduction ; aucun clic ni changement ne doit être "
+            "déclenché automatiquement."
         )
     if editor_context:
         messages[-1]["content"] += (
