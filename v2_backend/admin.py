@@ -151,7 +151,8 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
         "daily_translations": daily_translations,
         "recent_users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active,
+            "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "is_active": u.is_active,
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
         } for u in recent_users],
