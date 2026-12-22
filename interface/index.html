@@ -836,6 +836,11 @@ function renderAttachmentCard(host,item,removable=false,onRemove=null){const car
 function recA(t,action_proposal=null){if(cur&&t){cur.m.push({c:"a",t,action_proposal});saveCh()}}
 function renderActionProposal(d,proposal,item){
  if(!proposal)return;
+ // Recover cleanly if the page was refreshed while an action was running.
+ if(proposal.inserting){proposal.inserting=false;persistProposalRecovery()}
+ if(proposal.translation_status==="running"){proposal.translation_status="error";proposal.translation_error="La page a été actualisée pendant la traduction. Tu peux réessayer." ;persistProposalRecovery()}
+ if(proposal.status==="running"){proposal.status="error";persistProposalRecovery()}
+ function persistProposalRecovery(){if(item){item.action_proposal=proposal;saveCh()}}
  const card=el("div","action-proposal");
  const persist=()=>{if(item){item.action_proposal=proposal;saveCh()}};
  const addOutput=code=>{const output=el("pre","action-output");output.textContent=code;card.append(output)};
