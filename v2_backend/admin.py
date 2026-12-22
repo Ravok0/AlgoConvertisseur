@@ -10,11 +10,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from .auth import get_current_user
-from .chat import DAILY_CREDIT_LIMIT
+from .chat import DEFAULT_DAILY_CREDIT_LIMIT, get_daily_credit_limit
 from .database import get_db
 from .limits import limiter
 from .config import get_settings
-from .models import AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
+from .models import AppSetting, AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
 
 settings = get_settings()
 
@@ -45,13 +45,18 @@ class UserUpdate(BaseModel):
 
 
 class CreditUpdate(BaseModel):
-    credits: int = Field(ge=0, le=DAILY_CREDIT_LIMIT)
+    credits: int = Field(ge=0, le=1000)
+
+
+class DailyCreditLimitUpdate(BaseModel):
+    daily_credit_limit: int = Field(ge=1, le=1000)
 
 
 @router.get("/overview")
 @limiter.limit("60/minute")
 def overview(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
+    daily_credit_limit = get_daily_credit_limit(db)
     today = now.date().isoformat()
     since = (now.date() - timedelta(days=6)).isoformat()
     total_users = db.scalar(select(func.count(User.id))) or 0
@@ -91,7 +96,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "target_id": e.target_id, "details": e.details,
             "created_at": e.created_at.isoformat(),
         } for e in recent_events],
-        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "daily_credit_limit": daily_credit_limit,
     }
 
 
@@ -105,6 +110,7 @@ def list_users(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    daily_credit_limit = get_daily_credit_limit(db)
     stmt = select(User)
     count_stmt = select(func.count(User.id))
     if q.strip():
@@ -128,7 +134,7 @@ def list_users(
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "credits_used_today": max(0, usage_map.get(u.id, 0)),
-            "credits_remaining_today": max(0, DAILY_CREDIT_LIMIT - usage_map.get(u.id, 0)),
+            "credits_remaining_today": max(0, daily_credit_limit - usage_map.get(u.id, 0)),
         } for u in users],
     }
 
@@ -179,8 +185,11 @@ def set_user_credits(
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    daily_limit = get_daily_credit_limit(db)
+    if data.credits > daily_limit:
+        raise HTTPException(status_code=422, detail=f"Le maximum actuel est de {daily_limit} crédits.")
     today = datetime.now(timezone.utc).date().isoformat()
-    used = DAILY_CREDIT_LIMIT - data.credits
+    used = daily_limit - data.credits
     dialect = db.get_bind().dialect.name
     insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
     statement = insert_statement(DailyUsage).values(
@@ -196,8 +205,41 @@ def set_user_credits(
     db.commit()
     return {
         "user_id": target.id, "credits_remaining": data.credits,
-        "daily_credit_limit": DAILY_CREDIT_LIMIT, "usage_date": today,
+        "daily_credit_limit": daily_limit, "usage_date": today,
     }
+
+
+@router.get("/settings")
+@limiter.limit("30/minute")
+def get_admin_settings(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    return {"daily_credit_limit": get_daily_credit_limit(db), "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT}
+
+
+@router.put("/settings")
+@limiter.limit("10/minute")
+def update_admin_settings(
+    request: Request,
+    data: DailyCreditLimitUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    setting = db.get(AppSetting, "daily_credit_limit")
+    previous = get_daily_credit_limit(db)
+    if setting is None:
+        setting = AppSetting(key="daily_credit_limit", value=str(data.daily_credit_limit))
+        db.add(setting)
+    else:
+        setting.value = str(data.daily_credit_limit)
+    if previous != data.daily_credit_limit:
+        _audit(db, admin, "admin_daily_credit_limit_updated", "setting", "daily_credit_limit", {
+            "previous": previous, "current": data.daily_credit_limit,
+        })
+    db.commit()
+    return {"daily_credit_limit": data.daily_credit_limit}
 
 
 @router.get("/events")
