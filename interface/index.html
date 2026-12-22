@@ -1326,6 +1326,7 @@ const auth=getAuth(initializeApp(firebaseConfig));
 const googleProvider=new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt:"select_account"});
 const $=id=>document.getElementById(id);
+const adminLoginReturn=new URLSearchParams(window.location.search).get("admin_login")==="1";
 const login=$("login"),lform=$("lform"),lmsg=$("lmsg");
 let profile=null,busy=false,usage=null;
 
@@ -1496,6 +1497,7 @@ async function finishLogin(user){
   catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
   return false;
  }
+ if(adminLoginReturn){window.location.replace("/admin");return true}
  enterAccountAfterLogin(user,"Connexion réussie. Ton compte est ouvert.");
  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
  catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
@@ -1507,6 +1509,7 @@ async function verifyCode(){
  button.disabled=true;button.textContent="Vérification…";
  try{
   const result=await authApi("verify-email-code",{code});
+  if(adminLoginReturn){window.location.replace("/admin");return}
   enterAccountAfterLogin(user,"Adresse vérifiée. Ton compte est connecté.");
   try{await reload(user);await user.getIdToken(true);profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
   catch(error){showToast("Compte connecté. Le chargement des informations continue.",true)}
@@ -1571,7 +1574,8 @@ if(googleButton)googleButton.onclick=async()=>{
   const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
-  enterAccountAfterLogin(credential.user,"Connexion Google réussie. Ton compte est ouvert.");
+  if(adminLoginReturn){window.location.replace("/admin");return}
+   enterAccountAfterLogin(credential.user,"Connexion Google réussie. Ton compte est ouvert.");
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(credential.user);await refreshUsage()}
   catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
@@ -1602,6 +1606,7 @@ if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
 onAuthStateChanged(auth,async user=>{
  window.dispatchEvent(new CustomEvent("algo-auth-user-changed",{detail:{uid:user?.uid||null}}));
  profile=null;updateAccount(user);
+ if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin");return}
  if(user&&user.emailVerified){
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
   catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error)}
@@ -1620,6 +1625,7 @@ window.__algoAuth={
  giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
+if(adminLoginReturn)openAuth(false);
 </script>
 <div id="appToast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span id="appToastText"></span></div><script id="mobile-assistant-viewport-fix-js">
 (()=>{
