@@ -31,11 +31,25 @@ def test_frontend_inline_javascript_is_valid(relative_path):
             Path(temporary_path).unlink(missing_ok=True)
 
 
-def test_admin_login_returns_to_admin_without_changing_default_site_login():
+def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     root = Path(__file__).resolve().parents[1]
-    login = (root / "interface/connexion.html").read_text(encoding="utf-8")
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
     admin = (root / "interface/admin.html").read_text(encoding="utf-8")
-    assert 'get("next") === "/admin" ? "/admin" : "/"' in login
-    assert 'if (returnTo === "/admin") window.location.replace("/admin");' in login
-    assert 'else window.location.replace("/");' in login
-    assert '"/connexion?next=%2Fadmin"' in admin
+    assert 'location.href="/?admin_login=1"' in admin
+    assert 'new URLSearchParams(window.location.search).get("admin_login")==="1"' in site
+    assert 'if(adminLoginReturn)openAuth(false);' in site
+    assert 'if(adminLoginReturn){window.location.replace("/admin");return true}' in site
+    assert 'if(adminLoginReturn){window.location.replace("/admin");return}' in site
+    assert 'user&&user.emailVerified&&adminLoginReturn' in site
+    assert 'location.href="/connexion?next=%2Fadmin"' not in admin
+
+
+def test_admin_and_homepage_use_the_same_firebase_project_config():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    admin = (root / "interface/admin.html").read_text(encoding="utf-8")
+    site_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', site)
+    admin_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', admin)
+    assert site_key, "Firebase API key is missing from the homepage."
+    assert admin_key, "Firebase API key is missing from the admin page."
+    assert admin_key.group(1) == site_key.group(1), "Admin and homepage must use the same Firebase project."
