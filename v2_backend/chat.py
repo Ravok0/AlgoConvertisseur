@@ -13,12 +13,23 @@ from .attachments import prepare_attachments
 from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
-from .models import AuditEvent, DailyUsage, User
+from .models import AppSetting, AuditEvent, DailyUsage, User
 from converter.generator_c import generate_c
 import re
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
-DAILY_CREDIT_LIMIT = 10
+DEFAULT_DAILY_CREDIT_LIMIT = 10
+DAILY_CREDIT_LIMIT = DEFAULT_DAILY_CREDIT_LIMIT
+
+
+def get_daily_credit_limit(db: Session) -> int:
+    """Read the persisted global daily quota, falling back safely on fresh installs."""
+    setting = db.get(AppSetting, "daily_credit_limit")
+    try:
+        value = int(setting.value) if setting else DEFAULT_DAILY_CREDIT_LIMIT
+    except (TypeError, ValueError):
+        value = DEFAULT_DAILY_CREDIT_LIMIT
+    return value if 1 <= value <= 1000 else DEFAULT_DAILY_CREDIT_LIMIT
 
 
 class ChatMessage(BaseModel):
@@ -51,7 +62,7 @@ class ChatRequest(BaseModel):
     translation_error: str | None = Field(default=None, max_length=1500)
 
 
-def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int, str]:
+def _consume_one_credit(db: Session, user_id: int, daily_limit: int) -> tuple[int, int, str]:
     """Atomically reserve one credit and return its UTC date for an exact refund."""
     usage_date = datetime.now(timezone.utc).date().isoformat()
     dialect = db.get_bind().dialect.name
@@ -62,7 +73,7 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int, str]:
         .on_conflict_do_update(
             index_elements=[DailyUsage.user_id, DailyUsage.usage_date],
             set_={"credits_used": DailyUsage.credits_used + 1},
-            where=DailyUsage.credits_used < DAILY_CREDIT_LIMIT,
+            where=DailyUsage.credits_used < daily_limit,
         )
         .returning(DailyUsage.credits_used)
     )
@@ -71,10 +82,10 @@ def _consume_one_credit(db: Session, user_id: int) -> tuple[int, int, str]:
         db.rollback()
         raise HTTPException(
             status_code=429,
-            detail="Tu as utilisé tes 10 crédits gratuits pour aujourd'hui. Reviens demain.",
+            detail=f"Tu as utilisé tes {daily_limit} crédits gratuits pour aujourd'hui. Reviens demain.",
         )
     db.commit()
-    return result, DAILY_CREDIT_LIMIT - result, usage_date
+    return result, daily_limit - result, usage_date
 
 
 def _refund_one_credit(db: Session, user_id: int, usage_date: str) -> None:
@@ -102,15 +113,16 @@ def give_ten_credits(
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Cette commande est réservée à l’administrateur.")
 
+    daily_limit = get_daily_credit_limit(db)
     usage_date = datetime.now(timezone.utc).date().isoformat()
     dialect = db.get_bind().dialect.name
     insert_statement = pg_insert if dialect == "postgresql" else sqlite_insert
     statement = (
         insert_statement(DailyUsage)
-        .values(user_id=user.id, usage_date=usage_date, credits_used=-10)
+        .values(user_id=user.id, usage_date=usage_date, credits_used=-daily_limit)
         .on_conflict_do_update(
             index_elements=[DailyUsage.user_id, DailyUsage.usage_date],
-            set_={"credits_used": DailyUsage.credits_used - 10},
+            set_={"credits_used": DailyUsage.credits_used - daily_limit},
         )
         .returning(DailyUsage.credits_used)
     )
@@ -132,7 +144,7 @@ def give_ten_credits(
         "ok": True,
         "message": "10 crédits bonus ont été ajoutés à ton compte pour aujourd’hui.",
         "credits_remaining": max(0, DAILY_CREDIT_LIMIT - credits_used),
-        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "daily_credit_limit": daily_limit,
     }
 
 
@@ -187,6 +199,7 @@ def chat_usage(
     db: Session = Depends(get_db),
 ):
     """Return the authenticated user's current UTC-day credit balance."""
+    daily_limit = get_daily_credit_limit(db)
     usage_date = datetime.now(timezone.utc).date().isoformat()
     usage = db.scalar(
         select(DailyUsage).where(
@@ -197,8 +210,8 @@ def chat_usage(
     used = usage.credits_used if usage else 0
     return {
         "credits_used_today": used,
-        "credits_remaining": max(0, DAILY_CREDIT_LIMIT - used),
-        "daily_credit_limit": DAILY_CREDIT_LIMIT,
+        "credits_remaining": max(0, daily_limit - used),
+        "daily_credit_limit": daily_limit,
         "usage_date": usage_date,
     }
 
@@ -290,7 +303,8 @@ async def chat(
             + "\n\n".join(editor_context)
         )
     # One user request consumes exactly one credit, regardless of provider fallback.
-    used, remaining, reservation_date = _consume_one_credit(db, user.id)
+    daily_limit = get_daily_credit_limit(db)
+    used, remaining, reservation_date = _consume_one_credit(db, user.id, daily_limit)
     try:
         if _is_algorithm_photo_request(messages[-1]["content"], images):
             answer, provider = await _answer_algorithm_photo(messages, images)
