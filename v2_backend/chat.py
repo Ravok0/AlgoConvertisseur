@@ -337,7 +337,7 @@ async def chat(
     document_exercise = bool(documents) and any(cue in question_lower for cue in exercise_cues)
     if document_exercise:
         messages[-1]["content"] += (
-            "\\n\\nTÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT : le texte extrait du fichier "
+            "\n\nTÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT : le texte extrait du fichier "
             "est l'énoncé à traiter, pas un document à simplement résumer. Résous réellement "
             "l'exercice demandé, en français clair. Donne directement la correction complète, "
             "sans long rapport ni analyse de ton processus. Si l'énoncé demande un algorithme, "
