@@ -116,6 +116,21 @@ def chat_usage(
     }
 
 
+def _attachment_intent_instruction(documents: list[dict], images: list[dict]) -> str:
+    """Tell the assistant to act on a submitted exercise even without extra instructions."""
+    if not documents and not images:
+        return ""
+    return (
+        "\\n\\nINSTRUCTION PRIORITAIRE POUR LES FICHIERS JOINTS : "
+        "l’utilisateur n’a pas forcément besoin d’ajouter une question. Lis le ou les fichiers et identifie leur objectif. "
+        "Si le contenu est une consigne, un exercice, un algorithme ou un programme à réaliser/corriger, fais directement le travail demandé et fournis le résultat complet. "
+        "Ne réponds pas par un résumé du fichier, une analyse de la formulation, une liste de fautes ou une longue explication sur les informations manquantes. "
+        "Ne demande pas de précision pour des détails secondaires : adopte les conventions pédagogiques habituelles et indique brièvement toute hypothèse importante. "
+        "Pose une seule question uniquement si une ambiguïté essentielle rend la solution impossible ou risquée. "
+        "Si le fichier contient seulement un texte informatif sans exercice ni demande implicite, explique-le brièvement."
+    )
+
+
 def _is_algorithm_photo_request(question: str, images: list[dict]) -> bool:
     """Detect an attached algorithm photo that the user asks us to correct or translate."""
     if not images:
@@ -188,6 +203,9 @@ async def chat(
         editor_context.append(
             "Contenu extrait du document joint " + document["name"] + ":\n" + document["text"]
         )
+    attachment_instruction = _attachment_intent_instruction(documents, images)
+    if attachment_instruction:
+        messages[-1]["content"] += attachment_instruction
     if editor_context:
         messages[-1]["content"] += (
             "\n\n[Contexte de l'éditeur AlgoConvertisseur — utilise-le pour répondre précisément, "
