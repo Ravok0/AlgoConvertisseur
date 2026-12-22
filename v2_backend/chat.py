@@ -15,7 +15,6 @@ from .auth import get_current_user
 from .database import get_db
 from .limits import limiter
 from .models import AppSetting, AuditEvent, DailyUsage, User
-from converter.generator_c import generate_c
 import re
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -227,6 +226,28 @@ def _is_algorithm_photo_request(question: str, images: list[dict]) -> bool:
     return any(cue in text for cue in cues)
 
 
+def _extract_action_proposal(answer: str, current_algorithm: str | None) -> tuple[str, dict | None]:
+    """Extract only supported, bounded actions; the browser still requires a user click."""
+    pattern = r"\[\[AC_ACTION\]\](.*?)\[\[/AC_ACTION\]\]"
+    match = re.search(pattern, answer, re.DOTALL)
+    if not match:
+        return answer.strip(), None
+    try:
+        raw = json.loads(match.group(1))
+    except (TypeError, ValueError):
+        return re.sub(pattern, "", answer, flags=re.DOTALL).strip(), None
+    proposal = None
+    if isinstance(raw, dict) and raw.get("type") == "replace_algorithm":
+        algorithm = raw.get("algorithm")
+        if isinstance(algorithm, str) and algorithm.strip() and len(algorithm) <= 12000:
+            proposal = {"type": "replace_algorithm", "algorithm": algorithm.strip()}
+    elif isinstance(raw, dict) and raw.get("type") == "translate":
+        if isinstance(current_algorithm, str) and current_algorithm.strip():
+            proposal = {"type": "translate"}
+    clean = re.sub(pattern, "", answer, flags=re.DOTALL).strip()
+    return clean, proposal
+
+
 def _extract_algorithm_block(text: str) -> str | None:
     """Extract a complete algorithm block returned by the vision model."""
     match = re.search(r"\x60{3}(?:algo|algorithm|pseudo[- ]?code)?\s*\n(.*?)\n\x60{3}", text, re.IGNORECASE | re.DOTALL)
@@ -239,13 +260,13 @@ def _extract_algorithm_block(text: str) -> str | None:
 
 
 async def _answer_algorithm_photo(messages: list[dict], images: list[dict]) -> tuple[str, str]:
-    """Read/correct a photographed algorithm, then call the official Algo->C engine."""
+    """Read a photographed algorithm and request consent before replacing the editor."""
     extraction_messages = [*messages]
     extraction_messages[-1] = {
         "role": "user",
         "content": (
             messages[-1]["content"]
-            + "\n\nTÂCHE SPÉCIALE : lis l'algorithme visible dans la photo. Corrige uniquement les erreurs certaines, sans inventer les parties illisibles. Si une information essentielle est illisible, réponds en commençant par « PHOTO À CLARIFIER : » et indique ce qui manque. Sinon, réponds avec une courte explication suivie d'un seul bloc de code algo contenant l'algorithme complet corrigé. Ne génère PAS de code C : notre moteur officiel le fera."
+            + "\n\nTÂCHE SPÉCIALE : lis l'algorithme visible dans la photo. Corrige uniquement les erreurs certaines, sans inventer les parties illisibles. Si une information essentielle est illisible, réponds en commençant par « PHOTO À CLARIFIER : » et indique ce qui manque. Sinon, réponds avec une courte explication suivie d'un seul bloc de code algo contenant l'algorithme complet corrigé. Ne génère PAS de code C et ne lance aucune traduction."
         ),
     }
     vision_answer, provider = await generate_chat_reply(extraction_messages, images=images)
@@ -254,14 +275,17 @@ async def _answer_algorithm_photo(messages: list[dict], images: list[dict]) -> t
     algorithm = _extract_algorithm_block(vision_answer)
     if not algorithm:
         return ("Je n'ai pas pu reconstituer un algorithme complet et fiable depuis cette photo. Envoie une image plus nette ou recopie les lignes illisibles ; je préfère ne pas inventer le code.", provider)
+    marker = "[[AC_ACTION]]" + json.dumps(
+        {"type": "replace_algorithm", "algorithm": algorithm}, ensure_ascii=False
+    ) + "[[/AC_ACTION]]"
     fence = chr(96) * 3
-    try:
-        c_code = generate_c(algorithm)
-    except ValueError as error:
-        return ("J'ai reconstitué l'algorithme, mais notre moteur a détecté cette erreur : " + str(error) + "\n\nAlgorithme proposé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nCorrigeons cette erreur avant de générer le C.", provider)
-    answer = ("J'ai lu l'algorithme sur ta photo et je l'ai vérifié avec le moteur AlgoConvertisseur.\n\nAlgorithme corrigé :\n" + fence + "algo\n" + algorithm + "\n" + fence + "\n\nTraduction générée par notre moteur :\n" + fence + "c\n" + c_code + "\n" + fence)
+    answer = (
+        "J'ai reconstitué l'algorithme de la photo. Vérifie-le ci-dessous. "
+        "Si tu m'y autorises, je pourrai remplacer le contenu de l'éditeur. "
+        "La traduction C sera une action séparée, après ton accord.\n\n"
+        + fence + "algo\n" + algorithm + "\n" + fence + "\n\n" + marker
+    )
     return answer, provider
-
 
 @router.post("")
 @limiter.limit("30/minute")
@@ -333,8 +357,10 @@ async def chat(
         db.commit()
     except Exception:
         db.rollback()
+    answer, action_proposal = _extract_action_proposal(answer, payload.algorithm)
     return {
         "answer": answer,
+        "action_proposal": action_proposal,
         "credits_used_today": used,
         "credits_remaining": remaining,
         "daily_credit_limit": daily_limit,

@@ -268,11 +268,12 @@ def test_algorithm_photo_request_uses_official_converter(monkeypatch):
     )
 
     assert provider == "Gemini"
-    assert "Algorithme corrigé :" in answer
-    assert fence + "algo" in answer
-    assert "Traduction générée par notre moteur :" in answer
-    assert fence + "c" in answer
-    assert "#include" in answer
+    assert "remplacer le contenu de l'éditeur" in answer
+    assert "[[AC_ACTION]]" in answer
+    assert "Traduction générée par notre moteur" not in answer
+    clean, proposal = chat._extract_action_proposal(answer, "")
+    assert proposal == {"type": "replace_algorithm", "algorithm": algorithm}
+    assert "[[AC_ACTION]]" not in clean
 
 
 def test_algorithm_photo_detection_requires_photo_and_algorithm_intent():
@@ -391,3 +392,26 @@ def test_chat_rejects_empty_message_without_attachment(tmp_path):
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_action_proposal_requires_valid_explicitly_supported_action():
+    import json
+    from v2_backend.chat import _extract_action_proposal
+
+    algorithm = "Algorithme Test\\nDébut\\nEcrire(1)\\nFin"
+    marker = "[[AC_ACTION]]" + json.dumps(
+        {"type": "replace_algorithm", "algorithm": algorithm}, ensure_ascii=False
+    ) + "[[/AC_ACTION]]"
+    answer, proposal = _extract_action_proposal("Correction proposée. " + marker, "")
+    assert answer == "Correction proposée."
+    assert proposal == {"type": "replace_algorithm", "algorithm": algorithm}
+
+    translate = '[[AC_ACTION]]{"type":"translate"}[[/AC_ACTION]]'
+    _, accepted = _extract_action_proposal(translate, "Algorithme Test")
+    _, rejected = _extract_action_proposal(translate, "")
+    assert accepted == {"type": "translate"}
+    assert rejected is None
+
+    invalid = '[[AC_ACTION]]{"type":"delete_account"}[[/AC_ACTION]]'
+    _, rejected = _extract_action_proposal(invalid, "Algorithme Test")
+    assert rejected is None
