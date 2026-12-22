@@ -27,8 +27,8 @@ from .config import get_settings
 from .limits import limiter
 from .email_service import send_auth_email
 from .auth import _claims_from_request
-from .database import get_db
-from .models import FeedbackMessage, User
+from .database import get_db, SessionLocal
+from .models import ErrorLog, FeedbackMessage, User
 
 settings = get_settings()
 app = FastAPI(
@@ -114,9 +114,33 @@ class ChatBodyLimitMiddleware:
 app.add_middleware(ChatBodyLimitMiddleware, max_body_size=MAX_CHAT_BODY_SIZE)
 
 
+def record_server_error(request: Request, status_code: int, error_type: str, message: str) -> None:
+    # Keep only operational metadata; never persist request bodies, headers,
+    # tokens, query strings, or exception traces that may contain secrets.
+    try:
+        with SessionLocal() as db:
+            db.add(ErrorLog(
+                method=(request.method or "GET")[:10],
+                path=(request.url.path or "/")[:500],
+                status_code=status_code,
+                error_type=(error_type or "ServerError")[:120],
+                message=(message or "Erreur interne du serveur.")[:500],
+            ))
+            db.commit()
+    except Exception:
+        # Logging must never break the user's request or mask the original error.
+        pass
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as error:
+        record_server_error(request, 500, type(error).__name__, "Erreur interne non interceptée.")
+        raise
+    if response.status_code >= 500:
+        record_server_error(request, response.status_code, "HTTPServerError", "Le serveur a renvoyé une erreur HTTP.")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
