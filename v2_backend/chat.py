@@ -140,6 +140,28 @@ def _is_algorithm_photo_request(question: str, images: list[dict]) -> bool:
     return any(cue in text for cue in cues)
 
 
+def _extract_action_proposal(answer: str, current_algorithm: str | None) -> tuple[str, dict | None]:
+    """Extract a strictly validated, user-confirmable editor action from the model reply."""
+    pattern = r"\[\[AC_ACTION\]\](.*?)\[\[/AC_ACTION\]\]"
+    match = re.search(pattern, answer, re.DOTALL)
+    if not match:
+        return answer.strip(), None
+    try:
+        raw = __import__("json").loads(match.group(1))
+    except (TypeError, ValueError):
+        return re.sub(pattern, "", answer, flags=re.DOTALL).strip(), None
+    proposal = None
+    if isinstance(raw, dict) and raw.get("type") == "replace_algorithm":
+        algorithm = raw.get("algorithm")
+        if isinstance(algorithm, str) and algorithm.strip() and len(algorithm) <= 12000:
+            proposal = {"type": "replace_algorithm", "algorithm": algorithm.strip()}
+    elif isinstance(raw, dict) and raw.get("type") == "translate":
+        if isinstance(current_algorithm, str) and current_algorithm.strip():
+            proposal = {"type": "translate"}
+    clean = re.sub(pattern, "", answer, flags=re.DOTALL).strip()
+    return clean, proposal
+
+
 def _extract_algorithm_block(text: str) -> str | None:
     """Extract a complete algorithm block returned by the vision model."""
     match = re.search(r"\x60{3}(?:algo|algorithm|pseudo[- ]?code)?\s*\n(.*?)\n\x60{3}", text, re.IGNORECASE | re.DOTALL)
@@ -227,9 +249,11 @@ async def chat(
             status_code=503,
             detail="Les services IA ne répondent pas pour le moment. Ton crédit a été conservé. Réessaie dans quelques instants.",
         )
+    answer, action_proposal = _extract_action_proposal(answer, payload.algorithm)
     return {
         "answer": answer,
         "provider": provider,
+        "action_proposal": action_proposal,
         "credits_used_today": used,
         "credits_remaining": remaining,
         "daily_credit_limit": DAILY_CREDIT_LIMIT,
