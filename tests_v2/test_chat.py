@@ -195,7 +195,9 @@ def test_chat_forwards_photo_to_vision_provider(tmp_path, monkeypatch):
         )
         assert response.status_code == 200
         assert response.json()["provider"] == "Gemini"
-        assert received["message"] == "Explique cette photo."
+        assert received["message"].startswith("Explique cette photo.")
+        assert "INSTRUCTION PRIORITAIRE POUR LES FICHIERS JOINTS" in received["message"]
+        assert "TÂCHE SPÉCIALE" in received["message"]
         assert received["images"][0]["mime_type"] == "image/png"
     finally:
         app.dependency_overrides.clear()
