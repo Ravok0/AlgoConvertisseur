@@ -23,6 +23,22 @@ button{cursor:pointer}
 .action-menu-item:disabled{opacity:.5;cursor:default}
 .action-menu-item .i{width:18px;height:18px;color:var(--blue)}
 .action-error{color:var(--bad);font-size:14px}
+/* Actions de document : menu compact et bloc C cohérent dans la conversation. */
+.action-menu-trigger{min-height:34px;padding:0 11px;border-radius:17px;font-size:13px;font-weight:550;gap:7px;line-height:1.2}
+.action-menu-trigger .i{width:15px;height:15px}
+.action-menu{min-width:220px}
+.action-menu-item{min-height:38px;padding:7px 10px;font-size:13px}
+.action-proposal .action-codeblock.codeblock-c{margin:12px 0;border:0;border-radius:18px;overflow:hidden;background:#444;color:#f5f5f5;box-shadow:none}
+.action-proposal .action-codeblock.codeblock-c .codehead{height:46px;padding:0 16px;background:#444;color:#f5f5f5;font-size:14px;font-weight:600}
+.action-proposal .action-codeblock.codeblock-c .codehead .code-lang{display:flex;align-items:center;gap:8px}
+.action-proposal .action-codeblock.codeblock-c .codecopy{appearance:none;-webkit-appearance:none;min-width:34px;width:34px;height:34px;padding:7px;border:0;border-radius:8px;background:transparent;color:#f5f5f5;display:inline-flex;align-items:center;justify-content:center;gap:0;font:inherit;box-shadow:none}
+.action-proposal .action-codeblock.codeblock-c .codecopy span{display:none}
+.action-proposal .action-codeblock.codeblock-c .codecopy:hover{background:#ffffff20}
+.action-proposal .action-codeblock.codeblock-c .codecopy .i{width:19px;height:19px}
+.action-proposal .action-codeblock.codeblock-c pre{max-height:420px;margin:0;padding:16px 22px 22px;background:#444;color:#f5f5f5;overflow:auto;scrollbar-width:thin;scrollbar-color:#858585 transparent;font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.action-proposal .action-codeblock.codeblock-c pre::-webkit-scrollbar{width:8px;height:8px}
+.action-proposal .action-codeblock.codeblock-c pre::-webkit-scrollbar-thumb{background:#858585;border-radius:8px}
+
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hidden{display:none!important}
@@ -879,10 +895,11 @@ function renderActionProposal(d,proposal,item){
  const card=el("div","action-proposal");
  const persist=()=>{if(item){item.action_proposal=proposal;saveCh()}};
  const addOutput=code=>{
-  const block=el("div","codeblock action-codeblock"),head=el("div","codehead"),name=el("span","","C"),copy=el("button","codecopy");
-  copy.type="button";copy.innerHTML='<svg class="i"><use href="#i-copy"/></svg><span>Copier</span>';
+  const block=el("div","codeblock codeblock-c action-codeblock"),head=el("div","codehead"),name=el("span","code-lang"),copy=el("button","codecopy");
+  name.append(el("span","","</>"),el("span","","C"));
+  copy.type="button";copy.setAttribute("aria-label","Copier le code C");copy.title="Copier le code C";copy.innerHTML='<svg class="i"><use href="#i-copy"/></svg><span>Copier</span>';
   const pre=el("pre"),source=el("code");highlightCode(source,code,"c");pre.append(source);
-  copy.onclick=()=>copyText(source.textContent,copy,copy.querySelector("span"));
+  copy.onclick=()=>copyText(code,copy,copy.querySelector("span"));
   head.append(name,copy);block.append(head,pre);card.append(block);
  };
  if(proposal.type==="create_document_solution"){
@@ -933,8 +950,11 @@ function renderActionProposal(d,proposal,item){
     editor.value=proposal.algorithm;paint("al",editor.value);proposal.inserted=true;proposal.inserting=false;
     proposal.translation_status="running";proposal.translation_error=null;persist();updateActionLabel();closeMenu();go("trad");
     const result=await runTranslation("assistant");
-    if(result.success){proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null}
-    else{proposal.translation_status="error";proposal.translation_error=result.error}
+    if(result.success){
+     proposal.translation_status="success";proposal.translation_code=result.code;proposal.translation_error=null;
+     // Synchronise explicitement le résultat dans le panneau normal du traducteur.
+     go("trad");setOut(result.code);status("✓ Traduction terminée.","ok");
+    }else{proposal.translation_status="error";proposal.translation_error=result.error}
     persist();updateActionLabel();
     const old=card.querySelector(".action-output");if(old)old.remove();
     const oldError=card.querySelector(".action-error");if(oldError)oldError.remove();
