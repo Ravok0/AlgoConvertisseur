@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from v2_backend.auth import get_current_user
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import AuditEvent, DailyUsage, FeedbackMessage, User
+from v2_backend.models import AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
 
 
 def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
@@ -201,6 +201,43 @@ def test_non_owner_cannot_access_feedback_inbox(tmp_path, monkeypatch):
     client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
     try:
         response = client.get("/api/admin/messages")
+        assert response.status_code == 403
+    finally:
+        cleanup(engine)
+
+
+
+def test_admin_can_list_search_and_paginate_user_examples(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            owner = User(email="learner@example.com", display_name="Learner", role="user", is_active=True)
+            db.add(owner)
+            db.flush()
+            db.add_all([
+                UserExample(user_id=owner.id, title="Boucle pour", algorithm="Pour i de 1 à 5"),
+                UserExample(user_id=owner.id, title="Tableau", algorithm="Créer un tableau"),
+            ])
+            db.commit()
+
+        all_examples = client.get("/api/admin/examples?limit=1")
+        assert all_examples.status_code == 200
+        assert all_examples.json()["total"] == 2
+        assert len(all_examples.json()["examples"]) == 1
+        assert all_examples.json()["examples"][0]["user_email"] == "learner@example.com"
+
+        filtered = client.get("/api/admin/examples?q=tableau")
+        assert filtered.status_code == 200
+        assert filtered.json()["total"] == 1
+        assert filtered.json()["examples"][0]["title"] == "Tableau"
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_access_user_examples(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        response = client.get("/api/admin/examples")
         assert response.status_code == 403
     finally:
         cleanup(engine)
