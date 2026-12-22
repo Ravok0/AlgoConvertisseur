@@ -320,6 +320,19 @@ async def chat(
             status_code=503,
             detail="Les services IA ne répondent pas pour le moment. Ton crédit a été conservé. Réessaie dans quelques instants.",
         )
+    # Record provider usage for the owner dashboard without storing prompts,
+    # attachments, model responses, or credentials.
+    try:
+        db.add(AuditEvent(
+            actor_user_id=user.id,
+            event_type="ai_provider_used",
+            target_type="ai_provider",
+            target_id=provider,
+            details="Demande chatbot traitée avec succès.",
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
     return {
         "answer": answer,
         "credits_used_today": used,
