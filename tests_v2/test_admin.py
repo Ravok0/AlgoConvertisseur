@@ -72,7 +72,7 @@ def test_admin_api_rejects_admin_role_not_matching_configured_owner(tmp_path, mo
         cleanup(engine)
 
 
-def test_admin_can_set_user_daily_credits_within_ten_credit_limit(tmp_path, monkeypatch):
+def test_admin_can_set_user_daily_credits_within_configured_limit(tmp_path, monkeypatch):
     client, sessions, engine, admin = make_admin_client(tmp_path, monkeypatch)
     try:
         with sessions() as db:
@@ -96,6 +96,35 @@ def test_admin_can_set_user_daily_credits_within_ten_credit_limit(tmp_path, monk
             json={"credits": 11},
         )
         assert invalid.status_code == 422
+    finally:
+        cleanup(engine)
+
+
+def test_admin_can_change_global_daily_credit_limit(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        initial = client.get("/api/admin/settings")
+        assert initial.status_code == 200
+        assert initial.json()["daily_credit_limit"] == 10
+        changed = client.put("/api/admin/settings", json={"daily_credit_limit": 25})
+        assert changed.status_code == 200
+        assert changed.json()["daily_credit_limit"] == 25
+        assert client.get("/api/admin/settings").json()["daily_credit_limit"] == 25
+        with sessions() as db:
+            event = db.query(AuditEvent).filter_by(event_type="admin_daily_credit_limit_updated").one()
+            assert '"previous": 10' in event.details
+            assert '"current": 25' in event.details
+        assert client.put("/api/admin/settings", json={"daily_credit_limit": 0}).status_code == 422
+        assert client.put("/api/admin/settings", json={"daily_credit_limit": 1001}).status_code == 422
+    finally:
+        cleanup(engine)
+
+
+def test_non_owner_cannot_change_global_daily_credit_limit(tmp_path, monkeypatch):
+    client, _, engine, _ = make_admin_client(tmp_path, monkeypatch, email="other@example.com")
+    try:
+        response = client.put("/api/admin/settings", json={"daily_credit_limit": 25})
+        assert response.status_code == 403
     finally:
         cleanup(engine)
 
