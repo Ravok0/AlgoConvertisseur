@@ -347,7 +347,8 @@ def update_admin_settings(
                 db.add(AppSetting(key=key, value=serialized))
             else:
                 setting.value = serialized
-            _audit(db, admin, "admin_setting_updated", "setting", key, {
+            event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
+            _audit(db, admin, event_type, "setting", key, {
                 "previous": previous, "current": serialized,
             })
     db.commit()

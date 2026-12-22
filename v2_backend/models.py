@@ -123,4 +123,5 @@ class ErrorLog(Base):
     status_code: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     error_type: Mapped[str] = mapped_column(String(120), nullable=False)
     message: Mapped[str] = mapped_column(String(500), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)

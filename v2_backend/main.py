@@ -245,7 +245,11 @@ async def translate(request: Request, db: Session = Depends(get_db)):
                 status_code=413,
             )
 
-        maintenance = db.get(AppSetting, "maintenance_mode")
+        try:
+            maintenance = db.get(AppSetting, "maintenance_mode")
+        except Exception:
+            db.rollback()
+            maintenance = None
         if maintenance is not None and maintenance.value.lower() == "true":
             owner_email = (settings.admin_email or "").strip().lower()
             requester_is_owner = False

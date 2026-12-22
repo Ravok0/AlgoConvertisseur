@@ -119,7 +119,7 @@ def _sync_user(db: Session, claims: dict) -> User:
     configured_admin_email = (settings.admin_email or "").strip().lower()
     if claims.get("email_verified") is True and (email == configured_admin_email or email in allowed_admins):
         user.role = "admin"
-    elif user.role == "admin":
+    elif configured_admin_email and user.role == "admin":
         user.role = "user"
     user.last_seen_at = now
 
