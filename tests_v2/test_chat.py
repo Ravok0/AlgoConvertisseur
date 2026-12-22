@@ -358,6 +358,7 @@ def test_chat_accepts_document_attachment_without_visible_prompt(tmp_path, monke
         assert response.status_code == 200
         assert "cours.txt" in received["content"]
         assert "Variables : entier" in received["content"]
+        assert "ANALYSE INTELLIGENTE DU DOCUMENT JOINT" in received["content"]
         assert response.json()["answer"].startswith("Le document")
     finally:
         app.dependency_overrides.clear()
@@ -482,7 +483,7 @@ def test_document_exercise_prompt_is_added_for_attached_text_file(tmp_path, monk
             },
         )
         assert response.status_code == 200
-        assert "TÂCHE PRIORITAIRE — EXERCICE DU DOCUMENT JOINT" in received["content"]
+        assert "ANALYSE INTELLIGENTE DU DOCUMENT JOINT" in received["content"]
         assert "create_document_solution" in received["content"]
     finally:
         app.dependency_overrides.clear()
