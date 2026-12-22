@@ -312,6 +312,9 @@ async def chat(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    assistant_setting = db.get(AppSetting, "assistant_enabled")
+    if assistant_setting is not None and assistant_setting.value.lower() == "false":
+        raise HTTPException(status_code=503, detail="L'assistant IA est temporairement désactivé par l'administration.")
     if payload.messages[-1].role != "user":
         raise HTTPException(status_code=400, detail="Le dernier message doit être une question.")
     if not payload.messages[-1].content.strip() and not payload.attachments:
