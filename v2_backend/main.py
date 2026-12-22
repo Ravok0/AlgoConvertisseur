@@ -224,7 +224,7 @@ def guide_capture(filename: str):
 
 @app.post("/api/translate")
 @limiter.limit("30/minute")
-async def translate(request: Request, db: Session = Depends(get_db)):
+async def translate(request: Request):
     try:
         raw_body = await request.body()
         if not raw_body:
@@ -245,21 +245,7 @@ async def translate(request: Request, db: Session = Depends(get_db)):
                 status_code=413,
             )
 
-        generated_code = generate_c(algorithm)
-        if request.headers.get("authorization"):
-            try:
-                claims = _claims_from_request(request, require_verified=True)
-                tracked_user = db.scalar(select(User).where(User.firebase_uid == str(claims.get("uid", ""))))
-                if tracked_user is not None and tracked_user.is_active:
-                    tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
-                    from datetime import datetime, timezone
-                    tracked_user.last_seen_at = datetime.now(timezone.utc)
-                    db.commit()
-            except Exception:
-                # Public translation must keep working if an optional session is
-                # expired; analytics never changes the translator's response.
-                db.rollback()
-        return {"success": True, "code": generated_code}
+        return {"success": True, "code": generate_c(algorithm)}
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JSONResponse({"error": "La requête reçue est invalide."}, status_code=400)
     except ValueError as error:
