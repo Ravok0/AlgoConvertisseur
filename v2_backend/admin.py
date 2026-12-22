@@ -341,7 +341,7 @@ def update_admin_settings(
     for key, value in changes.items():
         setting = db.get(AppSetting, key)
         serialized = str(value).lower() if isinstance(value, bool) else str(value)
-        previous = setting.value if setting else None
+        previous = get_daily_credit_limit(db) if key == "daily_credit_limit" else (setting.value if setting else None)
         if previous != serialized:
             if setting is None:
                 db.add(AppSetting(key=key, value=serialized))
