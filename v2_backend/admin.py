@@ -1,10 +1,12 @@
 """Administrative API for the AlgoConvertisseur owner dashboard."""
 import json
+import platform
+import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -17,6 +19,8 @@ from .config import get_settings
 from .models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 settings = get_settings()
+SERVER_STARTED_AT = datetime.now(timezone.utc)
+SERVER_STARTED_MONOTONIC = time.monotonic()
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -433,4 +437,30 @@ def assistant_status(
         "usage_7d": [{"provider": item["name"], "requests": usage.get(item["name"], 0)} for item in providers],
         "total_requests_7d": sum(usage.values()),
         "tracking_note": "Les statistiques commencent à être collectées à partir de l’activation de cette version. Aucun contenu de conversation n’est conservé dans ces statistiques.",
+    }
+
+
+@router.get("/server")
+@limiter.limit("30/minute")
+def server_status(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Expose safe runtime diagnostics without revealing infrastructure secrets."""
+    database_engine = db.get_bind()
+    database_status = "online"
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        database_status = "unavailable"
+        db.rollback()
+    uptime_seconds = max(0, int(time.monotonic() - SERVER_STARTED_MONOTONIC))
+    return {
+        "service": "AlgoConvertisseur API",
+        "status": "online" if database_status == "online" else "degraded",
+        "environment": settings.environment,
+        "python_version": platform.python_version(),
+        "runtime": platform.system(),
+        "started_at": SERVER_STARTED_AT.isoformat(),
+        "uptime_seconds": uptime_seconds,
+        "database": {"status": database_status, "engine": database_engine.dialect.name},
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "security_note": "Aucune clé API, chaîne de connexion, variable secrète ou donnée utilisateur n’est exposée.",
     }
