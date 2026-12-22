@@ -14,7 +14,7 @@ from .chat import DEFAULT_DAILY_CREDIT_LIMIT, get_daily_credit_limit
 from .database import get_db
 from .limits import limiter
 from .config import get_settings
-from .models import AppSetting, AuditEvent, DailyUsage, FeedbackMessage, User, UserExample
+from .models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 settings = get_settings()
 
@@ -376,4 +376,28 @@ def list_examples(
             "created_at": example.created_at.isoformat(),
             "updated_at": example.updated_at.isoformat(),
         } for example, owner in rows],
+    }
+
+
+@router.get("/errors")
+@limiter.limit("30/minute")
+def list_errors(
+    request: Request,
+    offset: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=50, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    total = db.scalar(select(func.count(ErrorLog.id))) or 0
+    rows = db.scalars(
+        select(ErrorLog).order_by(ErrorLog.created_at.desc(), ErrorLog.id.desc())
+        .offset(offset).limit(limit)
+    ).all()
+    return {
+        "total": total, "offset": offset, "limit": limit,
+        "errors": [{
+            "id": row.id, "method": row.method, "path": row.path,
+            "status_code": row.status_code, "error_type": row.error_type,
+            "message": row.message, "created_at": row.created_at.isoformat(),
+        } for row in rows],
     }
