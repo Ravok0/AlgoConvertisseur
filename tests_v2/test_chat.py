@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from v2_backend.chat import get_current_user
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
-from v2_backend.models import User
+from v2_backend.models import AppSetting, User
 
 
 def test_chat_requires_verified_user_and_enforces_ten_daily_credits(tmp_path, monkeypatch):
@@ -103,6 +103,50 @@ def test_chat_rejects_assistant_as_last_message(tmp_path, monkeypatch):
             json={"messages": [{"role": "assistant", "content": "Bonjour"}]},
         )
         assert response.status_code == 400
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_chat_uses_persisted_daily_credit_limit(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'chat-configured-limit.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    with testing_session() as db:
+        db.add(AppSetting(key="daily_credit_limit", value="3"))
+        db.commit()
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="quota@example.com", role="user", is_active=True
+    )
+    async def fake_reply(messages):
+        return "Réponse.", "Gemini"
+    monkeypatch.setattr("v2_backend.chat.generate_chat_reply", fake_reply)
+    client = TestClient(app, client=("configured-limit-test", 50006))
+    payload = {"messages": [{"role": "user", "content": "Bonjour"}]}
+    try:
+        usage = client.get("/api/chat/usage").json()
+        assert usage["daily_credit_limit"] == 3
+        assert usage["credits_remaining"] == 3
+        for used in range(1, 4):
+            response = client.post("/api/chat", json=payload)
+            assert response.status_code == 200
+            assert response.json()["daily_credit_limit"] == 3
+            assert response.json()["credits_used_today"] == used
+        exhausted = client.post("/api/chat", json=payload)
+        assert exhausted.status_code == 429
+        assert "3 crédits" in exhausted.json()["detail"]
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
