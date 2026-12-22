@@ -274,14 +274,18 @@ async def translate(request: Request, db: Session = Depends(get_db)):
         if tracked_user is not None and tracked_user.is_active:
             tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
             tracked_user.last_seen_at = datetime.now(timezone.utc)
-        db.add(AuditEvent(
-            actor_user_id=tracked_user.id if tracked_user is not None else None,
-            event_type="translation_completed",
-            target_type="user" if tracked_user is not None else "anonymous",
-            target_id=str(tracked_user.id) if tracked_user is not None else None,
-            details="{}",
-        ))
-        db.commit()
+        try:
+            db.add(AuditEvent(
+                actor_user_id=tracked_user.id if tracked_user is not None else None,
+                event_type="translation_completed",
+                target_type="user" if tracked_user is not None else "anonymous",
+                target_id=str(tracked_user.id) if tracked_user is not None else None,
+                details="{}",
+            ))
+            db.commit()
+        except Exception:
+            # Analytics are best-effort; they must never break public translation.
+            db.rollback()
         return {"success": True, "code": generated_code}
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JSONResponse({"error": "La requête reçue est invalide."}, status_code=400)

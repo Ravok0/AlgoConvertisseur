@@ -348,8 +348,10 @@ def update_admin_settings(
             else:
                 setting.value = serialized
             event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
+            audit_previous = int(previous) if key == "daily_credit_limit" and previous is not None else previous
+            audit_current = int(value) if key == "daily_credit_limit" else serialized
             _audit(db, admin, event_type, "setting", key, {
-                "previous": previous, "current": serialized,
+                "previous": audit_previous, "current": audit_current,
             })
     db.commit()
     return {
@@ -510,13 +512,13 @@ def list_errors(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    total = db.scalar(select(func.count(ErrorLog.id))) or 0
+    total = db.scalar(select(func.count(ErrorLog.id)).where(ErrorLog.resolved_at.is_(None))) or 0
     rows = db.scalars(
         select(ErrorLog).where(ErrorLog.resolved_at.is_(None))
         .order_by(ErrorLog.created_at.desc(), ErrorLog.id.desc())
         .offset(offset).limit(limit)
     ).all()
-    unresolved = db.scalar(select(func.count(ErrorLog.id)).where(ErrorLog.resolved_at.is_(None))) or 0
+    unresolved = total
     return {
         "total": total, "unresolved": unresolved, "offset": offset, "limit": limit,
         "errors": [{
