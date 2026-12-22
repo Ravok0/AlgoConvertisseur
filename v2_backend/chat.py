@@ -227,15 +227,23 @@ def _is_algorithm_photo_request(question: str, images: list[dict]) -> bool:
 
 
 def _extract_action_proposal(answer: str, current_algorithm: str | None) -> tuple[str, dict | None]:
-    """Extract only supported, bounded actions; the browser still requires a user click."""
-    pattern = r"\[\[AC_ACTION\]\](.*?)\[\[/AC_ACTION\]\]"
-    match = re.search(pattern, answer, re.DOTALL)
-    if not match:
+    """Extract supported actions from closed or EOF-terminated model markers."""
+    marker = "[[AC_ACTION]]"
+    start = answer.find(marker)
+    if start < 0:
         return answer.strip(), None
+
+    # Some model responses omit [[/AC_ACTION]]. Decode one complete JSON value
+    # so nested objects and escaped strings are handled correctly.
+    payload_text = answer[start + len(marker):].lstrip()
     try:
-        raw = json.loads(match.group(1))
+        raw, consumed = json.JSONDecoder().raw_decode(payload_text)
     except (TypeError, ValueError):
-        return re.sub(pattern, "", answer, flags=re.DOTALL).strip(), None
+        return answer[:start].rstrip(), None
+
+    trailing = payload_text[consumed:].strip()
+    if trailing and trailing != "[[/AC_ACTION]]":
+        return answer[:start].rstrip(), None
     proposal = None
     if isinstance(raw, dict) and raw.get("type") == "replace_algorithm":
         algorithm = raw.get("algorithm")
@@ -253,7 +261,7 @@ def _extract_action_proposal(answer: str, current_algorithm: str | None) -> tupl
                 and (algorithm is None or (isinstance(algorithm, str) and len(algorithm) <= 12000))):
             proposal = {"type": "create_document_solution", "filename": filename,
                         "content": content.strip(), "algorithm": algorithm.strip() if algorithm else None}
-    clean = re.sub(pattern, "", answer, flags=re.DOTALL).strip()
+    clean = answer[:start].rstrip()
     return clean, proposal
 
 
