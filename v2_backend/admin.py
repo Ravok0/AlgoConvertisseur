@@ -226,6 +226,7 @@ def update_user(
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
     if target.id == admin.id and data.is_active is False:
         raise HTTPException(status_code=400, detail="Tu ne peux pas désactiver ton propre compte.")
+    changes = {}
     if data.role is not None:
         if not _is_owner(admin):
             raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier les droits.")
@@ -247,13 +248,9 @@ def update_user(
         changes["role"] = data.role
     if target.email.strip().lower() == (settings.admin_email or "").strip().lower() and data.is_active is False:
         raise HTTPException(status_code=400, detail="Le compte administrateur officiel ne peut pas être désactivé depuis cette console.")
-    changes = {}
     if data.is_active is not None and target.is_active != data.is_active:
         target.is_active = data.is_active
         changes["is_active"] = data.is_active
-    if data.role is not None and target.role != data.role:
-        target.role = data.role
-        changes["role"] = data.role
     if changes:
         _audit(db, admin, "admin_user_updated", "user", str(target.id), changes)
         db.commit()
@@ -346,11 +343,12 @@ def update_admin_settings(
                 "previous": previous, "current": serialized,
             })
     db.commit()
-    return get_admin_settings.__wrapped__(request, admin, db) if hasattr(get_admin_settings, "__wrapped__") else {
+    return {
         "daily_credit_limit": get_daily_credit_limit(db),
-        "registrations_enabled": (db.get(AppSetting, "registrations_enabled").value.lower() == "true") if db.get(AppSetting, "registrations_enabled") else True,
-        "assistant_enabled": (db.get(AppSetting, "assistant_enabled").value.lower() == "true") if db.get(AppSetting, "assistant_enabled") else True,
-        "maintenance_mode": (db.get(AppSetting, "maintenance_mode").value.lower() == "true") if db.get(AppSetting, "maintenance_mode") else False,
+        "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT,
+        "registrations_enabled": db.get(AppSetting, "registrations_enabled").value.lower() == "true" if db.get(AppSetting, "registrations_enabled") else True,
+        "assistant_enabled": db.get(AppSetting, "assistant_enabled").value.lower() == "true" if db.get(AppSetting, "assistant_enabled") else True,
+        "maintenance_mode": db.get(AppSetting, "maintenance_mode").value.lower() == "true" if db.get(AppSetting, "maintenance_mode") else False,
         "announcement": db.get(AppSetting, "announcement").value if db.get(AppSetting, "announcement") else "",
     }
 
