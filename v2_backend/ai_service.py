@@ -137,9 +137,10 @@ async def _openai_compatible(
 async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict] | None = None) -> tuple[str, str]:
     """Try configured providers in order, with a hard timeout and safe fallback."""
     settings = get_settings()
+    # Product requirement: Gemini first, then Groq, then OpenRouter.
     attempts = [
-        ("Groq", settings.groq_api_key, settings.groq_model),
         ("Gemini", settings.gemini_api_key, settings.gemini_model),
+        ("Groq", settings.groq_api_key, settings.groq_model),
         ("OpenRouter", settings.openrouter_api_key, settings.openrouter_model),
     ]
     if images:
