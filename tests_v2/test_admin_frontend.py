@@ -8,16 +8,16 @@ import pytest
 
 
 @pytest.mark.parametrize("relative_path", ["interface/admin.html", "interface/index.html"])
-def test_frontend_module_scripts_have_valid_javascript(relative_path):
+def test_frontend_inline_javascript_is_valid(relative_path):
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is not installed; JavaScript syntax check is unavailable.")
     source_path = Path(__file__).resolve().parents[1] / relative_path
     source = source_path.read_text(encoding="utf-8")
-    scripts = re.findall(r'<script(?:\\s+type=["\\']module["\\'])?[^>]*>(.*?)</script>', source, flags=re.DOTALL)
+    scripts = [script for script in re.findall(r'<script[^>]*>(.*?)</script>', source, flags=re.DOTALL) if script.strip()]
     assert scripts, f"No inline script found in {relative_path}"
     with tempfile.NamedTemporaryFile("w", suffix=".mjs", encoding="utf-8", delete=False) as temporary:
-        temporary.write("\\n".join(scripts))
+        temporary.write("\n".join(scripts))
         temporary_path = temporary.name
     try:
         result = subprocess.run([node, "--check", temporary_path], capture_output=True, text=True, check=False)
