@@ -100,8 +100,35 @@ def _matching_totp_step(secret: str, code: str) -> int | None:
     return None
 
 
-def _mfa_enabled(db: Session) -> bool:
-    return _setting_value(db, "admin_totp_enabled").lower() == "true"
+def _mfa_setting_key(name: str, user: User) -> str:
+    # Preserve the existing owner keys during the migration; every secondary
+    # administrator receives an independent TOTP secret and recovery-code set.
+    return name if _is_owner(user) else f"{name}_user_{user.id}"
+
+
+def _mfa_value(db: Session, name: str, user: User, default: str = "") -> str:
+    return _setting_value(db, _mfa_setting_key(name, user), default)
+
+
+def _save_mfa_value(db: Session, name: str, value: str, user: User) -> None:
+    _save_setting(db, _mfa_setting_key(name, user), value)
+
+
+def _mfa_enabled(db: Session, user: User) -> bool:
+    return _mfa_value(db, "admin_totp_enabled", user).lower() == "true"
+
+
+def _authorized_admin_identity(user: User, db: Session) -> None:
+    if user.role != "admin" or not (_is_owner(user) or user.email.strip().lower() in _allowed_admin_emails(db)):
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs autorisés.")
+
+
+def require_admin_mfa_session(request: Request, user: User, db: Session) -> User:
+    """Require this administrator's own configured TOTP session for sensitive routes."""
+    _authorized_admin_identity(user, db)
+    if not _mfa_enabled(db, user) or not _mfa_cookie_valid(request, user):
+        raise HTTPException(status_code=428, detail="Validation Google Authenticator requise.")
+    return user
 
 
 def _mfa_cookie_valid(request: Request, user: User) -> bool:
@@ -121,12 +148,10 @@ def _owner_identity(user: User) -> None:
 
 
 def require_admin(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
-    if user.role != "admin" or not (_is_owner(user) or user.email.strip().lower() in _allowed_admin_emails(db)):
-        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs autorisés.")
-    if _is_owner(user) and _mfa_enabled(db):
-        allowed = {"/api/admin/mfa/status", "/api/admin/mfa/challenge", "/api/admin/mfa/setup", "/api/admin/mfa/confirm", "/api/admin/mfa/verify", "/api/admin/mfa/disable"}
-        if request.url.path not in allowed and not _mfa_cookie_valid(request, user):
-            raise HTTPException(status_code=428, detail="Validation Google Authenticator requise.")
+    _authorized_admin_identity(user, db)
+    allowed = {"/api/admin/mfa/status", "/api/admin/mfa/challenge", "/api/admin/mfa/setup", "/api/admin/mfa/confirm", "/api/admin/mfa/verify", "/api/admin/mfa/disable"}
+    if request.url.path not in allowed:
+        require_admin_mfa_session(request, user, db)
     return user
 
 
@@ -152,16 +177,16 @@ def _audit(db: Session, actor: User, event_type: str, target_type: str | None = 
 @router.get("/mfa/status")
 @limiter.limit("30/minute")
 def admin_mfa_status(request: Request, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _owner_identity(admin)
-    return {"enabled": _mfa_enabled(db), "verified": _mfa_cookie_valid(request, admin)}
+    _authorized_admin_identity(admin, db)
+    return {"enabled": _mfa_enabled(db, admin), "verified": _mfa_cookie_valid(request, admin)}
 
 @router.post("/mfa/challenge")
 @limiter.limit("30/minute")
 def admin_mfa_challenge(request: Request, response: Response, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Invalidate any previous admin MFA session before each console opening."""
-    _owner_identity(admin)
-    response.delete_cookie("algo_admin_mfa", path="/api/admin", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
-    return {"enabled": _mfa_enabled(db), "verified": False}
+    _authorized_admin_identity(admin, db)
+    response.delete_cookie("algo_admin_mfa", path="/api", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
+    return {"enabled": _mfa_enabled(db, admin), "verified": False}
 
 
 
@@ -169,13 +194,13 @@ def admin_mfa_challenge(request: Request, response: Response, admin: User = Depe
 @router.post("/mfa/setup")
 @limiter.limit("5/minute")
 def admin_mfa_setup(request: Request, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _owner_identity(admin)
-    if _mfa_enabled(db):
+    _authorized_admin_identity(admin, db)
+    if _mfa_enabled(db, admin):
         raise HTTPException(status_code=409, detail="Google Authenticator est déjà activé.")
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     encrypted = _mfa_cipher().encrypt(secret.encode("ascii")).decode("ascii")
-    _save_setting(db, "admin_totp_pending", encrypted)
-    _save_setting(db, "admin_totp_pending_until", str(int(time.time()) + 600))
+    _save_mfa_value(db, "admin_totp_pending", encrypted, admin)
+    _save_mfa_value(db, "admin_totp_pending_until", str(int(time.time()) + 600), admin)
     db.commit()
     issuer = "AlgoConvertisseur"
     uri = f"otpauth://totp/{quote(issuer + ':' + admin.email.strip().lower())}?secret={secret}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
@@ -185,10 +210,10 @@ def admin_mfa_setup(request: Request, admin: User = Depends(get_current_user), d
 @router.post("/mfa/confirm")
 @limiter.limit("5/minute")
 def admin_mfa_confirm(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _owner_identity(admin)
-    encrypted = _setting_value(db, "admin_totp_pending")
+    _authorized_admin_identity(admin, db)
+    encrypted = _mfa_value(db, "admin_totp_pending", admin)
     try:
-        if int(_setting_value(db, "admin_totp_pending_until", "0")) < int(time.time()) or not encrypted:
+        if int(_mfa_value(db, "admin_totp_pending_until", admin, "0")) < int(time.time()) or not encrypted:
             raise ValueError("expired")
         secret = _mfa_cipher().decrypt(encrypted.encode("ascii")).decode("ascii")
     except (ValueError, InvalidToken, HTTPException):
@@ -198,69 +223,69 @@ def admin_mfa_confirm(request: Request, response: Response, data: dict, admin: U
         raise HTTPException(status_code=400, detail="Code incorrect. Vérifie l’heure du téléphone et réessaie.")
     recovery = [secrets.token_hex(4).upper() for _ in range(6)]
     hashes = [hmac.new(_mfa_signing_secret().encode(), item.encode(), hashlib.sha256).hexdigest() for item in recovery]
-    _save_setting(db, "admin_totp_secret", encrypted)
-    _save_setting(db, "admin_totp_enabled", "true")
-    _save_setting(db, "admin_totp_last_step", str(step))
-    _save_setting(db, "admin_totp_recovery", ",".join(hashes))
-    _save_setting(db, "admin_totp_pending", "")
-    _save_setting(db, "admin_totp_pending_until", "0")
+    _save_mfa_value(db, "admin_totp_secret", encrypted, admin)
+    _save_mfa_value(db, "admin_totp_enabled", "true", admin)
+    _save_mfa_value(db, "admin_totp_last_step", str(step), admin)
+    _save_mfa_value(db, "admin_totp_recovery", ",".join(hashes), admin)
+    _save_mfa_value(db, "admin_totp_pending", "", admin)
+    _save_mfa_value(db, "admin_totp_pending_until", "0", admin)
     _audit(db, admin, "admin_mfa_enabled")
     db.commit()
     token = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").dumps({"uid": admin.id, "email": admin.email.strip().lower()})
-    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api/admin")
+    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api")
     return {"enabled": True, "recovery_codes": recovery}
 
 
 @router.post("/mfa/verify")
 @limiter.limit("8/minute")
 def admin_mfa_verify(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _owner_identity(admin)
-    if not _mfa_enabled(db):
+    _authorized_admin_identity(admin, db)
+    if not _mfa_enabled(db, admin):
         raise HTTPException(status_code=409, detail="Google Authenticator n’est pas encore activé.")
     try:
-        secret = _mfa_cipher().decrypt(_setting_value(db, "admin_totp_secret").encode("ascii")).decode("ascii")
+        secret = _mfa_cipher().decrypt(_mfa_value(db, "admin_totp_secret", admin).encode("ascii")).decode("ascii")
     except (InvalidToken, ValueError, HTTPException):
         raise HTTPException(status_code=503, detail="Clé MFA illisible. Vérifie ALGO_SESSION_SECRET.")
     code = str(data.get("code", "")).strip().replace(" ", "").upper()
     step = _matching_totp_step(secret, code)
     if step is not None:
-        last_step = int(_setting_value(db, "admin_totp_last_step", "-1"))
+        last_step = int(_mfa_value(db, "admin_totp_last_step", admin, "-1"))
         if step <= last_step:
             raise HTTPException(status_code=400, detail="Ce code a déjà été utilisé. Attends le suivant.")
-        _save_setting(db, "admin_totp_last_step", str(step))
+        _save_mfa_value(db, "admin_totp_last_step", str(step), admin)
     else:
-        hashes = [item for item in _setting_value(db, "admin_totp_recovery").split(",") if item]
+        hashes = [item for item in _mfa_value(db, "admin_totp_recovery", admin).split(",") if item]
         candidate = hmac.new(_mfa_signing_secret().encode(), code.encode(), hashlib.sha256).hexdigest()
         matched = next((item for item in hashes if hmac.compare_digest(item, candidate)), None)
         if not matched:
             raise HTTPException(status_code=401, detail="Code Google Authenticator ou code de secours invalide.")
         hashes.remove(matched)
-        _save_setting(db, "admin_totp_recovery", ",".join(hashes))
+        _save_mfa_value(db, "admin_totp_recovery", ",".join(hashes), admin)
         _audit(db, admin, "admin_mfa_recovery_used", details={"remaining": len(hashes)})
     db.commit()
     token = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").dumps({"uid": admin.id, "email": admin.email.strip().lower()})
-    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api/admin")
+    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api")
     return {"verified": True, "expires_in": 43200}
 
 
 @router.post("/mfa/disable")
 @limiter.limit("5/minute")
 def admin_mfa_disable(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _owner_identity(admin)
-    if not _mfa_enabled(db):
+    _authorized_admin_identity(admin, db)
+    if not _mfa_enabled(db, admin):
         return {"enabled": False}
     try:
-        secret = _mfa_cipher().decrypt(_setting_value(db, "admin_totp_secret").encode("ascii")).decode("ascii")
+        secret = _mfa_cipher().decrypt(_mfa_value(db, "admin_totp_secret", admin).encode("ascii")).decode("ascii")
     except (InvalidToken, ValueError, HTTPException):
         raise HTTPException(status_code=503, detail="Clé MFA illisible.")
     step = _matching_totp_step(secret, str(data.get("code", "")).strip())
-    if step is None or step <= int(_setting_value(db, "admin_totp_last_step", "-1")):
+    if step is None or step <= int(_mfa_value(db, "admin_totp_last_step", admin, "-1")):
         raise HTTPException(status_code=401, detail="Code invalide ou déjà utilisé.")
     for key in ("admin_totp_secret", "admin_totp_enabled", "admin_totp_last_step", "admin_totp_recovery", "admin_totp_pending", "admin_totp_pending_until"):
-        _save_setting(db, key, "")
+        _save_mfa_value(db, key, "", admin)
     _audit(db, admin, "admin_mfa_disabled")
     db.commit()
-    response.delete_cookie("algo_admin_mfa", path="/api/admin", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
+    response.delete_cookie("algo_admin_mfa", path="/api", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
     return {"enabled": False}
 
 

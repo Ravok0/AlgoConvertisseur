@@ -152,3 +152,18 @@ def test_security_headers_allow_same_origin_iframe_only():
     response = asyncio.run(security_headers(request, call_next))
     assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
     assert response.headers["X-Content-Type-Options"] == "nosniff"
+
+
+
+def test_runtime_framework_and_pdf_parser_versions_include_security_fixes():
+    from importlib.metadata import version
+
+    def version_tuple(distribution):
+        return tuple(int(part) for part in version(distribution).split(".")[:3])
+
+    # Starlette 1.0.1 fixes malformed Host handling and is above the
+    # 0.49.1 fix for crafted Range headers.
+    assert version_tuple("starlette") >= (1, 0, 1)
+    assert version_tuple("fastapi") >= (0, 168, 4)
+    assert version_tuple("pypdf") >= (6, 7, 3)
+    assert version_tuple("httpx2") >= (2, 18, 1)

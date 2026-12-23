@@ -59,7 +59,7 @@ Les règles Firestore côté client restent en refus total. Le backend utilise F
 - Refus par défaut : chaque route privée vérifie l'identité et chaque action vérifie le rôle côté serveur.
 - Aucun rôle administrateur accepté depuis le navigateur ou les données d'inscription.
 - Création initiale de l'administrateur par une procédure CLI privée qui lie un compte Firebase existant et vérifié.
-- Authentification renforcée pour l'administration, idéalement MFA.
+- MFA obligatoire pour chaque administrateur autorisé. Chaque compte possède un secret TOTP et des codes de secours indépendants ; les API administratives et commandes privilégiées exigent une session MFA individuelle valide.
 - Journal d'audit des actions sensibles, sans mots de passe, jetons, clés API ni contenu privé inutile.
 
 ### Données et API

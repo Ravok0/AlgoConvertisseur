@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import time
 
+from itsdangerous import URLSafeTimedSerializer
+
 from pydantic import SecretStr
 
 import pytest
@@ -15,7 +17,7 @@ from v2_backend.main import app
 from v2_backend.models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 
-def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
+def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin", mfa_enabled=True):
     engine = create_engine(
         f"sqlite:///{tmp_path / 'admin.db'}",
         connect_args={"check_same_thread": False},
@@ -29,8 +31,17 @@ def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role=
         is_active=True,
         email_verified_at=datetime.now(timezone.utc),
     )
+    test_mfa_secret = "test-session-secret-for-mfa"
+    monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr(test_mfa_secret))
     with testing_session() as db:
         db.add(admin)
+        if mfa_enabled:
+            setting_key = (
+                "admin_totp_enabled"
+                if email.strip().lower() == "ravokmp@gmail.com"
+                else f"admin_totp_enabled_user_{admin.id}"
+            )
+            db.add(AppSetting(key=setting_key, value="true"))
         db.commit()
 
     def override_db():
@@ -44,6 +55,12 @@ def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role=
     app.dependency_overrides[get_current_user] = lambda: admin
     monkeypatch.setattr("v2_backend.admin.settings.admin_email", "ravokmp@gmail.com")
     client = TestClient(app)
+    if mfa_enabled:
+        token = URLSafeTimedSerializer(test_mfa_secret, salt="algo-admin-mfa").dumps({
+            "uid": admin.id,
+            "email": admin.email.strip().lower(),
+        })
+        client.cookies.set("algo_admin_mfa", token, path="/api")
     return client, testing_session, engine, admin
 
 
@@ -433,7 +450,9 @@ def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatc
             assert "moderator@example.com" in allowed.value
 
         app.dependency_overrides[get_current_user] = lambda: target
-        assert client.get("/api/admin/overview").status_code == 200
+        # Newly promoted administrators must enroll their own TOTP factor
+        # before using any administrative endpoint.
+        assert client.get("/api/admin/overview").status_code == 428
         app.dependency_overrides[get_current_user] = lambda: owner
         revoked = client.patch(f"/api/admin/users/{target_id}", json={"role": "user"})
         assert revoked.status_code == 200
@@ -594,7 +613,8 @@ def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatc
             assert target.role == "admin"
             assert "moderator@example.com" in db.get(AppSetting, "admin_emails").value
         app.dependency_overrides[get_current_user] = lambda: target
-        assert client.get("/api/admin/overview").status_code == 200
+        # A newly promoted secondary admin must first enroll an individual factor.
+        assert client.get("/api/admin/overview").status_code == 428
         app.dependency_overrides[get_current_user] = lambda: owner
         assert client.patch(f"/api/admin/users/{target_id}", json={"role": "user"}).status_code == 200
     finally:
@@ -749,7 +769,7 @@ def test_google_authenticator_totp_matches_rfc6238_sha1_vector():
 
 
 def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatch):
-    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch, mfa_enabled=False)
     try:
         with sessions() as db:
             db.add(AppSetting(key="admin_totp_enabled", value="true"))
@@ -767,7 +787,7 @@ def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatc
 
 
 def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, monkeypatch):
-    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch, mfa_enabled=False)
     monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr("test-session-secret-for-mfa"))
     try:
         setup = client.post("/api/admin/mfa/setup")
@@ -786,5 +806,55 @@ def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, mon
 
         client.cookies.clear()
         assert client.get("/api/admin/overview").status_code == 428
+    finally:
+        cleanup(engine)
+
+
+
+def test_secondary_admin_requires_individual_totp_and_mfa_for_credit_commands(tmp_path, monkeypatch):
+    client, sessions, engine, admin = make_admin_client(
+        tmp_path, monkeypatch, email="moderator@example.com", mfa_enabled=False
+    )
+    monkeypatch.setattr(
+        "v2_backend.admin.settings.session_secret",
+        SecretStr("test-session-secret-for-secondary-mfa"),
+    )
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="admin_emails", value='["moderator@example.com"]'))
+            db.commit()
+
+        # A secondary admin is authorized but cannot use admin APIs before
+        # enrolling their own second factor.
+        assert client.get("/api/admin/overview").status_code == 428
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": False, "verified": False}
+
+        setup = client.post("/api/admin/mfa/setup")
+        assert setup.status_code == 200
+        secret = setup.json()["secret"]
+        code = _totp_code(secret, int(time.time() // 30))
+        confirmed = client.post("/api/admin/mfa/confirm", json={"code": code})
+        assert confirmed.status_code == 200
+        assert len(confirmed.json()["recovery_codes"]) == 6
+
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": True, "verified": True}
+        assert client.get("/api/admin/overview").status_code == 200
+
+        # The MFA cookie is scoped to /api so it protects these legacy
+        # credit commands as well as the /api/admin routes.
+        command = client.post("/api/chat/commands/givecredit")
+        assert command.status_code == 200
+
+        client.cookies.clear()
+        assert client.get("/api/admin/overview").status_code == 428
+        assert client.post("/api/chat/commands/givecredit").status_code == 428
+
+        with sessions() as db:
+            assert db.get(AppSetting, "admin_totp_enabled_user_1").value == "true"
+            assert db.get(AppSetting, "admin_totp_enabled") is None
     finally:
         cleanup(engine)

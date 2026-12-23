@@ -1,10 +1,9 @@
-fastapi==0.115.12
+fastapi==0.168.4
 uvicorn[standard]==0.34.2
 SQLAlchemy==2.0.41
 psycopg[binary]==3.2.10
 pydantic-settings==2.9.1
 argon2-cffi==23.1.0
-httpx==0.28.1
 pytest==8.3.5
 email-validator==2.2.0
 authlib==1.6.0
@@ -12,5 +11,6 @@ itsdangerous==2.2.0
 slowapi==0.1.9
 alembic==1.16.1
 firebase-admin==6.8.0
-pypdf==5.9.0
+pypdf==6.7.3
 cryptography==45.0.5
+httpx2==2.18.1
