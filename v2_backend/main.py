@@ -135,7 +135,7 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
 @app.middleware("http")
 async def enforce_site_maintenance(request: Request, call_next):
     path = request.url.path
-    if path != "/admin" and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and not path.startswith("/api/auth/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+    if path not in {"/admin", "/admin-secret-123"} and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and not path.startswith("/api/auth/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
         try:
             with SessionLocal() as db:
                 item = db.get(AppSetting, "site_maintenance_mode")
@@ -179,9 +179,14 @@ def home_page():
     return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
 
-@app.get("/admin", include_in_schema=False)
+@app.get("/admin-secret-123", include_in_schema=False)
 def admin_page():
     return FileResponse(WEB_DIR / "admin.html", headers={"Cache-Control": "no-store"})
+
+@app.get("/admin", include_in_schema=False)
+def legacy_admin_page():
+    # L'ancien chemin public n'expose plus la page d'administration.
+    return JSONResponse({"detail": "Not found"}, status_code=404)
 
 
 @app.get("/connexion", include_in_schema=False)

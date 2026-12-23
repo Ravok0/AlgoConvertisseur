@@ -352,18 +352,29 @@ def get_admin_settings(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    keys = (
+        "daily_credit_limit", "registrations_enabled", "assistant_enabled",
+        "maintenance_mode", "site_maintenance_mode", "announcement",
+    )
+    rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(keys))).all()
+    values = {item.key: item.value for item in rows}
+
     def read_bool(key: str, default: bool) -> bool:
-        item = db.get(AppSetting, key)
-        return default if item is None else item.value.lower() == "true"
-    announcement = db.get(AppSetting, "announcement")
+        value = values.get(key)
+        return default if value is None else value.lower() == "true"
+
+    try:
+        daily_limit = int(values.get("daily_credit_limit", DEFAULT_DAILY_CREDIT_LIMIT))
+    except (TypeError, ValueError):
+        daily_limit = DEFAULT_DAILY_CREDIT_LIMIT
     return {
-        "daily_credit_limit": get_daily_credit_limit(db),
+        "daily_credit_limit": max(1, min(1000, daily_limit)),
         "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT,
         "registrations_enabled": read_bool("registrations_enabled", True),
         "assistant_enabled": read_bool("assistant_enabled", True),
         "maintenance_mode": read_bool("maintenance_mode", False),
         "site_maintenance_mode": read_bool("site_maintenance_mode", False),
-        "announcement": announcement.value if announcement else "",
+        "announcement": values.get("announcement", ""),
     }
 
 
@@ -380,29 +391,51 @@ def update_admin_settings(
         raise HTTPException(status_code=422, detail="Aucun réglage à enregistrer.")
     if any(key in changes for key in ("registrations_enabled", "maintenance_mode", "site_maintenance_mode")) and not _is_owner(admin):
         raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier ces réglages.")
+
+    rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(tuple(changes)))).all()
+    settings_by_key = {item.key: item for item in rows}
+    values = {key: item.value for key, item in settings_by_key.items()}
     for key, value in changes.items():
-        setting = db.get(AppSetting, key)
         serialized = str(value).lower() if isinstance(value, bool) else str(value)
-        previous = get_daily_credit_limit(db) if key == "daily_credit_limit" else (setting.value if setting else None)
-        if previous != serialized:
-            if setting is None:
-                db.add(AppSetting(key=key, value=serialized))
-            else:
-                setting.value = serialized
-            event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
-            audit_previous = int(previous) if key == "daily_credit_limit" and previous is not None else previous
-            audit_current = int(value) if key == "daily_credit_limit" else serialized
-            _audit(db, admin, event_type, "setting", key, {
-                "previous": audit_previous, "current": audit_current,
-            })
+        previous = values.get(key)
+        if key == "daily_credit_limit":
+            try:
+                previous = int(previous) if previous is not None else DEFAULT_DAILY_CREDIT_LIMIT
+            except (TypeError, ValueError):
+                previous = DEFAULT_DAILY_CREDIT_LIMIT
+        if previous == (value if key == "daily_credit_limit" else serialized):
+            continue
+        setting = settings_by_key.get(key)
+        if setting is None:
+            setting = AppSetting(key=key, value=serialized)
+            db.add(setting)
+            settings_by_key[key] = setting
+        else:
+            setting.value = serialized
+        values[key] = serialized
+        event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
+        audit_previous = previous
+        audit_current = int(value) if key == "daily_credit_limit" else serialized
+        _audit(db, admin, event_type, "setting", key, {
+            "previous": audit_previous, "current": audit_current,
+        })
     db.commit()
+
+    def read_bool(key: str, default: bool) -> bool:
+        value = values.get(key)
+        return default if value is None else value.lower() == "true"
+
+    try:
+        daily_limit = int(values.get("daily_credit_limit", DEFAULT_DAILY_CREDIT_LIMIT))
+    except (TypeError, ValueError):
+        daily_limit = DEFAULT_DAILY_CREDIT_LIMIT
     return {
-        "daily_credit_limit": get_daily_credit_limit(db),
-        "registrations_enabled": db.get(AppSetting, "registrations_enabled").value.lower() == "true" if db.get(AppSetting, "registrations_enabled") else True,
-        "assistant_enabled": db.get(AppSetting, "assistant_enabled").value.lower() == "true" if db.get(AppSetting, "assistant_enabled") else True,
-        "maintenance_mode": db.get(AppSetting, "maintenance_mode").value.lower() == "true" if db.get(AppSetting, "maintenance_mode") else False,
-        "site_maintenance_mode": db.get(AppSetting, "site_maintenance_mode").value.lower() == "true" if db.get(AppSetting, "site_maintenance_mode") else False,
-        "announcement": db.get(AppSetting, "announcement").value if db.get(AppSetting, "announcement") else "",
+        "daily_credit_limit": max(1, min(1000, daily_limit)),
+        "registrations_enabled": read_bool("registrations_enabled", True),
+        "assistant_enabled": read_bool("assistant_enabled", True),
+        "maintenance_mode": read_bool("maintenance_mode", False),
+        "site_maintenance_mode": read_bool("site_maintenance_mode", False),
+        "announcement": values.get("announcement", ""),
     }
 
 
