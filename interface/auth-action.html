@@ -65,37 +65,159 @@ h1{margin:0 0 12px;font-size:clamp(27px,5vw,34px);line-height:1.12;letter-spacin
 <p class="footer">AlgoConvertisseur · Apprendre, comprendre, programmer.</p>
 </main>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import {getAuth,verifyPasswordResetCode,confirmPasswordReset} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-const firebaseConfig={apiKey:"AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtA",authDomain:"algoconvertisseur-v2-e5930.firebaseapp.com",projectId:"algoconvertisseur-v2-e5930",storageBucket:"algoconvertisseur-v2-e5930.firebasestorage.app",messagingSenderId:"858301682975",appId:"1:858301682975:web:5040e85da3f32c4d838c2a"};
-const auth=getAuth(initializeApp(firebaseConfig));
-const params=new URLSearchParams(location.search),mode=params.get("mode"),code=params.get("oobCode");
-const form=document.getElementById("resetForm"),status=document.getElementById("status"),intro=document.getElementById("intro"),back=document.getElementById("back"),save=document.getElementById("save");
-const say=(message,type="")=>{status.textContent=message;status.className=type};
-const resetError=(error)=>{const messages={"auth/expired-action-code":"Ce lien a expiré. Retourne à AlgoConvertisseur et demande un nouvel e-mail.","auth/invalid-action-code":"Ce lien a déjà été utilisé ou n’est plus valide. Demande un nouveau lien.","auth/user-disabled":"Ce compte est désactivé. Contacte l’assistance.","auth/user-not-found":"Aucun compte ne correspond à ce lien.","auth/invalid-api-key":"La configuration de sécurité est incorrecte. Contacte l’assistance."};return messages[error?.code]||"Impossible de vérifier ce lien pour le moment. Demande un nouveau lien ou réessaie dans quelques instants."};
-document.querySelectorAll(".toggle").forEach(button=>button.addEventListener("click",()=>{const input=document.getElementById(button.dataset.target);input.type=input.type==="password"?"text":"password";button.setAttribute("aria-pressed",String(input.type==="text"))}));
-let verified=false;
-try{
- if(mode!=="resetPassword"||!code)throw new Error("missing-action-code");
- const email=await verifyPasswordResetCode(auth,code);
- intro.textContent="Choisis un nouveau mot de passe pour le compte "+email+".";
- form.classList.remove("hidden");say("Lien sécurisé confirmé.");verified=true;
-}catch(error){
- say(resetError(error),"error");back.classList.remove("hidden");
- console.warn("Password reset link verification failed:",error?.code||"unknown");
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {
+  getAuth, verifyPasswordResetCode, confirmPasswordReset
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA0RD-UdygH9yuLBiFIcE-CB-ClvQ7PtqA",
+  authDomain: "algoconvertisseur-v2-e5930.firebaseapp.com",
+  projectId: "algoconvertisseur-v2-e5930",
+  storageBucket: "algoconvertisseur-v2-e5930.firebasestorage.app",
+  messagingSenderId: "858301682975",
+  appId: "1:858301682975:web:5040e85da3f32c4d838c2a"
+};
+
+const auth = getAuth(initializeApp(firebaseConfig));
+const form = document.getElementById("resetForm");
+const status = document.getElementById("status");
+const intro = document.getElementById("intro");
+const back = document.getElementById("back");
+const save = document.getElementById("save");
+const passwordInput = document.getElementById("password");
+const confirmInput = document.getElementById("confirm");
+
+const say = (message, type = "") => {
+  status.textContent = message;
+  status.className = type;
+};
+
+function getActionParameters() {
+  const params = new URLSearchParams(window.location.search);
+  let actionParams = params;
+
+  // Firebase may wrap the actual action URL inside a "link" parameter.
+  const nestedLink = params.get("link");
+  if (nestedLink) {
+    try {
+      const nestedUrl = new URL(nestedLink, window.location.origin);
+      if (nestedUrl.origin === window.location.origin ||
+          nestedUrl.protocol === "https:" || nestedUrl.protocol === "http:") {
+        const nestedParams = nestedUrl.searchParams;
+        if (nestedParams.has("oobCode") || nestedParams.has("mode")) {
+          actionParams = nestedParams;
+        }
+      }
+    } catch (_) {
+      // Fall through: the missing/invalid action parameters will be reported below.
+    }
+  }
+
+  return {
+    mode: actionParams.get("mode") || params.get("mode") || "",
+    code: actionParams.get("oobCode") || params.get("oobCode") || ""
+  };
 }
-form.addEventListener("submit",async event=>{
- event.preventDefault();if(!verified||save.disabled)return;
- const password=document.getElementById("password").value,confirmation=document.getElementById("confirm").value;
- if(password.length<8){say("Le mot de passe doit contenir au moins 8 caractères.","error");return}
- if(password!==confirmation){say("Les deux mots de passe ne correspondent pas.","error");document.getElementById("confirm").focus();return}
- save.disabled=true;save.textContent="Enregistrement…";say("Mise à jour du mot de passe…");
- try{
-  await confirmPasswordReset(auth,code,password);
-  form.classList.add("hidden");document.getElementById("done").classList.remove("hidden");say("Mot de passe modifié avec succès.","success");back.classList.remove("hidden");
- }catch(error){say(resetError(error),"error");console.warn("Password reset confirmation failed:",error?.code||"unknown")}
- finally{save.disabled=false;save.textContent="Enregistrer mon nouveau mot de passe"}
+
+function friendlyError(error) {
+  const code = error?.code || "";
+  const messages = {
+    "auth/expired-action-code": "Ce lien a expiré. Retourne à AlgoConvertisseur et demande un nouvel e-mail.",
+    "auth/invalid-action-code": "Ce lien a déjà été utilisé ou n’est plus valide. Demande un nouveau lien.",
+    "auth/user-disabled": "Ce compte est désactivé. Contacte l’assistance.",
+    "auth/user-not-found": "Aucun compte ne correspond à ce lien.",
+    "auth/weak-password": "Choisis un mot de passe plus solide (8 caractères minimum).",
+    "auth/too-many-requests": "Trop de tentatives. Attends un peu avant de réessayer.",
+    "auth/network-request-failed": "Connexion Internet indisponible. Vérifie ton réseau puis réessaie.",
+    "auth/invalid-api-key": "La configuration Firebase est incorrecte. Contacte l’assistance.",
+    "auth/unauthorized-domain": "Ce domaine n’est pas autorisé dans la configuration Firebase. Contacte l’assistance."
+  };
+  return messages[code] ||
+    (code ? "La vérification a échoué (" + code + "). Demande un nouveau lien ou contacte l’assistance."
+          : "Impossible de vérifier ce lien. Demande un nouveau lien ou réessaie dans quelques instants.");
+}
+
+document.querySelectorAll(".toggle").forEach(button => {
+  button.addEventListener("click", () => {
+    const input = document.getElementById(button.dataset.target);
+    input.type = input.type === "password" ? "text" : "password";
+    button.setAttribute("aria-pressed", String(input.type === "text"));
+  });
 });
+
+let actionCode = "";
+let verified = false;
+
+async function prepareReset() {
+  const action = getActionParameters();
+
+  // Remove the one-time code from the visible URL and browser history immediately.
+  window.history.replaceState({}, document.title, window.location.pathname);
+
+  if (action.mode !== "resetPassword" || !action.code) {
+    say("Le lien de récupération est incomplet ou invalide. Demande un nouvel e-mail.", "error");
+    back.classList.remove("hidden");
+    return;
+  }
+
+  actionCode = action.code;
+
+  try {
+    const email = await verifyPasswordResetCode(auth, actionCode);
+    intro.textContent = "Choisis un nouveau mot de passe pour le compte " + email + ".";
+    form.classList.remove("hidden");
+    say("Lien sécurisé confirmé.");
+    verified = true;
+    passwordInput.focus();
+  } catch (error) {
+    actionCode = "";
+    say(friendlyError(error), "error");
+    back.classList.remove("hidden");
+    console.warn("Password reset link verification failed:", error?.code || "unknown");
+  }
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!verified || !actionCode || save.disabled) return;
+
+  const password = passwordInput.value;
+  const confirmation = confirmInput.value;
+
+  if (password.length < 8) {
+    say("Le mot de passe doit contenir au moins 8 caractères.", "error");
+    passwordInput.focus();
+    return;
+  }
+  if (password !== confirmation) {
+    say("Les deux mots de passe ne correspondent pas.", "error");
+    confirmInput.focus();
+    return;
+  }
+
+  save.disabled = true;
+  save.textContent = "Enregistrement…";
+  say("Mise à jour du mot de passe…");
+
+  try {
+    await confirmPasswordReset(auth, actionCode, password);
+    actionCode = "";
+    verified = false;
+    form.classList.add("hidden");
+    document.getElementById("done").classList.remove("hidden");
+    say("Mot de passe modifié avec succès.", "success");
+    back.classList.remove("hidden");
+  } catch (error) {
+    say(friendlyError(error), "error");
+    console.warn("Password reset confirmation failed:", error?.code || "unknown");
+  } finally {
+    save.disabled = false;
+    save.textContent = "Enregistrer mon nouveau mot de passe";
+  }
+});
+
+prepareReset();
 </script>
 </body>
 </html>
