@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14264f">
+<meta name="referrer" content="no-referrer">
+<title>Récupération du compte — AlgoConvertisseur</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f8f7f3;color:#1d1d1b;font-family:Inter,Arial,sans-serif}
+.card{width:min(100%,480px);padding:clamp(26px,6vw,42px);background:#fff;border:1px solid #e5e1d8;border-radius:20px;box-shadow:0 18px 55px rgba(30,42,65,.08)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:34px;font-size:18px;font-weight:750}
+.brand img{width:42px;height:42px;object-fit:contain}
+.eyebrow{margin:0 0 10px;color:#1747b5;font-size:12px;font-weight:750;letter-spacing:1.2px;text-transform:uppercase}
+h1{margin:0 0 12px;font-size:clamp(27px,6vw,34px);line-height:1.15;letter-spacing:-.8px}
+.intro{margin:0 0 25px;color:#66635b;font-size:15px;line-height:1.65}
+.field{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+label{font-size:14px;font-weight:650}
+input{width:100%;height:54px;padding:0 14px;border:1px solid #cfccc4;border-radius:10px;background:#fff;color:#1d1d1b;font:15px Inter,Arial,sans-serif;outline:none}
+input:focus{border-color:#1747b5;box-shadow:0 0 0 3px rgba(23,71,181,.12)}
+.primary{width:100%;min-height:54px;margin-top:8px;border:0;border-radius:11px;background:#1747b5;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.primary:disabled{opacity:.6;cursor:wait}
+.message{display:none;margin:18px 0 0;padding:13px 14px;border-radius:10px;font-size:14px;line-height:1.55}
+.message.show{display:block}
+.message.error{background:#fff0ef;color:#a1261d}
+.message.ok{background:#eaf6ef;color:#17633b}
+.back{display:block;margin:22px auto 0;color:#1747b5;text-align:center;text-decoration:none;font-size:14px;font-weight:650}
+.back:hover{text-decoration:underline}
+[hidden]{display:none!important}
+@media(max-width:480px){body{padding:14px}.card{border-radius:16px}.brand{margin-bottom:28px}}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand"><img src="/logo.svg" alt=""><span>AlgoConvertisseur</span></div>
+  <p class="eyebrow">Espace sécurisé</p>
+  <h1>Récupération du compte</h1>
+  <p class="intro" id="intro">Vérification de ton lien de récupération…</p>
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+  <form id="resetForm" hidden>
+    <div class="field">
+      <label for="newPassword">Nouveau mot de passe</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="1024" placeholder="8 caractères minimum" required>
+    </div>
+    <div class="field">
+      <label for="confirmPassword">Confirmer le nouveau mot de passe</label>
+      <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="1024" placeholder="Répète ton mot de passe" required>
+    </div>
+    <button class="primary" id="submitButton" type="submit">Enregistrer le nouveau mot de passe</button>
+  </form>
+  <a class="back" id="backLink" href="/connexion">← Retour à AlgoConvertisseur</a>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+import {
+  getAuth, verifyPasswordResetCode, confirmPasswordReset
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA0RD-UdyH9guLBiFIcE-CB-ClvQ7PtqA",
+  authDomain: "algoconvertisseur-v2-e5930.firebaseapp.com",
+  projectId: "algoconvertisseur-v2-e5930",
+  storageBucket: "algoconvertisseur-v2-e5930.firebasestorage.app",
+  messagingSenderId: "858301682975",
+  appId: "1:858301682975:web:5040e85da3f32c4d838c2a",
+  measurementId: "G-8HTVFX2N0F"
+};
+const auth = getAuth(initializeApp(firebaseConfig));
+const $ = id => document.getElementById(id);
+let actionCode = "";
+
+function showMessage(message, type = "error") {
+  $("message").textContent = message;
+  $("message").className = "message show " + type;
+}
+function friendlyError(error) {
+  const code = error?.code || "";
+  if (["auth/expired-action-code", "auth/invalid-action-code"].includes(code)) {
+    return "Ce lien est invalide, expiré ou déjà utilisé. Demande un nouveau lien de récupération.";
+  }
+  if (code === "auth/user-disabled") return "Ce compte est désactivé. Contacte l’assistance.";
+  if (code === "auth/weak-password") return "Choisis un mot de passe plus solide (8 caractères minimum).";
+  if (code === "auth/too-many-requests") return "Trop de tentatives. Attends un peu avant de réessayer.";
+  if (code === "auth/network-request-failed") return "Connexion Internet indisponible. Vérifie ton réseau puis réessaie.";
+  return "Impossible de vérifier ce lien pour le moment. Demande un nouveau lien ou réessaie dans quelques instants.";
+}
+
+async function prepareReset() {
+  const params = new URLSearchParams(window.location.search);
+  let actionParams = params;
+  const nestedLink = params.get("link");
+  if (nestedLink) {
+    try {
+      const nestedUrl = new URL(nestedLink);
+      if (!params.has("oobCode")) actionParams = nestedUrl.searchParams;
+    } catch (_) {
+      // An invalid nested action URL is handled like an invalid reset link.
+    }
+  }
+  const mode = actionParams.get("mode");
+  actionCode = actionParams.get("oobCode") || "";
+  // Remove the one-time action code from the visible address bar and history.
+  window.history.replaceState({}, document.title, window.location.pathname);
+
+  if (mode !== "resetPassword" || !actionCode) {
+    $("intro").textContent = "Le lien de récupération est incomplet ou n’est plus valide.";
+    showMessage("Ce lien est invalide, expiré ou déjà utilisé. Demande un nouveau lien de récupération.");
+    return;
+  }
+
+  try {
+    const email = await verifyPasswordResetCode(auth, actionCode);
+    $("intro").textContent = "Choisis un nouveau mot de passe pour " + email + ".";
+    $("resetForm").hidden = false;
+    $("newPassword").focus();
+  } catch (error) {
+    $("intro").textContent = "Le lien de récupération n’a pas pu être validé.";
+    showMessage(friendlyError(error));
+    actionCode = "";
+  }
+}
+
+$("resetForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!actionCode) {
+    showMessage("Ce lien n’est plus valide. Demande un nouveau lien.");
+    return;
+  }
+  const password = $("newPassword").value;
+  const confirmation = $("confirmPassword").value;
+  if (password.length < 8) {
+    showMessage("Le mot de passe doit contenir au moins 8 caractères.");
+    $("newPassword").focus();
+    return;
+  }
+  if (password !== confirmation) {
+    showMessage("Les deux mots de passe ne correspondent pas.");
+    $("confirmPassword").focus();
+    return;
+  }
+
+  $("submitButton").disabled = true;
+  $("submitButton").textContent = "Enregistrement…";
+  try {
+    await confirmPasswordReset(auth, actionCode, password);
+    actionCode = "";
+    $("resetForm").hidden = true;
+    $("intro").textContent = "Ton mot de passe a été modifié avec succès.";
+    showMessage("Ton nouveau mot de passe est enregistré. Tu peux maintenant te connecter.", "ok");
+    $("backLink").textContent = "Se connecter";
+  } catch (error) {
+    showMessage(friendlyError(error));
+    if (["auth/expired-action-code", "auth/invalid-action-code"].includes(error?.code || "")) {
+      actionCode = "";
+      $("resetForm").hidden = true;
+      $("intro").textContent = "Le lien de récupération n’est plus valide.";
+    }
+  } finally {
+    $("submitButton").disabled = false;
+    $("submitButton").textContent = "Enregistrer le nouveau mot de passe";
+  }
+});
+
+prepareReset();
+</script>
+</body>
+</html>
