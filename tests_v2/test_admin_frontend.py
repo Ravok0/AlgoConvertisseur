@@ -66,3 +66,39 @@ def test_public_announcement_is_uncached_and_clears_empty_banner():
     assert 'headers={"Cache-Control": "no-store, max-age=0"}' in backend
     assert 'data-a="announcement-delete"' in admin
     assert 'announcement:""' in admin
+
+
+def test_admin_moderation_separates_site_and_ai_bans():
+    root = Path(__file__).resolve().parents[1]
+    admin = (root / "v2_backend" / "admin.py").read_text(encoding="utf-8")
+    chat = (root / "v2_backend" / "chat.py").read_text(encoding="utf-8")
+    frontend = (root / "interface" / "admin.html").read_text(encoding="utf-8")
+    assert 'scope: str = Field(default="site", pattern="^(site|ai)$")' in admin
+    assert '"admin_user_ai_banned"' in admin
+    assert '"admin_user_site_banned"' in admin
+    assert 'ai_banned_user_ids' in chat
+    assert "Le traducteur classique reste disponible" in chat
+    assert 'scope:mode' in frontend
+
+
+def test_site_and_ai_maintenance_are_independent_and_admin_stays_accessible():
+    root = Path(__file__).resolve().parents[1]
+    backend = (root / "v2_backend" / "main.py").read_text(encoding="utf-8")
+    admin = (root / "v2_backend" / "admin.py").read_text(encoding="utf-8")
+    frontend = (root / "interface" / "admin.html").read_text(encoding="utf-8")
+    assert 'db.get(AppSetting, "site_maintenance_mode")' in backend
+    assert 'db.get(AppSetting, "maintenance_mode")' not in backend[backend.index('@app.post("/api/translate")'):]
+    assert 'path.startswith("/api/admin/")' in backend
+    assert 'request.query_params.get("admin_login") == "1"' in backend
+    assert "site_maintenance_mode: bool | None = None" in admin
+    assert 'toggle("site_maintenance_mode"' in frontend
+    assert 'toggle("maintenance_mode","Maintenance de l’IA"' in frontend
+
+
+def test_admin_dashboard_uses_account_name_and_readable_weekly_stats():
+    root = Path(__file__).resolve().parents[1]
+    frontend = (root / "interface" / "admin.html").read_text(encoding="utf-8")
+    assert 'overview?.admin?.display_name' in frontend
+    assert "Nombre de traductions terminées chaque jour" in frontend
+    assert "overflow-wrap:anywhere" in frontend
+    assert '/favicon.svg' in frontend
