@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from v2_backend.auth import get_current_user
+from v2_backend.admin import _totp_code
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
 from v2_backend.models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
@@ -734,3 +735,10 @@ def test_public_site_config_exposes_only_non_secret_controls(tmp_path, monkeypat
         assert "api_key" not in data and "secret" not in data
     finally:
         cleanup(engine)
+
+
+
+def test_google_authenticator_totp_matches_rfc6238_sha1_vector():
+    # RFC 6238 test secret (ASCII "12345678901234567890"), encoded in Base32.
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    assert _totp_code(secret, 1) == "287082"
