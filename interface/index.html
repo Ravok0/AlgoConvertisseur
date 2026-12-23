@@ -1675,8 +1675,7 @@ if(adminLoginReturn)openAuth(false);
     if (requestInFlight || document.visibilityState === "hidden") return;
     requestInFlight = true;
     try {
-      const response = await fetch("/api/site-config", {
-        cache: "no-store",
+      const response = await fetch("/api/site-config", { cache: "no-store",
         credentials: "same-origin",
         headers: { "Accept": "application/json" }
       });
