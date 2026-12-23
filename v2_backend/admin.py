@@ -217,7 +217,7 @@ def list_users(
         "total": total, "offset": offset, "limit": limit,
         "users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active,
+            "role": u.role, "is_active": u.is_active, "ai_banned": _is_ai_banned(db, u.id),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
