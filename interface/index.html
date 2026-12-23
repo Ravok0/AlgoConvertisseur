@@ -1703,7 +1703,8 @@ if(adminLoginReturn)openAuth(false);
   }
   refreshAnnouncement();
   // Les changements publiés par l’administration apparaissent sans recharger la page.
-  // Synchronisation légère : les annonces sont visibles sans rechargement manuel.\n  const timer = window.setInterval(refreshAnnouncement, 1000);
+  // Synchronisation légère : les annonces sont visibles sans rechargement manuel.
+  const timer = window.setInterval(refreshAnnouncement, 1000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshAnnouncement();
   });
