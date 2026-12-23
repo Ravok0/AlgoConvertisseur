@@ -133,6 +133,24 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
 
 
 @app.middleware("http")
+async def enforce_site_maintenance(request: Request, call_next):
+    path = request.url.path
+    if path != "/admin" and not path.startswith("/api/admin/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+        try:
+            with SessionLocal() as db:
+                item = db.get(AppSetting, "site_maintenance_mode")
+                enabled = item is not None and item.value.lower() == "true"
+        except Exception:
+            enabled = False
+        if enabled:
+            message = "AlgoConvertisseur est actuellement en maintenance. Nos équipes travaillent à rétablir le service. Merci de revenir un peu plus tard."
+            if path.startswith("/api/"):
+                return JSONResponse({"error": message}, status_code=503, headers={"Retry-After": "300"})
+            return JSONResponse({"detail": message}, status_code=503, media_type="text/html")
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request, call_next):
     try:
         response = await call_next(request)
@@ -246,21 +264,12 @@ async def translate(request: Request, db: Session = Depends(get_db)):
             )
 
         try:
-            maintenance = db.get(AppSetting, "maintenance_mode")
+            maintenance = db.get(AppSetting, "site_maintenance_mode")
         except Exception:
             db.rollback()
             maintenance = None
         if maintenance is not None and maintenance.value.lower() == "true":
-            owner_email = (settings.admin_email or "").strip().lower()
-            requester_is_owner = False
-            if owner_email and request.headers.get("authorization"):
-                try:
-                    maintenance_claims = _claims_from_request(request, require_verified=True)
-                    requester_is_owner = str(maintenance_claims.get("email", "")).strip().lower() == owner_email
-                except Exception:
-                    requester_is_owner = False
-            if not requester_is_owner:
-                return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance."}, status_code=503)
+            return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance. Réessaie plus tard."}, status_code=503)
         generated_code = generate_c(algorithm)
         tracked_user = None
         if request.headers.get("authorization"):
@@ -406,6 +415,7 @@ def public_site_config(db: Session = Depends(get_db)):
             "registrations_enabled": read_bool("registrations_enabled", True),
             "assistant_enabled": read_bool("assistant_enabled", True),
             "maintenance_mode": read_bool("maintenance_mode", False),
+            "site_maintenance_mode": read_bool("site_maintenance_mode", False),
             "announcement": (announcement.value or "").strip() if announcement else "",
         },
         headers={"Cache-Control": "no-store, max-age=0"},
