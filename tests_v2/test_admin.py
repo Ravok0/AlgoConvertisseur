@@ -742,3 +742,21 @@ def test_google_authenticator_totp_matches_rfc6238_sha1_vector():
     # RFC 6238 test secret (ASCII "12345678901234567890"), encoded in Base32.
     secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
     assert _totp_code(secret, 1) == "287082"
+
+
+
+def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="admin_totp_enabled", value="true"))
+            db.commit()
+
+        protected = client.get("/api/admin/overview")
+        status = client.get("/api/admin/mfa/status")
+
+        assert protected.status_code == 428
+        assert status.status_code == 200
+        assert status.json()["enabled"] is True
+    finally:
+        cleanup(engine)
