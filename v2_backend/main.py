@@ -135,7 +135,7 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
 @app.middleware("http")
 async def enforce_site_maintenance(request: Request, call_next):
     path = request.url.path
-    if path != "/admin" and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+    if path != "/admin" and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and not path.startswith("/api/auth/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
         try:
             with SessionLocal() as db:
                 item = db.get(AppSetting, "site_maintenance_mode")
