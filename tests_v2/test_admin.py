@@ -450,7 +450,9 @@ def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatc
             assert "moderator@example.com" in allowed.value
 
         app.dependency_overrides[get_current_user] = lambda: target
-        assert client.get("/api/admin/overview").status_code == 200
+        # Newly promoted administrators must enroll their own TOTP factor
+        # before using any administrative endpoint.
+        assert client.get("/api/admin/overview").status_code == 428
         app.dependency_overrides[get_current_user] = lambda: owner
         revoked = client.patch(f"/api/admin/users/{target_id}", json={"role": "user"})
         assert revoked.status_code == 200
