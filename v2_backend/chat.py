@@ -109,9 +109,9 @@ def give_ten_credits(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Grant ten bonus credits to the authenticated administrator for today."""
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Cette commande est réservée à l’administrateur.")
+    """Grant ten bonus credits only to an administrator with a valid MFA session."""
+    from .admin import require_admin_mfa_session
+    require_admin_mfa_session(request, user, db)
 
     daily_limit = get_daily_credit_limit(db)
     usage_date = datetime.now(timezone.utc).date().isoformat()
@@ -155,9 +155,9 @@ def give_test_credits(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Reset the admin's daily test balance to ten credits."""
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Cette commande est réservée à l’administrateur.")
+    """Reset the admin's daily test balance only with a valid MFA session."""
+    from .admin import require_admin_mfa_session
+    require_admin_mfa_session(request, user, db)
 
     daily_limit = get_daily_credit_limit(db)
     usage_date = datetime.now(timezone.utc).date().isoformat()
