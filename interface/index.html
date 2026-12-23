@@ -1640,7 +1640,7 @@ if($("lform"))lform.onsubmit=async event=>{
 };
 const googleButton=login.querySelector(".google");
 if(googleButton)googleButton.onclick=async()=>{
- if(busy)return;if(registerMode&&!$("acceptTerms")?.checked){showLoginMessage("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");return}busy=true;const originalGoogleLabel=googleButton.textContent;googleButton.disabled=true;googleButton.setAttribute("aria-busy","true");googleButton.textContent="Connexion à Google…";showLoginMessage("");
+ if(busy)return;if(registerMode&&!$("acceptTerms")?.checked){showLoginMessage("Accepte les conditions d’utilisation et la politique de confidentialité pour créer un compte.");return}busy=true;const googleLabelNode=[...googleButton.childNodes].find(node=>node.nodeType===Node.TEXT_NODE);const originalGoogleLabel=googleLabelNode?.textContent||"Continuer avec Google";googleButton.disabled=true;googleButton.setAttribute("aria-busy","true");if(googleLabelNode)googleLabelNode.textContent="Connexion à Google…";showLoginMessage("");
  try{
   const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
@@ -1650,7 +1650,7 @@ if(googleButton)googleButton.onclick=async()=>{
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(credential.user);await refreshUsage()}
   catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
- finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");googleButton.textContent=originalGoogleLabel}
+ finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");if(googleLabelNode)googleLabelNode.textContent=originalGoogleLabel}
 };
 const forgot=login.querySelector(".row a");
 let passwordResetBusy=false;
