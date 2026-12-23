@@ -1,4 +1,5 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -113,15 +114,23 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     captured = {}
 
     class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield json.dumps({
                 "candidates": [
                     {"content": {"parts": [{"text": "Réponse de test."}]}}
                 ]
-            }
+            }).encode("utf-8")
 
     class FakeAsyncClient:
         def __init__(self, timeout):
@@ -133,8 +142,8 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
         async def __aexit__(self, *args):
             return None
 
-        async def post(self, url, headers, json):
-            captured.update({"url": url, "headers": headers, "payload": json})
+        def stream(self, method, url, headers, json):
+            captured.update({"method": method, "url": url, "headers": headers, "payload": json})
             return FakeResponse()
 
     monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
@@ -151,7 +160,7 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     assert captured["timeout"].connect == 2.5
     assert captured["timeout"].read == 7.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
-    assert captured["headers"] == {"x-goog-api-key": "test-secret"}
+    assert captured["headers"] == {"x-goog-api-key": "test-secret", "Accept-Encoding": "identity"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 1400}
     assert "temperature" not in captured["payload"]["generationConfig"]
 
@@ -160,11 +169,19 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     captured = {}
 
     class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {"choices": [{"message": {"content": "Réponse Groq."}}]}
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield json.dumps({"choices": [{"message": {"content": "Réponse Groq."}}]}).encode("utf-8")
 
     class FakeAsyncClient:
         def __init__(self, timeout):
@@ -176,8 +193,8 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
         async def __aexit__(self, *args):
             return None
 
-        async def post(self, url, headers, json):
-            captured.update(url=url, payload=json)
+        def stream(self, method, url, headers, json):
+            captured.update(method=method, url=url, headers=headers, payload=json)
             return FakeResponse()
 
     monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
@@ -193,6 +210,7 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 2.5
     assert captured["timeout"].read == 7.0
+    assert captured["headers"]["Accept-Encoding"] == "identity"
     assert captured["payload"]["max_completion_tokens"] == 1400
     assert "max_tokens" not in captured["payload"]
 
@@ -231,3 +249,52 @@ def test_photo_requests_use_gemini_vision_only(monkeypatch):
     assert provider == "Gemini"
     assert received["model"] == "gemini-vision-test"
     assert received["images"][0]["mime_type"] == "image/png"
+
+
+
+def test_provider_response_reader_rejects_compressed_content():
+    class FakeResponse:
+        headers = {"content-encoding": "gzip"}
+
+        def raise_for_status(self):
+            return None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            raise AssertionError("Compressed responses must be rejected before reading")
+
+    class FakeClient:
+        def stream(self, *args, **kwargs):
+            return FakeResponse()
+
+    with pytest.raises(ValueError, match="Compressed provider responses"):
+        asyncio.run(ai_service._post_json(FakeClient(), "https://provider.invalid", {}, {}))
+
+
+def test_provider_response_reader_rejects_oversized_raw_body():
+    class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
+        def raise_for_status(self):
+            return None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield b"x" * (ai_service.MAX_PROVIDER_RESPONSE_BYTES + 1)
+
+    class FakeClient:
+        def stream(self, *args, **kwargs):
+            return FakeResponse()
+
+    with pytest.raises(ValueError, match="exceeds the allowed size"):
+        asyncio.run(ai_service._post_json(FakeClient(), "https://provider.invalid", {}, {}))
