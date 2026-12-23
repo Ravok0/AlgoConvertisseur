@@ -1332,6 +1332,13 @@ const googleProvider=new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt:"select_account"});
 const $=id=>document.getElementById(id);
 const adminLoginReturn=new URLSearchParams(window.location.search).get("admin_login")==="1";
+let adminShortcutActive=false;
+function openAdminConsole(){
+ const overlay=document.getElementById("adminConsoleOverlay");
+ if(!overlay)return;
+ overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");
+ if(!overlay.dataset.loaded){overlay.querySelector("iframe").src="/admin-secret-123";overlay.dataset.loaded="1"}
+}
 const login=$("login"),lform=$("lform"),lmsg=$("lmsg");
 let profile=null,busy=false,usage=null;
 
@@ -1502,7 +1509,8 @@ async function finishLogin(user){
   catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
   return false;
  }
- if(adminLoginReturn){window.location.replace("/admin-secret-123");return true}
+ if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}
+  if(adminLoginReturn){window.location.replace("/admin-secret-123");return true}
  enterAccountAfterLogin(user,"Connexion réussie. Ton compte est ouvert.");
  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
  catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
@@ -1514,7 +1522,8 @@ async function verifyCode(){
  button.disabled=true;button.textContent="Vérification…";
  try{
   const result=await authApi("verify-email-code",{code});
-  if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
+  if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
+   if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
   enterAccountAfterLogin(user,"Adresse vérifiée. Ton compte est connecté.");
   try{await reload(user);await user.getIdToken(true);profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
   catch(error){showToast("Compte connecté. Le chargement des informations continue.",true)}
@@ -1611,7 +1620,8 @@ if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
 onAuthStateChanged(auth,async user=>{
  window.dispatchEvent(new CustomEvent("algo-auth-user-changed",{detail:{uid:user?.uid||null}}));
  profile=null;updateAccount(user);
- if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin-secret-123");return}
+ if(user&&user.emailVerified&&adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
+  if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin-secret-123");return}
  if(user&&user.emailVerified){
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
   catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error)}
@@ -1631,6 +1641,29 @@ window.__algoAuth={
  updateCredits
 };
 if(adminLoginReturn)openAuth(false);
+</script>
+<style id="admin-console-overlay-style">
+#adminConsoleOverlay{position:fixed;inset:0;z-index:99999;background:rgba(8,5,9,.88);display:none;padding:clamp(8px,2vw,24px)}
+#adminConsoleOverlay.open{display:block}
+#adminConsoleOverlay .admin-console-frame{position:relative;width:100%;height:100%;max-width:1800px;margin:auto;border:1px solid rgba(255,255,255,.18);border-radius:18px;overflow:hidden;background:#100b10;box-shadow:0 24px 80px rgba(0,0,0,.5)}
+#adminConsoleOverlay iframe{display:block;width:100%;height:100%;border:0;background:#100b10}
+#adminConsoleOverlay .admin-console-close{position:absolute;right:12px;top:12px;z-index:2;width:42px;height:42px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:#251923;color:#fff;font-size:24px;cursor:pointer}
+@media(max-width:640px){#adminConsoleOverlay{padding:0}#adminConsoleOverlay .admin-console-frame{border-radius:0;border:0}}
+</style>
+<div id="adminConsoleOverlay" aria-hidden="true">
+ <div class="admin-console-frame">
+  <button class="admin-console-close" type="button" aria-label="Fermer l’administration" title="Fermer">×</button>
+  <iframe title="Console d’administration" loading="lazy"></iframe>
+ </div>
+</div>
+<script id="admin-console-overlay-controls">
+(()=>{
+ const overlay=document.getElementById("adminConsoleOverlay");
+ if(!overlay)return;
+ const close=()=>{overlay.classList.remove("open");overlay.setAttribute("aria-hidden","true")};
+ overlay.querySelector(".admin-console-close").addEventListener("click",close);
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay.classList.contains("open"))close()});
+})();
 </script>
 <div id="appToast" role="status" aria-live="polite"><svg class="i"><use href="#i-check"/></svg><span id="appToastText"></span></div><script id="mobile-assistant-viewport-fix-js">
 (()=>{
@@ -1713,7 +1746,7 @@ if(adminLoginReturn)openAuth(false);
 </script>
 <script id="admin-secret-shortcut">
 (()=>{
-  // Raccourci discret : Ctrl + Alt + R, puis 7, puis Z.
+  // Raccourci discret : Ctrl + Alt + R, puis 2, puis M.
   let step=0, resetTimer=0;
   const reset=()=>{step=0;clearTimeout(resetTimer)};
   document.addEventListener("keydown",event=>{
@@ -1723,8 +1756,8 @@ if(adminLoginReturn)openAuth(false);
       event.preventDefault();step=1;clearTimeout(resetTimer);
       resetTimer=setTimeout(reset,3000);return;
     }
-    if(step===1 && event.key==="7"){event.preventDefault();step=2;clearTimeout(resetTimer);resetTimer=setTimeout(reset,2000);return}
-    if(step===2 && event.key.toLowerCase()==="z"){event.preventDefault();reset();window.location.assign("/admin-secret-123");return}
+    if(step===1 && event.key==="2"){event.preventDefault();step=2;clearTimeout(resetTimer);resetTimer=setTimeout(reset,2000);return}
+    if(step===2 && event.key.toLowerCase()==="m"){event.preventDefault();reset();adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false);return}
     if(step && event.key!=="Control" && event.key!=="Alt" && event.key!=="Shift")reset();
   },true);
 })();

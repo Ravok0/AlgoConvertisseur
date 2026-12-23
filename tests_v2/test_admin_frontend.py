@@ -38,9 +38,13 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'location.href="/?admin_login=1"' in admin
     assert 'new URLSearchParams(window.location.search).get("admin_login")==="1"' in site
     assert 'if(adminLoginReturn)openAuth(false);' in site
-    assert 'if(adminLoginReturn){window.location.replace("/admin-secret-123");return true}' in site
-    assert 'if(adminLoginReturn){window.location.replace("/admin-secret-123");return}' in site
-    assert 'user&&user.emailVerified&&adminLoginReturn' in site
+    assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}' in site
+    assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}' in site
+    assert 'user&&user.emailVerified&&adminShortcutActive' in site
+    assert 'if(step===1 && event.key==="2")' in site
+    assert 'event.key.toLowerCase()==="m"' in site
+    assert 'overlay.querySelector("iframe").src="/admin-secret-123"' in site
+    assert 'window.location.assign("/admin-secret-123")' not in site
     assert 'location.href="/connexion?next=%2Fadmin-secret-123"' not in admin
 
 
