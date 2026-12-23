@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from slowapi import _rate_limit_exceeded_handler
@@ -133,6 +133,24 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
 
 
 @app.middleware("http")
+async def enforce_site_maintenance(request: Request, call_next):
+    path = request.url.path
+    if path != "/admin" and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and not path.startswith("/api/auth/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+        try:
+            with SessionLocal() as db:
+                item = db.get(AppSetting, "site_maintenance_mode")
+                enabled = item is not None and item.value.lower() == "true"
+        except Exception:
+            enabled = False
+        if enabled:
+            message = "AlgoConvertisseur est actuellement en maintenance. Nos équipes travaillent à rétablir le service. Merci de revenir un peu plus tard."
+            if path.startswith("/api/"):
+                return JSONResponse({"error": message}, status_code=503, headers={"Retry-After": "300"})
+            return HTMLResponse("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Maintenance — AlgoConvertisseur</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fb;color:#202638;font:16px/1.6 system-ui,Arial,sans-serif;padding:24px\"><main style=\"max-width:560px;background:white;border:1px solid #e1e6f0;border-radius:24px;padding:36px;box-shadow:0 16px 50px #18264a12\"><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Nous revenons bientôt</h1><p>"+message+"</p><p style=\"color:#667085\">Merci pour ta patience.</p></main></body></html>", status_code=503, headers={"Retry-After":"300"})
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request, call_next):
     try:
         response = await call_next(request)
@@ -246,21 +264,12 @@ async def translate(request: Request, db: Session = Depends(get_db)):
             )
 
         try:
-            maintenance = db.get(AppSetting, "maintenance_mode")
+            maintenance = db.get(AppSetting, "site_maintenance_mode")
         except Exception:
             db.rollback()
             maintenance = None
         if maintenance is not None and maintenance.value.lower() == "true":
-            owner_email = (settings.admin_email or "").strip().lower()
-            requester_is_owner = False
-            if owner_email and request.headers.get("authorization"):
-                try:
-                    maintenance_claims = _claims_from_request(request, require_verified=True)
-                    requester_is_owner = str(maintenance_claims.get("email", "")).strip().lower() == owner_email
-                except Exception:
-                    requester_is_owner = False
-            if not requester_is_owner:
-                return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance."}, status_code=503)
+            return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance. Réessaie plus tard."}, status_code=503)
         generated_code = generate_c(algorithm)
         tracked_user = None
         if request.headers.get("authorization"):
@@ -401,12 +410,16 @@ def public_site_config(db: Session = Depends(get_db)):
         setting = db.get(AppSetting, key)
         return default if setting is None else setting.value.lower() == "true"
     announcement = db.get(AppSetting, "announcement")
-    return {
-        "registrations_enabled": read_bool("registrations_enabled", True),
-        "assistant_enabled": read_bool("assistant_enabled", True),
-        "maintenance_mode": read_bool("maintenance_mode", False),
-        "announcement": announcement.value if announcement else "",
-    }
+    return JSONResponse(
+        content={
+            "registrations_enabled": read_bool("registrations_enabled", True),
+            "assistant_enabled": read_bool("assistant_enabled", True),
+            "maintenance_mode": read_bool("maintenance_mode", False),
+            "site_maintenance_mode": read_bool("site_maintenance_mode", False),
+            "announcement": (announcement.value or "").strip() if announcement else "",
+        },
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
 
 
 @app.get("/health", include_in_schema=False)

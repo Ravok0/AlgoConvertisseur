@@ -40,6 +40,11 @@ def _allowed_admin_emails(db: Session) -> set[str]:
         return set()
 
 
+def _is_ai_banned(db: Session, user_id: int) -> bool:
+    setting = db.get(AppSetting, f"ai_banned_user_{user_id}")
+    return setting is not None and setting.value.lower() == "true"
+
+
 def _is_owner(user: User) -> bool:
     configured_owner = (settings.admin_email or "").strip().lower()
     return bool(configured_owner and user.email.strip().lower() == configured_owner)
@@ -84,6 +89,7 @@ class DailyCreditLimitUpdate(BaseModel):
 class BanUserPayload(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     duration_days: int = Field(ge=0, le=3650)
+    scope: str = Field(default="site", pattern="^(site|ai)$")
 
 
 class MessageReplyPayload(BaseModel):
@@ -95,6 +101,7 @@ class AdminSettingsUpdate(BaseModel):
     registrations_enabled: bool | None = None
     assistant_enabled: bool | None = None
     maintenance_mode: bool | None = None
+    site_maintenance_mode: bool | None = None
     announcement: str | None = Field(default=None, max_length=160)
 
 
@@ -153,6 +160,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "id": u.id, "email": u.email, "display_name": u.display_name,
             "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
             "is_active": u.is_active,
+            "ai_banned": _is_ai_banned(db, u.id),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
         } for u in recent_users],
@@ -209,7 +217,7 @@ def list_users(
         "total": total, "offset": offset, "limit": limit,
         "users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active,
+            "role": u.role, "is_active": u.is_active, "ai_banned": _is_ai_banned(db, u.id),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
@@ -324,6 +332,7 @@ def get_admin_settings(
         "registrations_enabled": read_bool("registrations_enabled", True),
         "assistant_enabled": read_bool("assistant_enabled", True),
         "maintenance_mode": read_bool("maintenance_mode", False),
+        "site_maintenance_mode": read_bool("site_maintenance_mode", False),
         "announcement": announcement.value if announcement else "",
     }
 
@@ -339,7 +348,7 @@ def update_admin_settings(
     changes = data.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=422, detail="Aucun réglage à enregistrer.")
-    if any(key in changes for key in ("registrations_enabled", "maintenance_mode")) and not _is_owner(admin):
+    if any(key in changes for key in ("registrations_enabled", "maintenance_mode", "site_maintenance_mode")) and not _is_owner(admin):
         raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier ces réglages.")
     for key, value in changes.items():
         setting = db.get(AppSetting, key)
@@ -362,6 +371,7 @@ def update_admin_settings(
         "registrations_enabled": db.get(AppSetting, "registrations_enabled").value.lower() == "true" if db.get(AppSetting, "registrations_enabled") else True,
         "assistant_enabled": db.get(AppSetting, "assistant_enabled").value.lower() == "true" if db.get(AppSetting, "assistant_enabled") else True,
         "maintenance_mode": db.get(AppSetting, "maintenance_mode").value.lower() == "true" if db.get(AppSetting, "maintenance_mode") else False,
+        "site_maintenance_mode": db.get(AppSetting, "site_maintenance_mode").value.lower() == "true" if db.get(AppSetting, "site_maintenance_mode") else False,
         "announcement": db.get(AppSetting, "announcement").value if db.get(AppSetting, "announcement") else "",
     }
 
@@ -621,32 +631,48 @@ def ban_user(request: Request, user_id: int, data: BanUserPayload, admin: User =
     if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     now = datetime.now(timezone.utc)
+    if data.scope == "ai":
+        setting = db.get(AppSetting, f"ai_banned_user_{target.id}")
+        if setting is None:
+            db.add(AppSetting(key=f"ai_banned_user_{target.id}", value="true"))
+        else:
+            setting.value = "true"
+        _audit(db, admin, "admin_user_ai_banned", "user", str(target.id), {"reason": data.reason.strip()})
+        db.commit()
+        return {"id": target.id, "scope": "ai", "ai_banned": True}
     target.is_active = False
     target.ban_reason = data.reason.strip()
     target.banned_until = now + timedelta(days=data.duration_days) if data.duration_days else None
-    _audit(db, admin, "admin_user_banned", "user", str(target.id), {
+    _audit(db, admin, "admin_user_site_banned", "user", str(target.id), {
         "reason": target.ban_reason, "duration_days": data.duration_days,
         "banned_until": target.banned_until.isoformat() if target.banned_until else None,
     })
     db.commit()
-    return {"id": target.id, "is_active": False, "ban_reason": target.ban_reason,
+    return {"id": target.id, "scope": "site", "is_active": False, "ban_reason": target.ban_reason,
             "banned_until": target.banned_until.isoformat() if target.banned_until else None}
 
 
 @router.post("/users/{user_id}/unban")
 @limiter.limit("10/minute")
-def unban_user(request: Request, user_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def unban_user(request: Request, user_id: int, scope: str = Query(default="site", pattern="^(site|ai)$"), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
     if target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
+    if scope == "ai":
+        setting = db.get(AppSetting, f"ai_banned_user_{target.id}")
+        if setting is not None:
+            db.delete(setting)
+        _audit(db, admin, "admin_user_ai_unbanned", "user", str(target.id), {})
+        db.commit()
+        return {"id": target.id, "scope": "ai", "ai_banned": False}
     target.is_active = True
     target.ban_reason = None
     target.banned_until = None
-    _audit(db, admin, "admin_user_unbanned", "user", str(target.id), {})
+    _audit(db, admin, "admin_user_site_unbanned", "user", str(target.id), {})
     db.commit()
-    return {"id": target.id, "is_active": True}
+    return {"id": target.id, "scope": "site", "is_active": True}
 
 
 @router.delete("/users/{user_id}")
