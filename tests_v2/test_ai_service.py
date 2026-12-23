@@ -250,3 +250,52 @@ def test_photo_requests_use_gemini_vision_only(monkeypatch):
     assert provider == "Gemini"
     assert received["model"] == "gemini-vision-test"
     assert received["images"][0]["mime_type"] == "image/png"
+
+
+
+def test_provider_response_reader_rejects_compressed_content():
+    class FakeResponse:
+        headers = {"content-encoding": "gzip"}
+
+        def raise_for_status(self):
+            return None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            raise AssertionError("Compressed responses must be rejected before reading")
+
+    class FakeClient:
+        def stream(self, *args, **kwargs):
+            return FakeResponse()
+
+    with pytest.raises(ValueError, match="Compressed provider responses"):
+        asyncio.run(ai_service._post_json(FakeClient(), "https://provider.invalid", {}, {}))
+
+
+def test_provider_response_reader_rejects_oversized_raw_body():
+    class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
+        def raise_for_status(self):
+            return None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield b"x" * (ai_service.MAX_PROVIDER_RESPONSE_BYTES + 1)
+
+    class FakeClient:
+        def stream(self, *args, **kwargs):
+            return FakeResponse()
+
+    with pytest.raises(ValueError, match="exceeds the allowed size"):
+        asyncio.run(ai_service._post_json(FakeClient(), "https://provider.invalid", {}, {}))
