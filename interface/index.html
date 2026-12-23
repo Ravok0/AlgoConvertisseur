@@ -1640,6 +1640,7 @@ window.__algoAuth={
  giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
+window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false)};
 if(adminLoginReturn)openAuth(false);
 </script>
 <style id="admin-console-overlay-style">
@@ -1757,7 +1758,7 @@ if(adminLoginReturn)openAuth(false);
       resetTimer=setTimeout(reset,3000);return;
     }
     if(step===1 && event.key==="2"){event.preventDefault();step=2;clearTimeout(resetTimer);resetTimer=setTimeout(reset,2000);return}
-    if(step===2 && event.key.toLowerCase()==="m"){event.preventDefault();reset();adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false);return}
+    if(step===2 && event.key.toLowerCase()==="m"){event.preventDefault();reset();if(typeof window.__algoAdminShortcut==="function")window.__algoAdminShortcut();return}
     if(step && event.key!=="Control" && event.key!=="Alt" && event.key!=="Shift")reset();
   },true);
 })();
