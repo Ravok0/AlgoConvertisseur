@@ -312,13 +312,9 @@ async def chat(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    banned_setting = db.get(AppSetting, "ai_banned_user_ids")
-    if banned_setting is not None:
-        try:
-            if str(user.id) in {str(item) for item in json.loads(banned_setting.value)}:
-                raise HTTPException(status_code=403, detail="Ton accès à l’Assistant IA a été suspendu. Le traducteur classique reste disponible.")
-        except (TypeError, ValueError):
-            pass
+    banned_setting = db.get(AppSetting, f"ai_banned_user_{user.id}")
+    if banned_setting is not None and banned_setting.value.lower() == "true":
+        raise HTTPException(status_code=403, detail="Ton accès à l’Assistant IA a été suspendu. Le traducteur classique reste disponible.")
     assistant_setting = db.get(AppSetting, "assistant_enabled")
     if assistant_setting is not None and assistant_setting.value.lower() == "false":
         raise HTTPException(status_code=503, detail="L'assistant IA est temporairement désactivé par l'administration.")
