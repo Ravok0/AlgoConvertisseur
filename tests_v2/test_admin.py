@@ -613,7 +613,8 @@ def test_owner_can_grant_and_revoke_additional_admin_rights(tmp_path, monkeypatc
             assert target.role == "admin"
             assert "moderator@example.com" in db.get(AppSetting, "admin_emails").value
         app.dependency_overrides[get_current_user] = lambda: target
-        assert client.get("/api/admin/overview").status_code == 200
+        # A newly promoted secondary admin must first enroll an individual factor.
+        assert client.get("/api/admin/overview").status_code == 428
         app.dependency_overrides[get_current_user] = lambda: owner
         assert client.patch(f"/api/admin/users/{target_id}", json={"role": "user"}).status_code == 200
     finally:
