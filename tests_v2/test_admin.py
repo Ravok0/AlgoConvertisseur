@@ -788,3 +788,53 @@ def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, mon
         assert client.get("/api/admin/overview").status_code == 428
     finally:
         cleanup(engine)
+
+
+
+def test_secondary_admin_requires_individual_totp_and_mfa_for_credit_commands(tmp_path, monkeypatch):
+    client, sessions, engine, admin = make_admin_client(
+        tmp_path, monkeypatch, email="moderator@example.com"
+    )
+    monkeypatch.setattr(
+        "v2_backend.admin.settings.session_secret",
+        SecretStr("test-session-secret-for-secondary-mfa"),
+    )
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="admin_emails", value='["moderator@example.com"]'))
+            db.commit()
+
+        # A secondary admin is authorized but cannot use admin APIs before
+        # enrolling their own second factor.
+        assert client.get("/api/admin/overview").status_code == 428
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": False, "verified": False}
+
+        setup = client.post("/api/admin/mfa/setup")
+        assert setup.status_code == 200
+        secret = setup.json()["secret"]
+        code = _totp_code(secret, int(time.time() // 30))
+        confirmed = client.post("/api/admin/mfa/confirm", json={"code": code})
+        assert confirmed.status_code == 200
+        assert len(confirmed.json()["recovery_codes"]) == 6
+
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": True, "verified": True}
+        assert client.get("/api/admin/overview").status_code == 200
+
+        # The MFA cookie is scoped to /api so it protects these legacy
+        # credit commands as well as the /api/admin routes.
+        command = client.post("/api/chat/commands/givecredit")
+        assert command.status_code == 200
+
+        client.cookies.clear()
+        assert client.get("/api/admin/overview").status_code == 428
+        assert client.post("/api/chat/commands/givecredit").status_code == 428
+
+        with sessions() as db:
+            assert db.get(AppSetting, "admin_totp_enabled_user_1").value == "true"
+            assert db.get(AppSetting, "admin_totp_enabled") is None
+    finally:
+        cleanup(engine)
