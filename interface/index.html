@@ -1666,29 +1666,48 @@ if(adminLoginReturn)openAuth(false);
 })();
 </script>
 <script>
-(async function loadAdminAnnouncement(){
+(function liveSiteAnnouncement(){
   const banner = document.getElementById("site-announcement");
   if (!banner) return;
-  // Toujours repartir d’un état vide : une annonce supprimée ne doit jamais laisser
-  // un ancien bloc visible, même si la réponse est vide ou si la page est réutilisée.
   banner.hidden = true;
   banner.textContent = "";
   banner.setAttribute("role", "status");
-  try {
-    const response = await fetch("/api/site-config", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
-    const config = await response.json();
-    const parts = [];
-    const announcement = typeof config.announcement === "string" ? config.announcement.trim() : "";
-    if (announcement) parts.push(announcement);
-    if (config.maintenance_mode) parts.push("Le service est temporairement en maintenance.");
-    if (!parts.length) return;
-    banner.textContent = parts.join(" — ");
-    banner.setAttribute("role", config.maintenance_mode ? "alert" : "status");
-    banner.hidden = false;
-  } catch (error) {
-    // Une panne temporaire des réglages ne doit pas bloquer le site.
+  let lastContent = null;
+  let requestInFlight = false;
+  async function refreshAnnouncement(){
+    if (requestInFlight || document.visibilityState === "hidden") return;
+    requestInFlight = true;
+    try {
+      const response = await fetch("/api/site-config", { cache: "no-store",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" }
+      });
+      if (!response.ok) return;
+      const config = await response.json();
+      const parts = [];
+      const announcement = typeof config.announcement === "string" ? config.announcement.trim() : "";
+      if (announcement) parts.push(announcement);
+      if (config.maintenance_mode) parts.push("Le service est temporairement en maintenance.");
+      const content = parts.join(" — ");
+      const role = config.maintenance_mode ? "alert" : "status";
+      if (content === lastContent && banner.getAttribute("role") === role) return;
+      lastContent = content;
+      banner.textContent = content;
+      banner.setAttribute("role", role);
+      banner.hidden = !content;
+    } catch (error) {
+      // Une panne temporaire des réglages ne doit pas bloquer le site.
+    } finally {
+      requestInFlight = false;
+    }
   }
+  refreshAnnouncement();
+  // Les changements publiés par l’administration apparaissent sans recharger la page.
+  const timer = window.setInterval(refreshAnnouncement, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshAnnouncement();
+  });
+  window.addEventListener("pagehide", () => window.clearInterval(timer), { once: true });
 })();
 </script>
 </body></html>
