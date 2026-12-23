@@ -406,17 +406,27 @@ def public_examples(db: Session = Depends(get_db)):
 
 @app.get("/api/site-config")
 def public_site_config(db: Session = Depends(get_db)):
+    keys = (
+        "registrations_enabled",
+        "assistant_enabled",
+        "maintenance_mode",
+        "site_maintenance_mode",
+        "announcement",
+    )
+    rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(keys))).all()
+    values = {item.key: item.value for item in rows}
+
     def read_bool(key: str, default: bool) -> bool:
-        setting = db.get(AppSetting, key)
-        return default if setting is None else setting.value.lower() == "true"
-    announcement = db.get(AppSetting, "announcement")
+        value = values.get(key)
+        return default if value is None else value.lower() == "true"
+
     return JSONResponse(
         content={
             "registrations_enabled": read_bool("registrations_enabled", True),
             "assistant_enabled": read_bool("assistant_enabled", True),
             "maintenance_mode": read_bool("maintenance_mode", False),
             "site_maintenance_mode": read_bool("site_maintenance_mode", False),
-            "announcement": (announcement.value or "").strip() if announcement else "",
+            "announcement": (values.get("announcement") or "").strip(),
         },
         headers={"Cache-Control": "no-store, max-age=0"},
     )
