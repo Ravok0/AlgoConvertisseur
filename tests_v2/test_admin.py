@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+import time
+
+from pydantic import SecretStr
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from v2_backend.auth import get_current_user
+from v2_backend.admin import _totp_code
 from v2_backend.database import Base, get_db
 from v2_backend.main import app
 from v2_backend.models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
@@ -732,5 +736,55 @@ def test_public_site_config_exposes_only_non_secret_controls(tmp_path, monkeypat
         assert data["maintenance_mode"] is True
         assert data["registrations_enabled"] is False
         assert "api_key" not in data and "secret" not in data
+    finally:
+        cleanup(engine)
+
+
+
+def test_google_authenticator_totp_matches_rfc6238_sha1_vector():
+    # RFC 6238 test secret (ASCII "12345678901234567890"), encoded in Base32.
+    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    assert _totp_code(secret, 1) == "287082"
+
+
+
+def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    try:
+        with sessions() as db:
+            db.add(AppSetting(key="admin_totp_enabled", value="true"))
+            db.commit()
+
+        protected = client.get("/api/admin/overview")
+        status = client.get("/api/admin/mfa/status")
+
+        assert protected.status_code == 428
+        assert status.status_code == 200
+        assert status.json()["enabled"] is True
+    finally:
+        cleanup(engine)
+
+
+
+def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr("test-session-secret-for-mfa"))
+    try:
+        setup = client.post("/api/admin/mfa/setup")
+        assert setup.status_code == 200
+        secret = setup.json()["secret"]
+        code = _totp_code(secret, int(time.time() // 30))
+
+        confirmed = client.post("/api/admin/mfa/confirm", json={"code": code})
+        assert confirmed.status_code == 200
+        assert len(confirmed.json()["recovery_codes"]) == 6
+
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": True, "verified": True}
+        assert client.get("/api/admin/overview").status_code == 200
+
+        client.cookies.clear()
+        assert client.get("/api/admin/overview").status_code == 428
     finally:
         cleanup(engine)

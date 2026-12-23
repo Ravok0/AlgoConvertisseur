@@ -2,16 +2,23 @@
 import json
 import html
 import platform
-import json
 import time
+import base64
+import hashlib
+import hmac
+import secrets
+import struct
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
+from cryptography.fernet import Fernet, InvalidToken
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from .auth import get_current_user
 from .chat import DEFAULT_DAILY_CREDIT_LIMIT, get_daily_credit_limit
@@ -50,10 +57,79 @@ def _is_owner(user: User) -> bool:
     return bool(configured_owner and user.email.strip().lower() == configured_owner)
 
 
-def require_admin(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+def _setting_value(db: Session, key: str, default: str = "") -> str:
+    item = db.get(AppSetting, key)
+    return item.value if item else default
+
+
+def _save_setting(db: Session, key: str, value: str) -> None:
+    item = db.get(AppSetting, key)
+    if item is None:
+        db.add(AppSetting(key=key, value=value))
+    else:
+        item.value = value
+
+
+def _mfa_signing_secret() -> str:
+    value = settings.session_secret.get_secret_value() if settings.session_secret else ""
+    if not value:
+        raise HTTPException(status_code=503, detail="Configure ALGO_SESSION_SECRET sur Render avant d’activer Google Authenticator.")
+    return value
+
+
+def _mfa_cipher() -> Fernet:
+    key = base64.urlsafe_b64encode(hashlib.sha256(b"AlgoConvertisseur admin TOTP v1:" + _mfa_signing_secret().encode()).digest())
+    return Fernet(key)
+
+
+def _totp_code(secret: str, step: int) -> str:
+    key = base64.b32decode(secret + "=" * ((8 - len(secret) % 8) % 8), casefold=True)
+    digest = hmac.new(key, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 15
+    number = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7fffffff) % 1_000_000
+    return f"{number:06d}"
+
+
+def _matching_totp_step(secret: str, code: str) -> int | None:
+    if not (code.isdigit() and len(code) == 6):
+        return None
+    current = int(time.time() // 30)
+    for step in (current - 1, current, current + 1):
+        if hmac.compare_digest(_totp_code(secret, step), code):
+            return step
+    return None
+
+
+def _mfa_enabled(db: Session) -> bool:
+    return _setting_value(db, "admin_totp_enabled").lower() == "true"
+
+
+def _mfa_cookie_valid(request: Request, user: User) -> bool:
+    token = request.cookies.get("algo_admin_mfa")
+    if not token:
+        return False
+    try:
+        payload = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").loads(token, max_age=43200)
+        return payload.get("uid") == user.id and payload.get("email") == user.email.strip().lower()
+    except (BadSignature, SignatureExpired, HTTPException, TypeError, ValueError):
+        return False
+
+
+def _owner_identity(user: User) -> None:
+    if user.role != "admin" or not _is_owner(user):
+        raise HTTPException(status_code=403, detail="Cette action est réservée à l’administrateur principal.")
+
+
+def require_admin(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
     if user.role != "admin" or not (_is_owner(user) or user.email.strip().lower() in _allowed_admin_emails(db)):
         raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs autorisés.")
+    if _is_owner(user) and _mfa_enabled(db):
+        allowed = {"/api/admin/mfa/status", "/api/admin/mfa/setup", "/api/admin/mfa/confirm", "/api/admin/mfa/verify", "/api/admin/mfa/disable"}
+        if request.url.path not in allowed and not _mfa_cookie_valid(request, user):
+            raise HTTPException(status_code=428, detail="Validation Google Authenticator requise.")
     return user
+
+
 
 
 def require_owner(admin: User = Depends(require_admin)) -> User:
@@ -71,6 +147,111 @@ def _audit(db: Session, actor: User, event_type: str, target_type: str | None = 
         target_id=target_id,
         details=json.dumps(details or {}, ensure_ascii=False),
     ))
+
+
+@router.get("/mfa/status")
+@limiter.limit("30/minute")
+def admin_mfa_status(request: Request, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owner_identity(admin)
+    return {"enabled": _mfa_enabled(db), "verified": _mfa_cookie_valid(request, admin)}
+
+
+@router.post("/mfa/setup")
+@limiter.limit("5/minute")
+def admin_mfa_setup(request: Request, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owner_identity(admin)
+    if _mfa_enabled(db):
+        raise HTTPException(status_code=409, detail="Google Authenticator est déjà activé.")
+    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+    encrypted = _mfa_cipher().encrypt(secret.encode("ascii")).decode("ascii")
+    _save_setting(db, "admin_totp_pending", encrypted)
+    _save_setting(db, "admin_totp_pending_until", str(int(time.time()) + 600))
+    db.commit()
+    issuer = "AlgoConvertisseur"
+    uri = f"otpauth://totp/{quote(issuer + ':' + admin.email.strip().lower())}?secret={secret}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
+    return {"secret": secret, "otpauth_uri": uri, "expires_in": 600}
+
+
+@router.post("/mfa/confirm")
+@limiter.limit("5/minute")
+def admin_mfa_confirm(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owner_identity(admin)
+    encrypted = _setting_value(db, "admin_totp_pending")
+    try:
+        if int(_setting_value(db, "admin_totp_pending_until", "0")) < int(time.time()) or not encrypted:
+            raise ValueError("expired")
+        secret = _mfa_cipher().decrypt(encrypted.encode("ascii")).decode("ascii")
+    except (ValueError, InvalidToken, HTTPException):
+        raise HTTPException(status_code=400, detail="La configuration a expiré. Recommence la configuration.")
+    step = _matching_totp_step(secret, str(data.get("code", "")).strip())
+    if step is None:
+        raise HTTPException(status_code=400, detail="Code incorrect. Vérifie l’heure du téléphone et réessaie.")
+    recovery = [secrets.token_hex(4).upper() for _ in range(6)]
+    hashes = [hmac.new(_mfa_signing_secret().encode(), item.encode(), hashlib.sha256).hexdigest() for item in recovery]
+    _save_setting(db, "admin_totp_secret", encrypted)
+    _save_setting(db, "admin_totp_enabled", "true")
+    _save_setting(db, "admin_totp_last_step", str(step))
+    _save_setting(db, "admin_totp_recovery", ",".join(hashes))
+    _save_setting(db, "admin_totp_pending", "")
+    _save_setting(db, "admin_totp_pending_until", "0")
+    _audit(db, admin, "admin_mfa_enabled")
+    db.commit()
+    token = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").dumps({"uid": admin.id, "email": admin.email.strip().lower()})
+    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api/admin")
+    return {"enabled": True, "recovery_codes": recovery}
+
+
+@router.post("/mfa/verify")
+@limiter.limit("8/minute")
+def admin_mfa_verify(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owner_identity(admin)
+    if not _mfa_enabled(db):
+        raise HTTPException(status_code=409, detail="Google Authenticator n’est pas encore activé.")
+    try:
+        secret = _mfa_cipher().decrypt(_setting_value(db, "admin_totp_secret").encode("ascii")).decode("ascii")
+    except (InvalidToken, ValueError, HTTPException):
+        raise HTTPException(status_code=503, detail="Clé MFA illisible. Vérifie ALGO_SESSION_SECRET.")
+    code = str(data.get("code", "")).strip().replace(" ", "").upper()
+    step = _matching_totp_step(secret, code)
+    if step is not None:
+        last_step = int(_setting_value(db, "admin_totp_last_step", "-1"))
+        if step <= last_step:
+            raise HTTPException(status_code=400, detail="Ce code a déjà été utilisé. Attends le suivant.")
+        _save_setting(db, "admin_totp_last_step", str(step))
+    else:
+        hashes = [item for item in _setting_value(db, "admin_totp_recovery").split(",") if item]
+        candidate = hmac.new(_mfa_signing_secret().encode(), code.encode(), hashlib.sha256).hexdigest()
+        matched = next((item for item in hashes if hmac.compare_digest(item, candidate)), None)
+        if not matched:
+            raise HTTPException(status_code=401, detail="Code Google Authenticator ou code de secours invalide.")
+        hashes.remove(matched)
+        _save_setting(db, "admin_totp_recovery", ",".join(hashes))
+        _audit(db, admin, "admin_mfa_recovery_used", details={"remaining": len(hashes)})
+    db.commit()
+    token = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").dumps({"uid": admin.id, "email": admin.email.strip().lower()})
+    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api/admin")
+    return {"verified": True, "expires_in": 43200}
+
+
+@router.post("/mfa/disable")
+@limiter.limit("5/minute")
+def admin_mfa_disable(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owner_identity(admin)
+    if not _mfa_enabled(db):
+        return {"enabled": False}
+    try:
+        secret = _mfa_cipher().decrypt(_setting_value(db, "admin_totp_secret").encode("ascii")).decode("ascii")
+    except (InvalidToken, ValueError, HTTPException):
+        raise HTTPException(status_code=503, detail="Clé MFA illisible.")
+    step = _matching_totp_step(secret, str(data.get("code", "")).strip())
+    if step is None or step <= int(_setting_value(db, "admin_totp_last_step", "-1")):
+        raise HTTPException(status_code=401, detail="Code invalide ou déjà utilisé.")
+    for key in ("admin_totp_secret", "admin_totp_enabled", "admin_totp_last_step", "admin_totp_recovery", "admin_totp_pending", "admin_totp_pending_until"):
+        _save_setting(db, key, "")
+    _audit(db, admin, "admin_mfa_disabled")
+    db.commit()
+    response.delete_cookie("algo_admin_mfa", path="/api/admin", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
+    return {"enabled": False}
 
 
 class UserUpdate(BaseModel):
@@ -239,15 +420,30 @@ def list_users(
     users = db.scalars(stmt.order_by(User.created_at.desc()).offset(offset).limit(limit)).all()
     ids = [u.id for u in users]
     usage_map = {}
+    ai_ban_map = {}
     if ids:
         today = datetime.now(timezone.utc).date().isoformat()
-        for row in db.scalars(select(DailyUsage).where(DailyUsage.user_id.in_(ids), DailyUsage.usage_date == today)).all():
-            usage_map[row.user_id] = row.credits_used
+        usage_rows = db.scalars(
+            select(DailyUsage).where(
+                DailyUsage.user_id.in_(ids),
+                DailyUsage.usage_date == today,
+            )
+        ).all()
+        usage_map = {row.user_id: row.credits_used for row in usage_rows}
+        # Une seule requête pour tous les utilisateurs de la page (au lieu
+        # d'une requête AppSetting par utilisateur).
+        ban_keys = [f"ai_banned_user_{user_id}" for user_id in ids]
+        ban_rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(ban_keys))).all()
+        ban_values = {row.key: row.value.lower() == "true" for row in ban_rows}
+        ai_ban_map = {
+            user_id: ban_values.get(f"ai_banned_user_{user_id}", False)
+            for user_id in ids
+        }
     return {
         "total": total, "offset": offset, "limit": limit,
         "users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active, "ai_banned": _is_ai_banned(db, u.id),
+            "role": u.role, "is_active": u.is_active, "ai_banned": ai_ban_map.get(u.id, False),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
@@ -352,18 +548,29 @@ def get_admin_settings(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    keys = (
+        "daily_credit_limit", "registrations_enabled", "assistant_enabled",
+        "maintenance_mode", "site_maintenance_mode", "announcement",
+    )
+    rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(keys))).all()
+    values = {item.key: item.value for item in rows}
+
     def read_bool(key: str, default: bool) -> bool:
-        item = db.get(AppSetting, key)
-        return default if item is None else item.value.lower() == "true"
-    announcement = db.get(AppSetting, "announcement")
+        value = values.get(key)
+        return default if value is None else value.lower() == "true"
+
+    try:
+        daily_limit = int(values.get("daily_credit_limit", DEFAULT_DAILY_CREDIT_LIMIT))
+    except (TypeError, ValueError):
+        daily_limit = DEFAULT_DAILY_CREDIT_LIMIT
     return {
-        "daily_credit_limit": get_daily_credit_limit(db),
+        "daily_credit_limit": max(1, min(1000, daily_limit)),
         "default_daily_credit_limit": DEFAULT_DAILY_CREDIT_LIMIT,
         "registrations_enabled": read_bool("registrations_enabled", True),
         "assistant_enabled": read_bool("assistant_enabled", True),
         "maintenance_mode": read_bool("maintenance_mode", False),
         "site_maintenance_mode": read_bool("site_maintenance_mode", False),
-        "announcement": announcement.value if announcement else "",
+        "announcement": values.get("announcement", ""),
     }
 
 
@@ -380,29 +587,51 @@ def update_admin_settings(
         raise HTTPException(status_code=422, detail="Aucun réglage à enregistrer.")
     if any(key in changes for key in ("registrations_enabled", "maintenance_mode", "site_maintenance_mode")) and not _is_owner(admin):
         raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier ces réglages.")
+
+    rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(tuple(changes)))).all()
+    settings_by_key = {item.key: item for item in rows}
+    values = {key: item.value for key, item in settings_by_key.items()}
     for key, value in changes.items():
-        setting = db.get(AppSetting, key)
         serialized = str(value).lower() if isinstance(value, bool) else str(value)
-        previous = get_daily_credit_limit(db) if key == "daily_credit_limit" else (setting.value if setting else None)
-        if previous != serialized:
-            if setting is None:
-                db.add(AppSetting(key=key, value=serialized))
-            else:
-                setting.value = serialized
-            event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
-            audit_previous = int(previous) if key == "daily_credit_limit" and previous is not None else previous
-            audit_current = int(value) if key == "daily_credit_limit" else serialized
-            _audit(db, admin, event_type, "setting", key, {
-                "previous": audit_previous, "current": audit_current,
-            })
+        previous = values.get(key)
+        if key == "daily_credit_limit":
+            try:
+                previous = int(previous) if previous is not None else DEFAULT_DAILY_CREDIT_LIMIT
+            except (TypeError, ValueError):
+                previous = DEFAULT_DAILY_CREDIT_LIMIT
+        if previous == (value if key == "daily_credit_limit" else serialized):
+            continue
+        setting = settings_by_key.get(key)
+        if setting is None:
+            setting = AppSetting(key=key, value=serialized)
+            db.add(setting)
+            settings_by_key[key] = setting
+        else:
+            setting.value = serialized
+        values[key] = serialized
+        event_type = "admin_daily_credit_limit_updated" if key == "daily_credit_limit" else "admin_setting_updated"
+        audit_previous = previous
+        audit_current = int(value) if key == "daily_credit_limit" else serialized
+        _audit(db, admin, event_type, "setting", key, {
+            "previous": audit_previous, "current": audit_current,
+        })
     db.commit()
+
+    def read_bool(key: str, default: bool) -> bool:
+        value = values.get(key)
+        return default if value is None else value.lower() == "true"
+
+    try:
+        daily_limit = int(values.get("daily_credit_limit", DEFAULT_DAILY_CREDIT_LIMIT))
+    except (TypeError, ValueError):
+        daily_limit = DEFAULT_DAILY_CREDIT_LIMIT
     return {
-        "daily_credit_limit": get_daily_credit_limit(db),
-        "registrations_enabled": db.get(AppSetting, "registrations_enabled").value.lower() == "true" if db.get(AppSetting, "registrations_enabled") else True,
-        "assistant_enabled": db.get(AppSetting, "assistant_enabled").value.lower() == "true" if db.get(AppSetting, "assistant_enabled") else True,
-        "maintenance_mode": db.get(AppSetting, "maintenance_mode").value.lower() == "true" if db.get(AppSetting, "maintenance_mode") else False,
-        "site_maintenance_mode": db.get(AppSetting, "site_maintenance_mode").value.lower() == "true" if db.get(AppSetting, "site_maintenance_mode") else False,
-        "announcement": db.get(AppSetting, "announcement").value if db.get(AppSetting, "announcement") else "",
+        "daily_credit_limit": max(1, min(1000, daily_limit)),
+        "registrations_enabled": read_bool("registrations_enabled", True),
+        "assistant_enabled": read_bool("assistant_enabled", True),
+        "maintenance_mode": read_bool("maintenance_mode", False),
+        "site_maintenance_mode": read_bool("site_maintenance_mode", False),
+        "announcement": values.get("announcement", ""),
     }
 
 

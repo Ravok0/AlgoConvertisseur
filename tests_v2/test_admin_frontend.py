@@ -38,10 +38,10 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'location.href="/?admin_login=1"' in admin
     assert 'new URLSearchParams(window.location.search).get("admin_login")==="1"' in site
     assert 'if(adminLoginReturn)openAuth(false);' in site
-    assert 'if(adminLoginReturn){window.location.replace("/admin");return true}' in site
-    assert 'if(adminLoginReturn){window.location.replace("/admin");return}' in site
+    assert 'if(adminLoginReturn){window.location.replace("/admin-secret-123");return true}' in site
+    assert 'if(adminLoginReturn){window.location.replace("/admin-secret-123");return}' in site
     assert 'user&&user.emailVerified&&adminLoginReturn' in site
-    assert 'location.href="/connexion?next=%2Fadmin"' not in admin
+    assert 'location.href="/connexion?next=%2Fadmin-secret-123"' not in admin
 
 
 def test_admin_and_homepage_use_the_same_firebase_project_config():
