@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 import time
 
+from itsdangerous import URLSafeTimedSerializer
+
 from pydantic import SecretStr
 
 import pytest
@@ -15,7 +17,7 @@ from v2_backend.main import app
 from v2_backend.models import AppSetting, AuditEvent, DailyUsage, ErrorLog, FeedbackMessage, User, UserExample
 
 
-def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin"):
+def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role="admin", mfa_enabled=True):
     engine = create_engine(
         f"sqlite:///{tmp_path / 'admin.db'}",
         connect_args={"check_same_thread": False},
@@ -29,8 +31,17 @@ def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role=
         is_active=True,
         email_verified_at=datetime.now(timezone.utc),
     )
+    test_mfa_secret = "test-session-secret-for-mfa"
+    monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr(test_mfa_secret))
     with testing_session() as db:
         db.add(admin)
+        if mfa_enabled:
+            setting_key = (
+                "admin_totp_enabled"
+                if email.strip().lower() == "ravokmp@gmail.com"
+                else f"admin_totp_enabled_user_{admin.id}"
+            )
+            db.add(AppSetting(key=setting_key, value="true"))
         db.commit()
 
     def override_db():
@@ -44,6 +55,12 @@ def make_admin_client(tmp_path, monkeypatch, *, email="ravokmp@gmail.com", role=
     app.dependency_overrides[get_current_user] = lambda: admin
     monkeypatch.setattr("v2_backend.admin.settings.admin_email", "ravokmp@gmail.com")
     client = TestClient(app)
+    if mfa_enabled:
+        token = URLSafeTimedSerializer(test_mfa_secret, salt="algo-admin-mfa").dumps({
+            "uid": admin.id,
+            "email": admin.email.strip().lower(),
+        })
+        client.cookies.set("algo_admin_mfa", token, path="/api")
     return client, testing_session, engine, admin
 
 
@@ -749,7 +766,7 @@ def test_google_authenticator_totp_matches_rfc6238_sha1_vector():
 
 
 def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatch):
-    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch, mfa_enabled=False)
     try:
         with sessions() as db:
             db.add(AppSetting(key="admin_totp_enabled", value="true"))
@@ -767,7 +784,7 @@ def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatc
 
 
 def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, monkeypatch):
-    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch, mfa_enabled=False)
     monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr("test-session-secret-for-mfa"))
     try:
         setup = client.post("/api/admin/mfa/setup")
@@ -793,7 +810,7 @@ def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, mon
 
 def test_secondary_admin_requires_individual_totp_and_mfa_for_credit_commands(tmp_path, monkeypatch):
     client, sessions, engine, admin = make_admin_client(
-        tmp_path, monkeypatch, email="moderator@example.com"
+        tmp_path, monkeypatch, email="moderator@example.com", mfa_enabled=False
     )
     monkeypatch.setattr(
         "v2_backend.admin.settings.session_secret",
