@@ -239,15 +239,30 @@ def list_users(
     users = db.scalars(stmt.order_by(User.created_at.desc()).offset(offset).limit(limit)).all()
     ids = [u.id for u in users]
     usage_map = {}
+    ai_ban_map = {}
     if ids:
         today = datetime.now(timezone.utc).date().isoformat()
-        for row in db.scalars(select(DailyUsage).where(DailyUsage.user_id.in_(ids), DailyUsage.usage_date == today)).all():
-            usage_map[row.user_id] = row.credits_used
+        usage_rows = db.scalars(
+            select(DailyUsage).where(
+                DailyUsage.user_id.in_(ids),
+                DailyUsage.usage_date == today,
+            )
+        ).all()
+        usage_map = {row.user_id: row.credits_used for row in usage_rows}
+        # Une seule requête pour tous les utilisateurs de la page (au lieu
+        # d'une requête AppSetting par utilisateur).
+        ban_keys = [f"ai_banned_user_{user_id}" for user_id in ids]
+        ban_rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(ban_keys))).all()
+        ban_values = {row.key: row.value.lower() == "true" for row in ban_rows}
+        ai_ban_map = {
+            user_id: ban_values.get(f"ai_banned_user_{user_id}", False)
+            for user_id in ids
+        }
     return {
         "total": total, "offset": offset, "limit": limit,
         "users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active, "ai_banned": _is_ai_banned(db, u.id),
+            "role": u.role, "is_active": u.is_active, "ai_banned": ai_ban_map.get(u.id, False),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
