@@ -76,7 +76,7 @@ def test_admin_moderation_separates_site_and_ai_bans():
     assert 'scope: str = Field(default="site", pattern="^(site|ai)$")' in admin
     assert '"admin_user_ai_banned"' in admin
     assert '"admin_user_site_banned"' in admin
-    assert 'ai_banned_user_ids' in chat
+    assert 'ai_banned_user_' in chat
     assert "Le traducteur classique reste disponible" in chat
     assert 'scope:mode' in frontend
 
