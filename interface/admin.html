@@ -59,7 +59,27 @@ dialog[open]{animation:pop .3s cubic-bezier(.3,1.4,.5,1)}dialog[open]::backdrop{
 .item{min-width:0;overflow:hidden}.item>*{min-width:0}.item small{overflow-wrap:anywhere;white-space:normal}.recent-user-name{min-width:0;flex:1;overflow-wrap:anywhere}
 @media(max-width:680px){.days{grid-template-columns:repeat(4,minmax(0,1fr))}}</style></head><body>
 <nav></nav><main><h1></h1><p class="sub"></p><section></section></main>
-<dialog><form method="dialog"><h3 id="q"></h3><input id="why" placeholder="Motif"><select id="dur"><option value="1">1 jour</option><option value="7">7 jours</option><option value="0">Définitif</option></select><div class="row"><button value="ok" class="p">Confirmer</button><button value="">Annuler</button></div></form></dialog>
+<style>
+#mfaGate{width:min(430px,calc(100vw - 32px));padding:28px;border:1px solid var(--line);border-radius:26px;background:var(--card);color:var(--ink);text-align:center;box-shadow:0 28px 80px #0009}
+#mfaGate::backdrop{background:#080508d9;backdrop-filter:blur(5px)}
+#mfaGate h2{font-size:23px;font-weight:600;margin:10px 0}
+#mfaGate p{color:var(--muted);line-height:1.5}
+#mfaDigits{display:flex;gap:8px;justify-content:center;margin:18px 0}
+#mfaDigits input{width:46px;height:56px;padding:0;text-align:center;font-size:24px;font-weight:700;border-radius:13px}
+#mfaError{min-height:20px;color:var(--r);font-size:13px}
+#mfaGate button{width:100%;margin-top:8px}
+@media(max-width:420px){#mfaGate{padding:22px 14px}#mfaDigits{gap:5px}#mfaDigits input{width:41px}}
+</style>
+<dialog id="mfaGate">
+ <form id="mfaGateForm" method="dialog">
+  <h2>Vérification en deux étapes</h2>
+  <p>Ouvre Google Authenticator et saisis le code à 6 chiffres pour accéder à l’administration.</p>
+  <div id="mfaDigits"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 1"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 2"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 3"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 4"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 5"><input inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Chiffre 6"></div>
+  <div id="mfaError" role="alert" aria-live="polite"></div>
+  <button id="mfaGo" class="p" type="submit">Vérifier et continuer</button>
+  <button id="mfaCancel" type="button">Annuler</button>
+ </form>
+</dialog><dialog><form method="dialog"><h3 id="q"></h3><input id="why" placeholder="Motif"><select id="dur"><option value="1">1 jour</option><option value="7">7 jours</option><option value="0">Définitif</option></select><div class="row"><button value="ok" class="p">Confirmer</button><button value="">Annuler</button></div></form></dialog>
 <dialog id="fiche"></dialog>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
@@ -79,7 +99,7 @@ let view="Accueil",tokenUser=null,overview=null,query="",userStatus="all",userOf
 let noticeTimer=null;
 const pendingActions=new Set();
 function notice(message,bad=false){let n=$("#notice");if(!n){n=document.createElement("div");n.id="notice";n.className="card";$("main").insertBefore(n,$("section"))}n.textContent=message;n.style.borderColor=bad?"var(--r)":"var(--o)";n.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{n.hidden=true},4500)}
-async function api(path,options={},retryMfa=true){const user=auth.currentUser;if(!user)throw new Error("Connecte-toi pour accéder à l’administration.");const token=await user.getIdToken();const requestOptions={cache:"no-store",...options,credentials:"same-origin",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}};let response=await fetch("/api/admin"+path,requestOptions);if(response.status===428&&retryMfa){const code=prompt("Protection Google Authenticator\\nSaisis le code à 6 chiffres de ton application.");if(!code)throw new Error("Validation Google Authenticator annulée.");const verify=await fetch("/api/admin/mfa/verify",{method:"POST",credentials:"same-origin",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({code})});const verified=await verify.json().catch(()=>({}));if(!verify.ok)throw new Error(verified.detail||"Code Google Authenticator invalide.");response=await fetch("/api/admin"+path,requestOptions)}const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Erreur serveur ("+response.status+").");return data}
+async function api(path,options={}){const user=auth.currentUser;if(!user)throw new Error("Connecte-toi pour accéder à l’administration.");const token=await user.getIdToken();const requestOptions={cache:"no-store",...options,credentials:"same-origin",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json",...(options.headers||{})}};const response=await fetch("/api/admin"+path,requestOptions);const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(response.status===428?"Validation Google Authenticator requise. Ferme puis rouvre la console.":data.detail||"Erreur serveur ("+response.status+").");return data}
 function gate(message){$("nav").innerHTML='<div class="logo">AlgoConvertisseur</div>'; $("h1").textContent="Console d’administration";$("section").innerHTML='<div class="card"><p>'+esc(message)+'</p><div class="row"><button id="site-back">Retour au site</button><button id="login-link" class="p">Connexion</button></div></div>';$("#site-back").onclick=()=>location.href="/";$("#login-link").onclick=()=>location.href="/?admin_login=1"}
 function ask(title,withReason=false){return new Promise(resolve=>{const d=$("dialog");$("#q").textContent=title;$("#why").value="";$("#why").hidden=!withReason;$("#dur").hidden=!withReason;$("#dur").value="1";d.returnValue="";d.onclose=()=>resolve(d.returnValue==="ok"?{reason:$("#why").value.trim(),duration_days:Number($("#dur").value)}:null);d.showModal()})}
 function nav(){const pending=overview&&overview.stats?Number(overview.stats.pending_messages||0):0;$("nav").innerHTML='<div class="logo">AlgoConvertisseur</div>'+views.map(v=>'<button data-a="go" data-id="'+v+'" class="'+(view===v?'on':'')+'">'+ic(v)+v+(v==="Messages"&&pending?tag(pending,"o"):"")+'</button>').join("")+'<button id="theme-toggle" style="margin-top:auto">'+ic("theme")+'Thème clair / sombre</button><button id="logout">'+ic("Utilisateurs")+'Déconnexion</button>';$("#theme-toggle").onclick=()=>{document.body.classList.toggle("dark");try{localStorage.setItem("algo-admin-theme",document.body.classList.contains("dark")?"dark":"light")}catch(e){}};$("#logout").onclick=async()=>{await signOut(auth);location.href="/"}}
@@ -123,6 +143,12 @@ if(a==="announcement-save"){const value=$("#announcement").value.trim();b.textCo
 if(a==="refresh"){draw();return}
 }catch(error){notice(error.message,true)}finally{if(a==="quota-save")b.textContent="Enregistrer la limite";if(a!=="go"){pendingActions.delete(actionKey);b.dataset.busy="0";b.disabled=false;b.removeAttribute("aria-busy")}}});
 nav();$("h1").textContent="Console d’administration";$("section").innerHTML=empty("Vérification de la session…");
-onAuthStateChanged(auth,user=>{if(!user){gate("Connecte-toi avec ton compte administrateur pour accéder à cette page.");return}draw()});
+const mfaGate=$("#mfaGate"),mfaInputs=[...document.querySelectorAll("#mfaDigits input")];
+function resetMfaInputs(){mfaInputs.forEach(x=>x.value="");$("#mfaError").textContent="";mfaInputs[0]?.focus()}
+mfaInputs.forEach((x,n)=>{x.addEventListener("input",()=>{x.value=x.value.replace(/\\D/g,"").slice(-1);if(x.value&&n<5)mfaInputs[n+1].focus()});x.addEventListener("keydown",e=>{if(e.key==="Backspace"&&!x.value&&n>0)mfaInputs[n-1].focus()});x.addEventListener("paste",e=>{const v=(e.clipboardData?.getData("text")||"").replace(/\\D/g,"").slice(0,6);if(!v)return;e.preventDefault();v.split("").forEach((d,k)=>{if(mfaInputs[k])mfaInputs[k].value=d});mfaInputs[Math.min(v.length,5)].focus()})});
+$("#mfaCancel").onclick=()=>{mfaGate.close();gate("Vérification annulée. Relance le raccourci pour réessayer.")};
+$("#mfaGateForm").onsubmit=async e=>{e.preventDefault();const code=mfaInputs.map(x=>x.value).join("");if(code.length!==6){$("#mfaError").textContent="Saisis les 6 chiffres du code.";return}const button=$("#mfaGo");button.disabled=true;button.textContent="Vérification…";try{const user=auth.currentUser;if(!user)throw new Error("Session expirée. Reconnecte-toi.");const token=await user.getIdToken();const r=await fetch("/api/admin/mfa/verify",{method:"POST",credentials:"same-origin",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({code})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Code invalide.");mfaGate.close();draw()}catch(err){$("#mfaError").textContent=err.message;resetMfaInputs()}finally{button.disabled=false;button.textContent="Vérifier et continuer"}};
+async function beginMfaOpening(user){const token=await user.getIdToken();const r=await fetch("/api/admin/mfa/challenge",{method:"POST",credentials:"same-origin",headers:{Authorization:"Bearer "+token}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Vérification impossible.");if(d.enabled){resetMfaInputs();mfaGate.showModal()}else draw()}
+onAuthStateChanged(auth,async user=>{if(!user){gate("Connecte-toi avec ton compte administrateur pour accéder à cette page.");return}try{await beginMfaOpening(user)}catch(error){gate(error.message)}});
 </script>
 </body></html>
