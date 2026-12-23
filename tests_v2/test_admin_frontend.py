@@ -51,6 +51,8 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'window.location.assign("/admin-secret-123")' not in site
     assert '"/api/admin/mfa/challenge"' in (root / "v2_backend/admin.py").read_text(encoding="utf-8")
     assert 'mfaGate.showModal()' in admin
+    assert 'api("/mfa/setup",{method:"POST"})' in admin
+    assert "La configuration MFA est obligatoire" in admin
     assert "Saisis le code de vérification à 6 chiffres pour accéder à l’administration." in admin
     assert "Ouvre Google Authenticator et saisis" not in admin
     assert 'clipboardData?.getData("text")' in admin
