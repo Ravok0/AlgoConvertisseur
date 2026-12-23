@@ -1336,8 +1336,8 @@ let adminShortcutActive=false;
 function openAdminConsole(){
  const overlay=document.getElementById("adminConsoleOverlay");
  if(!overlay)return;
+ overlay.querySelector("iframe").src="/admin-secret-123?open="+Date.now();
  overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");
- if(!overlay.dataset.loaded){overlay.querySelector("iframe").src="/admin-secret-123";overlay.dataset.loaded="1"}
 }
 const login=$("login"),lform=$("lform"),lmsg=$("lmsg");
 let profile=null,busy=false,usage=null;
@@ -1661,7 +1661,7 @@ if(adminLoginReturn)openAuth(false);
 (()=>{
  const overlay=document.getElementById("adminConsoleOverlay");
  if(!overlay)return;
- const close=()=>{overlay.classList.remove("open");overlay.setAttribute("aria-hidden","true")};
+ const close=()=>{overlay.classList.remove("open");overlay.setAttribute("aria-hidden","true");const frame=overlay.querySelector("iframe");if(frame)frame.src="about:blank"};
  overlay.querySelector(".admin-console-close").addEventListener("click",close);
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&overlay.classList.contains("open"))close()});
 })();

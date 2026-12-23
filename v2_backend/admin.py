@@ -124,7 +124,7 @@ def require_admin(request: Request, user: User = Depends(get_current_user), db: 
     if user.role != "admin" or not (_is_owner(user) or user.email.strip().lower() in _allowed_admin_emails(db)):
         raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs autorisés.")
     if _is_owner(user) and _mfa_enabled(db):
-        allowed = {"/api/admin/mfa/status", "/api/admin/mfa/setup", "/api/admin/mfa/confirm", "/api/admin/mfa/verify", "/api/admin/mfa/disable"}
+        allowed = {"/api/admin/mfa/status", "/api/admin/mfa/challenge", "/api/admin/mfa/setup", "/api/admin/mfa/confirm", "/api/admin/mfa/verify", "/api/admin/mfa/disable"}
         if request.url.path not in allowed and not _mfa_cookie_valid(request, user):
             raise HTTPException(status_code=428, detail="Validation Google Authenticator requise.")
     return user
@@ -154,6 +154,16 @@ def _audit(db: Session, actor: User, event_type: str, target_type: str | None = 
 def admin_mfa_status(request: Request, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _owner_identity(admin)
     return {"enabled": _mfa_enabled(db), "verified": _mfa_cookie_valid(request, admin)}
+
+@router.post("/mfa/challenge")
+@limiter.limit("30/minute")
+def admin_mfa_challenge(request: Request, response: Response, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Invalidate any previous admin MFA session before each console opening."""
+    _owner_identity(admin)
+    response.delete_cookie("algo_admin_mfa", path="/api/admin", secure=settings.environment.lower() == "production", httponly=True, samesite="strict")
+    return {"enabled": _mfa_enabled(db), "verified": False}
+
+
 
 
 @router.post("/mfa/setup")
