@@ -45,7 +45,7 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'event.key.toLowerCase()==="m"' in site
     assert 'window.__algoAdminShortcut=()=>{adminShortcutActive=true;' in site
     assert 'typeof window.__algoAdminShortcut==="function")window.__algoAdminShortcut()' in site
-    assert 'adminShortcutActive=true;if(auth.currentUser' not in site
+    assert 'if(step===2 && event.key.toLowerCase()==="m"){event.preventDefault();reset();if(typeof window.__algoAdminShortcut==="function")window.__algoAdminShortcut();return}' in site
     assert 'overlay.querySelector("iframe").src="/admin-secret-123"' in site
     assert 'window.location.assign("/admin-secret-123")' not in site
     assert 'location.href="/connexion?next=%2Fadmin-secret-123"' not in admin
