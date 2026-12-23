@@ -712,7 +712,12 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 .m .attachment-preview{background:rgba(255,255,255,.72)}
 .action-proposal .action-confirm+.action-confirm{margin-left:8px}
 @media(max-width:560px){.attachment-preview{max-width:100%;min-width:0}.attachment-preview .attachment-name{max-width:calc(100vw - 190px)}}
-</style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+</style><style id="site-announcement-style">
+#site-announcement{margin:18px 24px 0;padding:15px 20px;border:1px solid var(--line);border-left:4px solid #7957f5;border-radius:16px;background:var(--card);color:var(--ink);line-height:1.55;box-shadow:0 8px 24px rgba(35,45,75,.07)}
+#site-announcement[hidden]{display:none!important}
+@media(max-width:700px){#site-announcement{margin:12px 12px 0;padding:13px 15px}}
+</style>
+</head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></symbol>
@@ -1662,21 +1667,27 @@ if(adminLoginReturn)openAuth(false);
 </script>
 <script>
 (async function loadAdminAnnouncement(){
+  const banner = document.getElementById("site-announcement");
+  if (!banner) return;
+  // Toujours repartir d’un état vide : une annonce supprimée ne doit jamais laisser
+  // un ancien bloc visible, même si la réponse est vide ou si la page est réutilisée.
+  banner.hidden = true;
+  banner.textContent = "";
+  banner.setAttribute("role", "status");
   try {
-    const response = await fetch("/api/site-config");
+    const response = await fetch("/api/site-config", { cache: "no-store", credentials: "same-origin" });
     if (!response.ok) return;
     const config = await response.json();
-    const banner = document.getElementById("site-announcement");
-    if (!banner) return;
     const parts = [];
-    if (config.announcement) parts.push(config.announcement);
+    const announcement = typeof config.announcement === "string" ? config.announcement.trim() : "";
+    if (announcement) parts.push(announcement);
     if (config.maintenance_mode) parts.push("Le service est temporairement en maintenance.");
     if (!parts.length) return;
-    banner.hidden = false;
     banner.textContent = parts.join(" — ");
-    if (config.maintenance_mode) banner.setAttribute("role", "alert");
+    banner.setAttribute("role", config.maintenance_mode ? "alert" : "status");
+    banner.hidden = false;
   } catch (error) {
-    // A temporary settings endpoint failure must not block the application.
+    // Une panne temporaire des réglages ne doit pas bloquer le site.
   }
 })();
 </script>
