@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from slowapi import _rate_limit_exceeded_handler
@@ -135,7 +135,7 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
 @app.middleware("http")
 async def enforce_site_maintenance(request: Request, call_next):
     path = request.url.path
-    if path != "/admin" and not path.startswith("/api/admin/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+    if path != "/admin" and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
         try:
             with SessionLocal() as db:
                 item = db.get(AppSetting, "site_maintenance_mode")
@@ -146,7 +146,7 @@ async def enforce_site_maintenance(request: Request, call_next):
             message = "AlgoConvertisseur est actuellement en maintenance. Nos équipes travaillent à rétablir le service. Merci de revenir un peu plus tard."
             if path.startswith("/api/"):
                 return JSONResponse({"error": message}, status_code=503, headers={"Retry-After": "300"})
-            return JSONResponse({"detail": message}, status_code=503, media_type="text/html")
+            return HTMLResponse("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Maintenance — AlgoConvertisseur</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fb;color:#202638;font:16px/1.6 system-ui,Arial,sans-serif;padding:24px\"><main style=\"max-width:560px;background:white;border:1px solid #e1e6f0;border-radius:24px;padding:36px;box-shadow:0 16px 50px #18264a12\"><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Nous revenons bientôt</h1><p>"+message+"</p><p style=\"color:#667085\">Merci pour ta patience.</p></main></body></html>", status_code=503, headers={"Retry-After":"300"})
     return await call_next(request)
 
 
