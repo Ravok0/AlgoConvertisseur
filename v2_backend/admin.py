@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -112,15 +112,26 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     daily_credit_limit = get_daily_credit_limit(db)
     today = now.date().isoformat()
     since = (now.date() - timedelta(days=6)).isoformat()
-    total_users = db.scalar(select(func.count(User.id))) or 0
-    active_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(True))) or 0
-    verified_users = db.scalar(select(func.count(User.id)).where(User.email_verified_at.is_not(None))) or 0
-    new_today = db.scalar(select(func.count(User.id)).where(func.date(User.created_at) == now.date())) or 0
+    user_counts = db.execute(
+        select(
+            func.count(User.id),
+            func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((User.email_verified_at.is_not(None), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((func.date(User.created_at) == now.date(), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((User.last_seen_at >= now - timedelta(minutes=5), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((User.is_active.is_(False), 1), else_=0)), 0),
+        )
+    ).one()
+    total_users, active_users, verified_users, new_today, online_users, banned_users = (
+        int(value or 0) for value in user_counts
+    )
     total_examples = db.scalar(select(func.count(UserExample.id))) or 0
-    pending_messages = db.scalar(select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new")) or 0
-    online_users = db.scalar(select(func.count(User.id)).where(User.last_seen_at >= now - timedelta(minutes=5))) or 0
-    banned_users = db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0
-    total_translations = db.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")) or 0
+    pending_messages = db.scalar(
+        select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new")
+    ) or 0
+    total_translations = db.scalar(
+        select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")
+    ) or 0
     usage_rows = db.execute(
         select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
         .where(DailyUsage.usage_date >= since)
@@ -138,6 +149,15 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     ).all()
     daily_translations = [{"date": str(day), "translations": int(count or 0)} for day, count in translation_rows]
     recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
+    recent_user_ids = [user.id for user in recent_users]
+    ai_ban_settings = {}
+    if recent_user_ids:
+        ban_rows = db.scalars(
+            select(AppSetting).where(
+                AppSetting.key.in_([f"ai_banned_user_{user_id}" for user_id in recent_user_ids])
+            )
+        ).all()
+        ai_ban_settings = {item.key: item.value.lower() == "true" for item in ban_rows}
     recent_events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).limit(12)).all()
     credits_used_today = db.scalar(
         select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)
@@ -160,7 +180,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "id": u.id, "email": u.email, "display_name": u.display_name,
             "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
             "is_active": u.is_active,
-            "ai_banned": _is_ai_banned(db, u.id),
+            "ai_banned": ai_ban_settings.get(f"ai_banned_user_{u.id}", False),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
         } for u in recent_users],
