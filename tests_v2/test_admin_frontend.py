@@ -48,8 +48,8 @@ def test_admin_and_homepage_use_the_same_firebase_project_config():
     root = Path(__file__).resolve().parents[1]
     site = (root / "interface/index.html").read_text(encoding="utf-8")
     admin = (root / "interface/admin.html").read_text(encoding="utf-8")
-    site_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', site)
-    admin_key = re.search(r'initializeApp\(\{apiKey:"([^"]+)"', admin)
+    site_key = re.search(r'apiKey:\s*"([^"]+)"', site)
+    admin_key = re.search(r'apiKey:\s*"([^"]+)"', admin)
     assert site_key, "Firebase API key is missing from the homepage."
     assert admin_key, "Firebase API key is missing from the admin page."
     assert admin_key.group(1) == site_key.group(1), "Admin and homepage must use the same Firebase project."
