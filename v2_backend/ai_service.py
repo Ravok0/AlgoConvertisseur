@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import json
 
-import httpx
+import httpx2 as httpx
 
 from .config import get_settings
 
@@ -16,6 +17,29 @@ from .config import get_settings
 logger = logging.getLogger(__name__)
 PROVIDER_TIMEOUT = httpx.Timeout(11.0, connect=3.0, read=9.0, write=4.0, pool=2.0)
 PROVIDER_CALL_TIMEOUT = 11.5
+MAX_PROVIDER_RESPONSE_BYTES = 1024 * 1024
+
+
+async def _post_json(client, url: str, headers: dict, payload: dict) -> dict:
+    """Read a bounded, identity-encoded provider response without HTTPX auto-decompression."""
+    request_headers = dict(headers)
+    request_headers["Accept-Encoding"] = "identity"
+    async with client.stream("POST", url, headers=request_headers, json=payload) as response:
+        response.raise_for_status()
+        content_encoding = response.headers.get("content-encoding", "identity").strip().lower()
+        if content_encoding not in {"", "identity"}:
+            raise ValueError("Compressed provider responses are not accepted.")
+        chunks = []
+        total = 0
+        async for chunk in response.aiter_raw():
+            total += len(chunk)
+            if total > MAX_PROVIDER_RESPONSE_BYTES:
+                raise ValueError("Provider response exceeds the allowed size.")
+            chunks.append(chunk)
+    parsed = json.loads(b"".join(chunks))
+    if not isinstance(parsed, dict):
+        raise ValueError("Provider returned an invalid JSON object.")
+    return parsed
 
 
 class AIProviderError(RuntimeError):
@@ -78,11 +102,9 @@ async def _gemini(messages: list[dict[str, str]], api_key: str, model: str, imag
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
         async with httpx.AsyncClient(timeout=PROVIDER_TIMEOUT) as client:
-            response = await client.post(
-                url, headers={"x-goog-api-key": api_key}, json=payload
+            data = await _post_json(
+                client, url, {"x-goog-api-key": api_key}, payload
             )
-            response.raise_for_status()
-            data = response.json()
         parts = data["candidates"][0]["content"]["parts"]
         answer = "\n".join(part.get("text", "") for part in parts).strip()
         if not answer:
@@ -113,11 +135,9 @@ async def _openai_compatible(
         headers["X-Title"] = "AlgoConvertisseur"
     try:
         async with httpx.AsyncClient(timeout=PROVIDER_TIMEOUT) as client:
-            response = await client.post(
-                f"{base_url}/chat/completions", headers=headers, json=payload
+            data = await _post_json(
+                client, f"{base_url}/chat/completions", headers, payload
             )
-            response.raise_for_status()
-            data = response.json()
         answer = data["choices"][0]["message"]["content"]
         if isinstance(answer, list):
             answer = "\n".join(
