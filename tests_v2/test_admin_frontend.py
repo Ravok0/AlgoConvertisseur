@@ -53,3 +53,16 @@ def test_admin_and_homepage_use_the_same_firebase_project_config():
     assert site_key, "Firebase API key is missing from the homepage."
     assert admin_key, "Firebase API key is missing from the admin page."
     assert admin_key.group(1) == site_key.group(1), "Admin and homepage must use the same Firebase project."
+
+def test_public_announcement_is_uncached_and_clears_empty_banner():
+    root = Path(__file__).resolve().parents[1]
+    homepage = (root / "interface" / "index.html").read_text(encoding="utf-8")
+    backend = (root / "v2_backend" / "main.py").read_text(encoding="utf-8")
+    admin = (root / "interface" / "admin.html").read_text(encoding="utf-8")
+
+    assert 'fetch("/api/site-config", { cache: "no-store"' in homepage
+    assert 'banner.hidden = true;' in homepage
+    assert 'banner.textContent = "";' in homepage
+    assert 'headers={"Cache-Control": "no-store, max-age=0"}' in backend
+    assert 'data-a="announcement-delete"' in admin
+    assert 'announcement:""' in admin
