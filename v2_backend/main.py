@@ -66,6 +66,15 @@ def login_page():
     return FileResponse(WEB_DIR / "connexion.html")
 
 
+@app.get("/auth/action", include_in_schema=False)
+def firebase_auth_action_page():
+    """Serve the first-party Firebase password-reset action handler."""
+    return FileResponse(
+        WEB_DIR / "auth-action.html",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
     return FileResponse(ROOT / "robots.txt", media_type="text/plain; charset=utf-8")
