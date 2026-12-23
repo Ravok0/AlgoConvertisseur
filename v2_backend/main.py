@@ -132,21 +132,42 @@ def record_server_error(request: Request, status_code: int, error_type: str, mes
         pass
 
 
-@app.middleware("http")
-async def enforce_site_maintenance(request: Request, call_next):
-    path = request.url.path
-    if path not in {"/admin", "/admin-secret-123"} and not (path == "/" and request.query_params.get("admin_login") == "1") and not path.startswith("/api/admin/") and not path.startswith("/api/auth/") and path not in {"/health", "/favicon.svg", "/logo.svg"}:
+# Le mode maintenance est consulté rarement ; un cache court évite un aller-retour
+# SQL pour chaque fichier statique et chaque appel API. Délai maximal de prise en
+# compte d'un changement : 3 secondes.
+_MAINTENANCE_CACHE_TTL = 3.0
+_maintenance_cache_value = False
+_maintenance_cache_checked_at = 0.0
+
+def _site_maintenance_enabled() -> bool:
+    global _maintenance_cache_value, _maintenance_cache_checked_at
+    now = __import__("time").monotonic()
+    if now - _maintenance_cache_checked_at >= _MAINTENANCE_CACHE_TTL:
         try:
             with SessionLocal() as db:
                 item = db.get(AppSetting, "site_maintenance_mode")
-                enabled = item is not None and item.value.lower() == "true"
+                _maintenance_cache_value = item is not None and item.value.lower() == "true"
         except Exception:
-            enabled = False
-        if enabled:
-            message = "AlgoConvertisseur est actuellement en maintenance. Nos équipes travaillent à rétablir le service. Merci de revenir un peu plus tard."
-            if path.startswith("/api/"):
-                return JSONResponse({"error": message}, status_code=503, headers={"Retry-After": "300"})
-            return HTMLResponse("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Maintenance — AlgoConvertisseur</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fb;color:#202638;font:16px/1.6 system-ui,Arial,sans-serif;padding:24px\"><main style=\"max-width:560px;background:white;border:1px solid #e1e6f0;border-radius:24px;padding:36px;box-shadow:0 16px 50px #18264a12\"><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Nous revenons bientôt</h1><p>"+message+"</p><p style=\"color:#667085\">Merci pour ta patience.</p></main></body></html>", status_code=503, headers={"Retry-After":"300"})
+            # En cas de panne SQL, ne pas bloquer tout le site.
+            pass
+        _maintenance_cache_checked_at = now
+    return _maintenance_cache_value
+
+
+@app.middleware("http")
+async def enforce_site_maintenance(request: Request, call_next):
+    path = request.url.path
+    excluded = (
+        path in {"/admin", "/admin-secret-123", "/health", "/favicon.svg", "/logo.svg"}
+        or (path == "/" and request.query_params.get("admin_login") == "1")
+        or path.startswith("/api/admin/")
+        or path.startswith("/api/auth/")
+    )
+    if not excluded and _site_maintenance_enabled():
+        message = "AlgoConvertisseur est actuellement en maintenance. Nos équipes travaillent à rétablir le service. Merci de revenir un peu plus tard."
+        if path.startswith("/api/"):
+            return JSONResponse({"error": message}, status_code=503, headers={"Retry-After": "300"})
+        return HTMLResponse("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Maintenance — AlgoConvertisseur</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fb;color:#202638;font:16px/1.6 system-ui,Arial,sans-serif;padding:24px\"><main style=\"max-width:560px;background:white;border:1px solid #e1e6f0;border-radius:24px;padding:36px;box-shadow:0 16px 50px #18264a12\"><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Nous revenons bientôt</h1><p>"+message+"</p><p style=\"color:#667085\">Merci pour ta patience.</p></main></body></html>", status_code=503, headers={"Retry-After":"300"})
     return await call_next(request)
 
 
