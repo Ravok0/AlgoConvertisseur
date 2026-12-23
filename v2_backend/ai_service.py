@@ -9,7 +9,7 @@ import asyncio
 import logging
 import json
 
-import httpx
+import httpx2 as httpx
 
 from .config import get_settings
 
