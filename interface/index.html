@@ -528,6 +528,108 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 @media(max-width:560px){.about-shell{gap:46px}.about-topline{font-size:10px}.about-topline span{text-align:right}.about-hero{min-height:0;padding:29px 21px;border-radius:22px}.about-hero h1{font-size:clamp(43px,12vw,64px)}.about-role{font-size:16px}.about-visual{min-height:225px;padding:4px 0 15px}.about-code-caption{right:-3px;bottom:-4px}.about-meta{grid-template-columns:1fr}.about-meta-item{padding:16px 19px}.about-meta-item+.about-meta-item{border-left:0;border-top:1px solid var(--line)}.about-interest-grid{grid-template-columns:1fr}.about-interest{padding:19px}.about-interest-index{margin-bottom:15px}.about-project-card{padding:23px 18px}.about-project-preview{min-height:170px}.about-preview-window{width:100%}.about-footer{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.about-interest{transition:none}}
 </style>
+
+<style id="about-motion-refresh">
+/* À propos — typographie plus lisible et animations tech */
+#v-about .about-shell{max-width:1320px;gap:clamp(54px,7vw,96px)}
+#v-about .about-topline{font-size:14px;padding-bottom:22px}
+#v-about .about-topline strong{font-size:15px}
+#v-about .about-hero{min-height:500px;padding:clamp(34px,5.5vw,76px);background-image:linear-gradient(color-mix(in srgb,var(--blue) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--blue) 5%,transparent) 1px,transparent 1px);background-size:38px 38px;background-position:0 0;animation:aboutGridDrift 24s linear infinite}
+#v-about .about-eyebrow{font-size:13px;letter-spacing:.13em;margin-bottom:26px}
+#v-about .about-hero h1{font-size:clamp(54px,7.3vw,94px);letter-spacing:-.06em;line-height:1.04}
+#v-about .about-role{font-size:clamp(19px,2vw,24px);line-height:1.65;margin-top:25px}
+#v-about .about-intro-note{font-size:17px;line-height:1.9;max-width:620px}
+#v-about .about-hero-actions{margin-top:32px;gap:20px}
+#v-about .about-hero-actions .btn{min-height:54px;padding-inline:24px;font-size:16px}
+#v-about .about-text-link{font-size:16px;font-weight:650}
+#v-about .about-visual{min-height:330px}
+#v-about .about-code-window{width:min(440px,100%);transform:none;animation:aboutWindowFloat 7s ease-in-out infinite;box-shadow:0 28px 75px rgba(20,30,50,.17)}
+#v-about .about-code-head{height:48px}
+#v-about .about-code-head span{font-size:12px}
+#v-about .about-code-body{gap:12px;padding:20px}
+#v-about .about-code-col{padding:16px}
+#v-about .about-code-col small{font-size:11px}
+#v-about .about-code-col code{font-size:13px;line-height:2}
+#v-about .about-code-caption{font-size:13px;animation:aboutCaptionFloat 5s ease-in-out infinite}
+#v-about .about-code-caption b{font-size:14px}
+#v-about .about-meta{box-shadow:0 14px 40px rgba(20,30,50,.055)}
+#v-about .about-meta-item{padding:26px 28px}
+#v-about .about-meta-item small{font-size:12px}
+#v-about .about-meta-item b{font-size:18px}
+#v-about .about-section{gap:clamp(30px,6vw,100px)}
+#v-about .about-section-label{font-size:13px}
+#v-about .about-section h2{font-size:clamp(36px,4.4vw,56px);line-height:1.1}
+#v-about .about-section-intro{font-size:18px;line-height:1.9}
+#v-about .about-interest-grid{gap:16px}
+#v-about .about-interest{position:relative;padding:26px;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s}
+#v-about .about-interest:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--blue),#8b5cf6);transform:scaleY(0);transform-origin:bottom;transition:transform .35s}
+#v-about .about-interest:hover{transform:translateY(-8px);border-color:color-mix(in srgb,var(--blue) 55%,var(--line));box-shadow:0 22px 48px rgba(30,50,90,.13)}
+#v-about .about-interest:hover:before{transform:scaleY(1)}
+#v-about .about-interest-index{font-size:13px;margin-bottom:24px}
+#v-about .about-interest-index span:last-child{font-size:24px;transition:transform .35s}
+#v-about .about-interest:hover .about-interest-index span:last-child{transform:rotate(18deg) scale(1.2)}
+#v-about .about-interest h3{font-size:21px;margin-bottom:11px}
+#v-about .about-interest p{font-size:16px;line-height:1.85}
+#v-about .about-project-card{padding:clamp(32px,5vw,62px);box-shadow:0 18px 55px rgba(20,30,50,.06)}
+#v-about .about-project-copy small{font-size:12px}
+#v-about .about-project-copy h2{font-size:clamp(40px,5vw,62px)}
+#v-about .about-project-copy p{font-size:17px;line-height:1.9}
+#v-about .about-project-copy .btn{min-height:52px;font-size:16px;padding-inline:22px}
+#v-about .about-preview-window{transform:none;animation:aboutPreviewFloat 6s ease-in-out infinite}
+#v-about .about-preview-col small{font-size:11px}
+#v-about .about-preview-col b{font-size:14px;line-height:2}
+#v-about .about-quote{padding:40px 18px}
+#v-about .about-quote p{font-size:clamp(25px,3.4vw,38px);max-width:900px}
+#v-about .about-footer{font-size:14px}
+#v-about .about-footer strong{font-size:16px}
+#v-about .about-reveal{opacity:0;transform:translateY(28px) scale(.985);filter:blur(4px);transition:opacity .75s ease,transform .75s cubic-bezier(.2,.75,.25,1),filter .75s ease}
+#v-about .about-reveal.about-visible{opacity:1;transform:none;filter:none}
+#v-about .about-interest.about-reveal:nth-child(2){transition-delay:.08s}
+#v-about .about-interest.about-reveal:nth-child(3){transition-delay:.16s}
+#v-about .about-interest.about-reveal:nth-child(4){transition-delay:.24s}
+#v-about .about-meta-item{transition:background .3s,transform .3s}
+#v-about .about-meta-item:hover{background:color-mix(in srgb,var(--blue) 5%,var(--card));transform:translateY(-3px)}
+#v-about .about-hero:after{animation:aboutGlowPulse 8s ease-in-out infinite alternate}
+#v-about .about-hero:before{animation:aboutGlowPulse 10s ease-in-out infinite alternate-reverse}
+#v-about .about-project-card:after{content:"";position:absolute;inset:-60% auto -60% -35%;width:28%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--blue) 7%,transparent),transparent);transform:rotate(18deg);animation:aboutSweep 9s ease-in-out infinite;pointer-events:none}
+@keyframes aboutGridDrift{to{background-position:38px 38px}}
+@keyframes aboutWindowFloat{0%,100%{transform:translateY(0) rotate(1deg)}50%{transform:translateY(-9px) rotate(-.5deg)}}
+@keyframes aboutPreviewFloat{0%,100%{transform:translateY(0) rotate(1deg)}50%{transform:translateY(-8px) rotate(-1deg)}}
+@keyframes aboutCaptionFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes aboutGlowPulse{from{opacity:.55;transform:scale(.92)}to{opacity:1;transform:scale(1.08)}}
+@keyframes aboutSweep{0%,65%,100%{left:-35%;opacity:0}75%{opacity:1}90%{left:120%;opacity:0}}
+@media(max-width:850px){
+ #v-about .about-hero{min-height:0}
+ #v-about .about-section-intro{font-size:17px}
+ #v-about .about-project-copy p{font-size:16px}
+}
+@media(max-width:560px){
+ #v-about .about-shell{gap:52px}
+ #v-about .about-topline{font-size:11px}
+ #v-about .about-topline strong{font-size:12px}
+ #v-about .about-hero{padding:32px 22px;background-size:30px 30px}
+ #v-about .about-eyebrow{font-size:11px;line-height:1.7}
+ #v-about .about-hero h1{font-size:clamp(48px,13vw,68px)}
+ #v-about .about-role{font-size:18px}
+ #v-about .about-intro-note{font-size:16px}
+ #v-about .about-hero-actions .btn{width:100%;justify-content:center}
+ #v-about .about-text-link{font-size:15px}
+ #v-about .about-code-col{padding:11px}
+ #v-about .about-code-col code{font-size:11px}
+ #v-about .about-meta-item b{font-size:17px}
+ #v-about .about-section h2{font-size:clamp(34px,9vw,44px)}
+ #v-about .about-section-intro{font-size:16px}
+ #v-about .about-interest h3{font-size:20px}
+ #v-about .about-interest p{font-size:15px}
+ #v-about .about-project-copy p{font-size:16px}
+ #v-about .about-preview-col b{font-size:12px}
+ #v-about .about-footer{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+ #v-about *,#v-about *:before,#v-about *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ #v-about .about-reveal{opacity:1;transform:none;filter:none}
+}
+</style>
 <style id="addons-v8">
 /* ===== Ajouts (aucune règle existante modifiée) ===== */
 .sdesc{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
@@ -1872,4 +1974,20 @@ if(adminLoginReturn)openAuth(false);
   },true);
 })();
 </script>
+
+<script id="about-motion-observer">
+(()=>{
+ const root=document.getElementById("v-about");
+ if(!root||!("IntersectionObserver" in window))return;
+ const targets=root.querySelectorAll(".about-topline,.about-hero,.about-meta-item,.about-section,.about-interest,.about-project-card,.about-quote,.about-footer,.about-code-window,.about-code-caption");
+ targets.forEach((el,index)=>{el.classList.add("about-reveal");el.style.setProperty("--about-order",index)});
+ const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   if(entry.isIntersecting){entry.target.classList.add("about-visible");observer.unobserve(entry.target)}
+  });
+ },{threshold:.12,rootMargin:"0px 0px -5% 0px"});
+ targets.forEach(el=>observer.observe(el));
+})();
+</script>
+
 </body></html>
