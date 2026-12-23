@@ -40,14 +40,9 @@ def _allowed_admin_emails(db: Session) -> set[str]:
         return set()
 
 
-def _ai_banned_ids(db: Session) -> set[str]:
-    setting = db.get(AppSetting, "ai_banned_user_ids")
-    if not setting:
-        return set()
-    try:
-        return {str(value) for value in json.loads(setting.value)}
-    except (TypeError, ValueError):
-        return set()
+def _is_ai_banned(db: Session, user_id: int) -> bool:
+    setting = db.get(AppSetting, f"ai_banned_user_{user_id}")
+    return setting is not None and setting.value.lower() == "true"
 
 
 def _is_owner(user: User) -> bool:
@@ -165,7 +160,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "id": u.id, "email": u.email, "display_name": u.display_name,
             "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
             "is_active": u.is_active,
-            "ai_banned": str(u.id) in _ai_banned_ids(db),
+            "ai_banned": _is_ai_banned(db, u.id),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
         } for u in recent_users],
@@ -637,14 +632,11 @@ def ban_user(request: Request, user_id: int, data: BanUserPayload, admin: User =
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     now = datetime.now(timezone.utc)
     if data.scope == "ai":
-        banned = _ai_banned_ids(db)
-        banned.add(str(target.id))
-        setting = db.get(AppSetting, "ai_banned_user_ids")
-        serialized = json.dumps(sorted(banned))
+        setting = db.get(AppSetting, f"ai_banned_user_{target.id}")
         if setting is None:
-            db.add(AppSetting(key="ai_banned_user_ids", value=serialized))
+            db.add(AppSetting(key=f"ai_banned_user_{target.id}", value="true"))
         else:
-            setting.value = serialized
+            setting.value = "true"
         _audit(db, admin, "admin_user_ai_banned", "user", str(target.id), {"reason": data.reason.strip()})
         db.commit()
         return {"id": target.id, "scope": "ai", "ai_banned": True}
@@ -669,11 +661,9 @@ def unban_user(request: Request, user_id: int, scope: str = Query(default="site"
     if target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     if scope == "ai":
-        banned = _ai_banned_ids(db)
-        banned.discard(str(target.id))
-        setting = db.get(AppSetting, "ai_banned_user_ids")
+        setting = db.get(AppSetting, f"ai_banned_user_{target.id}")
         if setting is not None:
-            setting.value = json.dumps(sorted(banned))
+            db.delete(setting)
         _audit(db, admin, "admin_user_ai_unbanned", "user", str(target.id), {})
         db.commit()
         return {"id": target.id, "scope": "ai", "ai_banned": False}
