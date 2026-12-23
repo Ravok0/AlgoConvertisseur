@@ -1,4 +1,5 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -114,15 +115,23 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     captured = {}
 
     class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield json.dumps({
                 "candidates": [
                     {"content": {"parts": [{"text": "Réponse de test."}]}}
                 ]
-            }
+            }).encode("utf-8")
 
     class FakeAsyncClient:
         def __init__(self, timeout):
@@ -134,8 +143,8 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
         async def __aexit__(self, *args):
             return None
 
-        async def post(self, url, headers, json):
-            captured.update({"url": url, "headers": headers, "payload": json})
+        def stream(self, method, url, headers, json):
+            captured.update({"method": method, "url": url, "headers": headers, "payload": json})
             return FakeResponse()
 
     monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
@@ -152,7 +161,7 @@ def test_gemini_request_omits_unsupported_temperature(monkeypatch):
     assert captured["timeout"].connect == 3.0
     assert captured["timeout"].read == 9.0
     assert captured["url"].endswith("/models/gemini-3.8-flash:generateContent")
-    assert captured["headers"] == {"x-goog-api-key": "test-secret"}
+    assert captured["headers"] == {"x-goog-api-key": "test-secret", "Accept-Encoding": "identity"}
     assert captured["payload"]["generationConfig"] == {"maxOutputTokens": 2048}
     assert "temperature" not in captured["payload"]["generationConfig"]
 
@@ -161,11 +170,19 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     captured = {}
 
     class FakeResponse:
+        headers = {"content-encoding": "identity"}
+
         def raise_for_status(self):
             return None
 
-        def json(self):
-            return {"choices": [{"message": {"content": "Réponse Groq."}}]}
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def aiter_raw(self):
+            yield json.dumps({"choices": [{"message": {"content": "Réponse Groq."}}]}).encode("utf-8")
 
     class FakeAsyncClient:
         def __init__(self, timeout):
@@ -177,8 +194,8 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
         async def __aexit__(self, *args):
             return None
 
-        async def post(self, url, headers, json):
-            captured.update(url=url, payload=json)
+        def stream(self, method, url, headers, json):
+            captured.update(method=method, url=url, headers=headers, payload=json)
             return FakeResponse()
 
     monkeypatch.setattr(ai_service.httpx, "AsyncClient", FakeAsyncClient)
@@ -194,6 +211,7 @@ def test_groq_request_uses_current_completion_token_parameter(monkeypatch):
     assert answer == "Réponse Groq."
     assert captured["timeout"].connect == 3.0
     assert captured["timeout"].read == 9.0
+    assert captured["headers"]["Accept-Encoding"] == "identity"
     assert captured["payload"]["max_completion_tokens"] == 2048
     assert "max_tokens" not in captured["payload"]
 
