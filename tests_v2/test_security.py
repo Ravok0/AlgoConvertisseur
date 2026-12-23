@@ -128,3 +128,27 @@ def test_chat_body_limit_rejects_oversized_stream_without_content_length():
     scope = {"type": "http", "method": "POST", "path": "/api/chat", "headers": []}
     asyncio.run(ChatBodyLimitMiddleware(never_called, MAX_CHAT_BODY_SIZE)(scope, receive, send))
     assert sent[0]["status"] == 413
+
+
+def test_security_headers_allow_same_origin_iframe_only():
+    import asyncio
+    from starlette.requests import Request
+    from starlette.responses import Response
+    from v2_backend.main import security_headers
+
+    request = Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/admin-secret-123",
+        "headers": [],
+        "client": ("127.0.0.1", 12345),
+        "server": ("testserver", 80),
+        "scheme": "https",
+    })
+
+    async def call_next(_request):
+        return Response("ok")
+
+    response = asyncio.run(security_headers(request, call_next))
+    assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
