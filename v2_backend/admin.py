@@ -109,29 +109,29 @@ class AdminSettingsUpdate(BaseModel):
 @limiter.limit("60/minute")
 def overview(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
-    daily_credit_limit = get_daily_credit_limit(db)
     today = now.date().isoformat()
     since = (now.date() - timedelta(days=6)).isoformat()
-    user_counts = db.execute(
-        select(
-            func.count(User.id),
-            func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0),
-            func.coalesce(func.sum(case((User.email_verified_at.is_not(None), 1), else_=0)), 0),
-            func.coalesce(func.sum(case((func.date(User.created_at) == now.date(), 1), else_=0)), 0),
-            func.coalesce(func.sum(case((User.last_seen_at >= now - timedelta(minutes=5), 1), else_=0)), 0),
-            func.coalesce(func.sum(case((User.is_active.is_(False), 1), else_=0)), 0),
-        )
-    ).one()
-    total_users, active_users, verified_users, new_today, online_users, banned_users = (
-        int(value or 0) for value in user_counts
-    )
-    total_examples = db.scalar(select(func.count(UserExample.id))) or 0
-    pending_messages = db.scalar(
-        select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new")
-    ) or 0
-    total_translations = db.scalar(
-        select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed")
-    ) or 0
+
+    # Regrouper les compteurs indépendants dans une seule requête SQL réduit
+    # les allers-retours à Neon sans changer les statistiques affichées.
+    counts = db.execute(select(
+        select(func.count(User.id)).scalar_subquery(),
+        select(func.coalesce(func.sum(case((User.is_active.is_(True), 1), else_=0)), 0)).scalar_subquery(),
+        select(func.coalesce(func.sum(case((User.email_verified_at.is_not(None), 1), else_=0)), 0)).scalar_subquery(),
+        select(func.coalesce(func.sum(case((func.date(User.created_at) == now.date(), 1), else_=0)), 0)).scalar_subquery(),
+        select(func.coalesce(func.sum(case((User.last_seen_at >= now - timedelta(minutes=5), 1), else_=0)), 0)).scalar_subquery(),
+        select(func.coalesce(func.sum(case((User.is_active.is_(False), 1), else_=0)), 0)).scalar_subquery(),
+        select(func.count(UserExample.id)).scalar_subquery(),
+        select(func.count(FeedbackMessage.id)).where(FeedbackMessage.status == "new").scalar_subquery(),
+        select(func.count(AuditEvent.id)).where(AuditEvent.event_type == "translation_completed").scalar_subquery(),
+        select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today).scalar_subquery(),
+    )).one()
+    (
+        total_users, active_users, verified_users, new_today, online_users,
+        banned_users, total_examples, pending_messages, total_translations,
+        credits_used_today,
+    ) = (int(value or 0) for value in counts)
+
     usage_rows = db.execute(
         select(DailyUsage.usage_date, func.sum(DailyUsage.credits_used))
         .where(DailyUsage.usage_date >= since)
@@ -141,27 +141,37 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
     usage = [{"date": day, "credits_used": max(0, int(count or 0))} for day, count in usage_rows]
     translation_rows = db.execute(
         select(func.date(AuditEvent.created_at), func.count(AuditEvent.id))
-        .where(AuditEvent.event_type == "translation_completed", AuditEvent.created_at >= datetime.combine(
-            now.date() - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc
-        ))
+        .where(
+            AuditEvent.event_type == "translation_completed",
+            AuditEvent.created_at >= datetime.combine(
+                now.date() - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc
+            ),
+        )
         .group_by(func.date(AuditEvent.created_at))
         .order_by(func.date(AuditEvent.created_at).asc())
     ).all()
     daily_translations = [{"date": str(day), "translations": int(count or 0)} for day, count in translation_rows]
+
     recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(8)).all()
-    recent_user_ids = [user.id for user in recent_users]
-    ai_ban_settings = {}
-    if recent_user_ids:
-        ban_rows = db.scalars(
-            select(AppSetting).where(
-                AppSetting.key.in_([f"ai_banned_user_{user_id}" for user_id in recent_user_ids])
-            )
-        ).all()
-        ai_ban_settings = {item.key: item.value.lower() == "true" for item in ban_rows}
-    recent_events = db.scalars(select(AuditEvent).where(AuditEvent.event_type != "translation_completed").order_by(AuditEvent.created_at.desc()).limit(12)).all()
-    credits_used_today = db.scalar(
-        select(func.coalesce(func.sum(DailyUsage.credits_used), 0)).where(DailyUsage.usage_date == today)
-    ) or 0
+    setting_keys = ["daily_credit_limit"] + [f"ai_banned_user_{user.id}" for user in recent_users]
+    setting_rows = db.scalars(select(AppSetting).where(AppSetting.key.in_(setting_keys))).all()
+    setting_values = {item.key: item.value for item in setting_rows}
+    try:
+        daily_credit_limit = int(setting_values.get("daily_credit_limit", DEFAULT_DAILY_CREDIT_LIMIT))
+    except (TypeError, ValueError):
+        daily_credit_limit = DEFAULT_DAILY_CREDIT_LIMIT
+    if not 1 <= daily_credit_limit <= 1000:
+        daily_credit_limit = DEFAULT_DAILY_CREDIT_LIMIT
+    ai_ban_settings = {
+        f"ai_banned_user_{user.id}": setting_values.get(f"ai_banned_user_{user.id}", "").lower() == "true"
+        for user in recent_users
+    }
+    recent_events = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.event_type != "translation_completed")
+        .order_by(AuditEvent.created_at.desc())
+        .limit(12)
+    ).all()
     return {
         "admin": {"id": admin.id, "email": admin.email, "display_name": admin.display_name},
         "stats": {
@@ -171,24 +181,24 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
             "pending_messages": pending_messages,
             "online_users": online_users,
             "banned_users": banned_users,
-            "total_translations": max(0, int(total_translations)),
-            "credits_used_today": max(0, int(credits_used_today)),
+            "total_translations": max(0, total_translations),
+            "credits_used_today": max(0, credits_used_today),
         },
         "daily_usage": usage,
         "daily_translations": daily_translations,
         "recent_users": [{
-            "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_owner": u.email.strip().lower() == (settings.admin_email or "").strip().lower(),
-            "is_active": u.is_active,
-            "ai_banned": ai_ban_settings.get(f"ai_banned_user_{u.id}", False),
-            "email_verified": u.email_verified_at is not None,
-            "created_at": u.created_at.isoformat(),
-        } for u in recent_users],
+            "id": user.id, "email": user.email, "display_name": user.display_name,
+            "role": user.role, "is_owner": user.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "is_active": user.is_active,
+            "ai_banned": ai_ban_settings.get(f"ai_banned_user_{user.id}", False),
+            "email_verified": user.email_verified_at is not None,
+            "created_at": user.created_at.isoformat(),
+        } for user in recent_users],
         "recent_events": [{
-            "id": e.id, "event_type": e.event_type, "target_type": e.target_type,
-            "target_id": e.target_id, "details": e.details,
-            "created_at": e.created_at.isoformat(),
-        } for e in recent_events],
+            "id": event.id, "event_type": event.event_type, "target_type": event.target_type,
+            "target_id": event.target_id, "details": event.details,
+            "created_at": event.created_at.isoformat(),
+        } for event in recent_events],
         "daily_credit_limit": daily_credit_limit,
     }
 
