@@ -1,4 +1,7 @@
 from datetime import datetime, timezone
+import time
+
+from pydantic import SecretStr
 
 import pytest
 from fastapi.testclient import TestClient
@@ -758,5 +761,30 @@ def test_owner_admin_api_requires_totp_after_mfa_is_enabled(tmp_path, monkeypatc
         assert protected.status_code == 428
         assert status.status_code == 200
         assert status.json()["enabled"] is True
+    finally:
+        cleanup(engine)
+
+
+
+def test_owner_can_enroll_google_authenticator_and_get_mfa_session(tmp_path, monkeypatch):
+    client, sessions, engine, _ = make_admin_client(tmp_path, monkeypatch)
+    monkeypatch.setattr("v2_backend.admin.settings.session_secret", SecretStr("test-session-secret-for-mfa"))
+    try:
+        setup = client.post("/api/admin/mfa/setup")
+        assert setup.status_code == 200
+        secret = setup.json()["secret"]
+        code = _totp_code(secret, int(time.time() // 30))
+
+        confirmed = client.post("/api/admin/mfa/confirm", json={"code": code})
+        assert confirmed.status_code == 200
+        assert len(confirmed.json()["recovery_codes"]) == 6
+
+        status = client.get("/api/admin/mfa/status")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": True, "verified": True}
+        assert client.get("/api/admin/overview").status_code == 200
+
+        client.cookies.clear()
+        assert client.get("/api/admin/overview").status_code == 428
     finally:
         cleanup(engine)
