@@ -401,12 +401,15 @@ def public_site_config(db: Session = Depends(get_db)):
         setting = db.get(AppSetting, key)
         return default if setting is None else setting.value.lower() == "true"
     announcement = db.get(AppSetting, "announcement")
-    return {
-        "registrations_enabled": read_bool("registrations_enabled", True),
-        "assistant_enabled": read_bool("assistant_enabled", True),
-        "maintenance_mode": read_bool("maintenance_mode", False),
-        "announcement": announcement.value if announcement else "",
-    }
+    return JSONResponse(
+        content={
+            "registrations_enabled": read_bool("registrations_enabled", True),
+            "assistant_enabled": read_bool("assistant_enabled", True),
+            "maintenance_mode": read_bool("maintenance_mode", False),
+            "announcement": (announcement.value or "").strip() if announcement else "",
+        },
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
 
 
 @app.get("/health", include_in_schema=False)
