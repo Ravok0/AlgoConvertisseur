@@ -22,14 +22,21 @@ def send_auth_email(recipient: str, subject: str, text_body: str, html_body: str
     }
     if html_body:
         payload["htmlContent"] = html_body
-    response = httpx.post(
-        BREVO_EMAIL_URL,
-        headers={
-            "accept": "application/json",
-            "api-key": settings.brevo_api_key.get_secret_value(),
-            "content-type": "application/json",
-        },
-        json=payload,
-        timeout=15.0,
-    )
-    response.raise_for_status()
+    headers = {
+        "accept": "application/json",
+        "api-key": settings.brevo_api_key.get_secret_value(),
+        "content-type": "application/json",
+        "accept-encoding": "identity",
+    }
+    # Use raw streaming and never let HTTPX automatically decompress an upstream body.
+    with httpx.Client(timeout=15.0) as client:
+        with client.stream("POST", BREVO_EMAIL_URL, headers=headers, json=payload) as response:
+            response.raise_for_status()
+            content_encoding = response.headers.get("content-encoding", "identity").strip().lower()
+            if content_encoding not in {"", "identity"}:
+                raise RuntimeError("Compressed email-provider responses are not accepted.")
+            total = 0
+            for chunk in response.iter_raw():
+                total += len(chunk)
+                if total > 256 * 1024:
+                    raise RuntimeError("Email-provider response exceeds the allowed size.")
