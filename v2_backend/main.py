@@ -181,7 +181,7 @@ async def security_headers(request, call_next):
     if response.status_code >= 500:
         record_server_error(request, response.status_code, "HTTPServerError", "Le serveur a renvoyé une erreur HTTP.")
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
     if settings.environment.lower() == "production":
