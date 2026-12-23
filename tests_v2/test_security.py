@@ -166,3 +166,4 @@ def test_runtime_framework_and_pdf_parser_versions_include_security_fixes():
     assert version_tuple("starlette") >= (1, 0, 1)
     assert version_tuple("fastapi") >= (0, 168, 4)
     assert version_tuple("pypdf") >= (6, 7, 3)
+    assert version_tuple("httpx2") >= (2, 18, 1)
