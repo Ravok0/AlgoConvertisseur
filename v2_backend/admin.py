@@ -174,7 +174,7 @@ def admin_mfa_setup(request: Request, admin: User = Depends(get_current_user), d
 
 @router.post("/mfa/confirm")
 @limiter.limit("5/minute")
-def admin_mfa_confirm(request: Request, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def admin_mfa_confirm(request: Request, response: Response, data: dict, admin: User = Depends(get_current_user), db: Session = Depends(get_db)):
     _owner_identity(admin)
     encrypted = _setting_value(db, "admin_totp_pending")
     try:
@@ -196,6 +196,8 @@ def admin_mfa_confirm(request: Request, data: dict, admin: User = Depends(get_cu
     _save_setting(db, "admin_totp_pending_until", "0")
     _audit(db, admin, "admin_mfa_enabled")
     db.commit()
+    token = URLSafeTimedSerializer(_mfa_signing_secret(), salt="algo-admin-mfa").dumps({"uid": admin.id, "email": admin.email.strip().lower()})
+    response.set_cookie("algo_admin_mfa", token, max_age=43200, httponly=True, secure=settings.environment.lower() == "production", samesite="strict", path="/api/admin")
     return {"enabled": True, "recovery_codes": recovery}
 
 
