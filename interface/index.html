@@ -1559,7 +1559,17 @@ async function request(url,body,method="POST",authenticated=true,signal){
   headers.Authorization="Bearer "+await user.getIdToken();
  }
  if(body!==undefined)headers["Content-Type"]="application/json";
- const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
+ let response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
+ // Renouvelle une seule fois un jeton Firebase refusé comme expiré.
+ if(response.status===401&&authenticated){
+  const user=auth.currentUser;
+  if(user){
+   try{
+    headers.Authorization="Bearer "+await user.getIdToken(true);
+    response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
+   }catch(refreshError){}
+  }
+ }
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.detail||data.message||"Le serveur a refusé la demande.");
  return data;
@@ -1721,8 +1731,7 @@ async function finishLogin(user){
  if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}
   if(adminLoginReturn){window.location.replace("/admin-secret-123");return true}
  enterAccountAfterLogin(user,"Connexion réussie. Ton compte est ouvert.");
- try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
- catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
+ // La synchronisation serveur est centralisée dans onAuthStateChanged.
  return true;
 }
 async function verifyCode(){
@@ -1800,8 +1809,7 @@ if(googleButton)googleButton.onclick=async()=>{
   const credential=await signInWithPopup(auth,googleProvider);
   if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
    enterAccountAfterLogin(credential.user,"Connexion Google réussie. Ton compte est ouvert.");
-  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(credential.user);await refreshUsage()}
-  catch(error){showToast("Connexion réussie. Le chargement du compte continue.",true)}
+  // La synchronisation serveur est centralisée dans onAuthStateChanged.
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
  finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");if(googleLabelNode)googleLabelNode.textContent=originalGoogleLabel}
 };
@@ -1834,7 +1842,7 @@ onAuthStateChanged(auth,async user=>{
   if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin-secret-123");return}
  if(user&&user.emailVerified){
   try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
-  catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error)}
+  catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error);showToast("La session Google n’a pas encore été validée par le serveur. Réessaie ou reconnecte-toi.",true)}
  }else await refreshUsage();
 });
 window.__algoAuth={
