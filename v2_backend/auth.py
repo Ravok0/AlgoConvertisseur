@@ -59,7 +59,9 @@ def _claims_from_request(request: Request, *, require_verified: bool = True) -> 
         raise HTTPException(status_code=401, detail="Authentification requise.")
     try:
         claims = verify_firebase_id_token(token.strip())
-    except Exception:
+    except Exception as exc:
+        # Diagnostic minimal : ne jamais journaliser le jeton ni les en-têtes.
+        logger.warning("Firebase ID token verification failed (exception=%s)", type(exc).__name__)
         raise HTTPException(status_code=401, detail="Session invalide ou expirée.")
     uid = claims.get("uid")
     email = claims.get("email")
