@@ -898,6 +898,56 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 #site-announcement[hidden]{display:none!important}
 @media(max-width:700px){#site-announcement{margin:12px 12px 0;padding:13px 15px}}
 </style>
+
+<style id="about-account-layout-fix">
+/* Corrige le style générique des balises <em> qui transformait les mots accentués en petites pastilles. */
+#v-about .about-section h2 em,
+#v-about .about-quote p em{
+  display:inline;
+  font:inherit;
+  font-size:inherit;
+  line-height:inherit;
+  letter-spacing:inherit;
+  color:var(--blue);
+  background:transparent;
+  border:0;
+  border-radius:0;
+  padding:0;
+  vertical-align:baseline;
+}
+/* Quand le menu latéral est ouvert, donner assez d'espace au contenu et au nom complet. */
+#side.open{width:290px}
+#side.open .brand span{
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-overflow:clip;
+  line-height:1.25;
+}
+@media(max-width:1180px) and (min-width:861px){
+  #v-about .about-hero{
+    grid-template-columns:minmax(0,1fr);
+    gap:18px;
+    padding:clamp(28px,4vw,48px);
+  }
+  #v-about .about-intro-copy{max-width:900px}
+  #v-about .about-hero h1{
+    font-size:clamp(50px,7vw,82px);
+    overflow-wrap:normal;
+    word-break:normal;
+  }
+  #v-about .about-visual{min-height:250px}
+  #v-about .about-section{
+    grid-template-columns:minmax(0,1fr);
+    gap:18px;
+  }
+  #v-about .about-project-card{grid-template-columns:minmax(0,1fr)}
+  #v-about .about-project-preview{min-height:200px}
+}
+@media(max-width:860px){
+  #side.open{width:auto}
+}
+</style>
+
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -1623,7 +1673,7 @@ function updateAccount(user){
  const sLogin=$("sLogin");if(sLogin)sLogin.textContent=logged?"Se déconnecter":"Se connecter";
  const sSign=$("sSign");if(sSign)sSign.classList.toggle("hidden",logged);
  const note=document.querySelector("#sp-account .snote");
- if(note)note.textContent=logged?"Ton compte est connecté. Tes 10 crédits IA sont gérés côté serveur.":"Connecte-toi pour retrouver ton compte et utiliser l’assistant IA.";
+ if(note)note.textContent=logged?"Gère ici les informations de ton compte et tes préférences.":"Connecte-toi pour retrouver ton compte et utiliser l’assistant IA.";
 }
 function openProfileNameEditor(){
  if(!auth.currentUser||!profile)return;
