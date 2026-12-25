@@ -54,6 +54,7 @@ def test_sync_creates_user_and_never_accepts_client_role(tmp_path, monkeypatch):
         user = db.query(User).one()
         assert user.firebase_uid == "firebase-user-1"
         assert user.email == "student@example.com"
+        assert user.verification_required is True
     app.dependency_overrides.clear()
 
 
@@ -179,10 +180,14 @@ def test_password_reset_response_does_not_reveal_account_existence(tmp_path, mon
 
 def test_profile_update_requires_verified_user_and_saves_display_name(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(email="student@example.com", role="user"))
+        db.commit()
     mock_firebase(monkeypatch, name="Old Name")
     headers = {"Authorization": "Bearer valid-firebase-token"}
     synced = client.post("/api/auth/sync", headers=headers)
     assert synced.status_code == 200
+    assert synced.json()["verification_required"] is False
 
     response = client.put("/api/auth/profile", headers=headers, json={"display_name": "New Name"})
     assert response.status_code == 200
@@ -193,7 +198,10 @@ def test_profile_update_requires_verified_user_and_saves_display_name(tmp_path, 
 
 
 def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path)
+    client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(email="student@example.com", role="user"))
+        db.commit()
     mock_firebase(monkeypatch)
     headers = {"Authorization": "Bearer valid-firebase-token"}
     client.post("/api/auth/sync", headers=headers)
@@ -204,6 +212,9 @@ def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
 
 def test_saved_examples_are_private_and_can_be_deleted(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(email="student@example.com", role="user"))
+        db.commit()
     mock_firebase(monkeypatch)
     headers = {"Authorization": "Bearer valid-firebase-token"}
     synced = client.post("/api/auth/sync", headers=headers)
