@@ -77,7 +77,24 @@ def test_admin_dashboard_overview_requires_configured_owner(tmp_path, monkeypatc
         payload = response.json()
         assert payload["admin"]["email"] == "ravokmp@gmail.com"
         assert payload["stats"]["total_users"] == 1
+        assert payload["recent_users"][0]["is_owner"] is True
         assert payload["daily_credit_limit"] == 10
+    finally:
+        cleanup(engine)
+
+
+def test_protected_owner_stays_owner_even_if_render_admin_email_is_misconfigured(tmp_path, monkeypatch):
+    client, sessions, engine, owner = make_admin_client(tmp_path, monkeypatch)
+    monkeypatch.setattr("v2_backend.admin.settings.admin_email", "different@example.com")
+    try:
+        listed = client.get("/api/admin/users?q=ravokmp%40gmail.com")
+        assert listed.status_code == 200
+        assert listed.json()["total"] == 1
+        assert listed.json()["users"][0]["is_owner"] is True
+        demoted = client.patch("/api/admin/users/1", json={"role": "user"})
+        assert demoted.status_code == 400
+        with sessions() as db:
+            assert db.get(User, owner.id).role == "admin"
     finally:
         cleanup(engine)
 
@@ -171,6 +188,14 @@ def test_admin_can_disable_user_but_not_official_owner(tmp_path, monkeypatch):
             json={"is_active": False},
         )
         assert owner_disable.status_code == 400
+        owner_demote = client.patch("/api/admin/users/1", json={"role": "user"})
+        assert owner_demote.status_code == 400
+        owner_ban = client.post("/api/admin/users/1/ban", json={
+            "reason": "Test de protection", "duration_days": 1,
+        })
+        assert owner_ban.status_code == 400
+        owner_delete = client.delete("/api/admin/users/1")
+        assert owner_delete.status_code == 400
     finally:
         cleanup(engine)
 
