@@ -134,3 +134,18 @@ def test_admin_dashboard_uses_account_name_and_readable_weekly_stats():
     assert "Nombre de traductions terminées chaque jour" in frontend
     assert "overflow-wrap:anywhere" in frontend
     assert '/favicon.svg' in frontend
+
+
+def test_voice_input_requests_permission_and_supports_continuous_listening():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    assert 'navigator.mediaDevices?.getUserMedia' in site
+    assert 'echoCancellation:true,noiseSuppression:true,autoGainControl:true' in site
+    assert 'rec.continuous=true' in site
+    assert 'rec.interimResults=true' in site
+    assert 'rec.lang="fr-FR"' in site
+    assert 'window.AudioContext||window.webkitAudioContext' in site
+    assert 'micIndicator.classList.add("active")' in site
+    assert 'restartTimer=setTimeout(startRecognition,300)' in site
+    assert 'row.append(plus,cam,ta,ana,mic,micIndicator,snd)' in site
+    assert 'mic.disabled=true' not in site
