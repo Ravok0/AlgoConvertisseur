@@ -1411,6 +1411,10 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 </style>
 
 <style id="mobile-login-home-polish">
+/* Les raccourcis Compte et Paramètres sont masqués pendant la connexion, sur tous les écrans. */
+body:has(#login:not(.hidden)) #side #openSettings,
+body:has(#login:not(.hidden)) #side #openLogin{display:none!important}
+
 /* Sur mobile, les commandes de navigation restent utilisables même si la connexion est ouverte. */
 @media(max-width:860px){
   #side{z-index:60!important}
