@@ -31,6 +31,7 @@ from firebase_admin import auth as firebase_auth
 from .firebase_service import get_firebase_app
 
 settings = get_settings()
+PROTECTED_OWNER_EMAIL = "ravokmp@gmail.com"
 SERVER_STARTED_AT = datetime.now(timezone.utc)
 SERVER_STARTED_MONOTONIC = time.monotonic()
 
@@ -54,7 +55,8 @@ def _is_ai_banned(db: Session, user_id: int) -> bool:
 
 def _is_owner(user: User) -> bool:
     configured_owner = (settings.admin_email or "").strip().lower()
-    return bool(configured_owner and user.email.strip().lower() == configured_owner)
+    email = user.email.strip().lower()
+    return email == PROTECTED_OWNER_EMAIL or bool(configured_owner and email == configured_owner)
 
 
 def _setting_value(db: Session, key: str, default: str = "") -> str:
@@ -404,7 +406,7 @@ def overview(request: Request, admin: User = Depends(require_admin), db: Session
         "daily_translations": daily_translations,
         "recent_users": [{
             "id": user.id, "email": user.email, "display_name": user.display_name,
-            "role": user.role, "is_owner": user.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+            "role": user.role, "is_owner": _is_owner(user),
             "is_active": user.is_active,
             "ai_banned": ai_ban_settings.get(f"ai_banned_user_{user.id}", False),
             "email_verified": user.email_verified_at is not None,
@@ -478,7 +480,7 @@ def list_users(
         "total": total, "offset": offset, "limit": limit,
         "users": [{
             "id": u.id, "email": u.email, "display_name": u.display_name,
-            "role": u.role, "is_active": u.is_active, "ai_banned": ai_ban_map.get(u.id, False),
+            "role": u.role, "is_owner": _is_owner(u), "is_active": u.is_active, "ai_banned": ai_ban_map.get(u.id, False),
             "email_verified": u.email_verified_at is not None,
             "created_at": u.created_at.isoformat(),
             "last_seen_at": u.last_seen_at.isoformat() if u.last_seen_at else None,
@@ -510,7 +512,7 @@ def update_user(
     if data.role is not None:
         if not _is_owner(admin):
             raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut modifier les droits.")
-        if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower():
+        if target.id == admin.id or _is_owner(target):
             raise HTTPException(status_code=400, detail="Le compte administrateur principal est protégé.")
         allowed = _allowed_admin_emails(db)
         if data.role == "admin":
@@ -526,8 +528,8 @@ def update_user(
         else:
             setting.value = serialized
         changes["role"] = data.role
-    if target.email.strip().lower() == (settings.admin_email or "").strip().lower() and data.is_active is False:
-        raise HTTPException(status_code=400, detail="Le compte administrateur officiel ne peut pas être désactivé depuis cette console.")
+    if _is_owner(target) and data.is_active is False:
+        raise HTTPException(status_code=400, detail="Le compte administrateur principal ne peut pas être désactivé depuis cette console.")
     if data.is_active is not None and target.is_active != data.is_active:
         target.is_active = data.is_active
         changes["is_active"] = data.is_active
@@ -902,7 +904,7 @@ def user_detail(request: Request, user_id: int, admin: User = Depends(require_ad
                        .order_by(DailyUsage.usage_date.desc()).limit(30)).all()
     return {
         "user": {"id": target.id, "email": target.email, "display_name": target.display_name,
-                 "role": target.role, "is_owner": target.email.strip().lower() == (settings.admin_email or "").strip().lower(),
+                 "role": target.role, "is_owner": _is_owner(target),
             "is_active": target.is_active,
                  "email_verified": target.email_verified_at is not None,
                  "created_at": target.created_at.isoformat(),
@@ -922,7 +924,7 @@ def ban_user(request: Request, user_id: int, data: BanUserPayload, admin: User =
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
-    if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+    if target.id == admin.id or _is_owner(target) or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     now = datetime.now(timezone.utc)
     if data.scope == "ai":
@@ -952,7 +954,7 @@ def unban_user(request: Request, user_id: int, scope: str = Query(default="site"
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
-    if target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+    if _is_owner(target) or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     if scope == "ai":
         setting = db.get(AppSetting, f"ai_banned_user_{target.id}")
@@ -975,7 +977,7 @@ def delete_user(request: Request, user_id: int, admin: User = Depends(require_ow
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
-    if target.id == admin.id or target.email.strip().lower() == (settings.admin_email or "").strip().lower() or target.role == "admin":
+    if target.id == admin.id or _is_owner(target) or target.role == "admin":
         raise HTTPException(status_code=400, detail="Ce compte administrateur est protégé.")
     if target.firebase_uid:
         try:
