@@ -86,6 +86,18 @@ def test_sync_requires_code_for_new_google_account_even_when_firebase_email_is_v
     app.dependency_overrides.clear()
 
 
+def test_public_translation_blocks_new_google_account_until_code_verified(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path)
+    mock_firebase(monkeypatch, verified=True)
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+    assert synced.json()["verification_required"] is True
+    response = client.post("/api/translate", headers=headers, json={"algorithm": "Algorithme Test\nDébut\nFin"})
+    assert response.status_code == 403
+    app.dependency_overrides.clear()
+
+
 def test_sync_allows_unverified_account_but_me_requires_verified_email(tmp_path, monkeypatch):
     client, _ = make_client(tmp_path)
     mock_firebase(monkeypatch, verified=False)
