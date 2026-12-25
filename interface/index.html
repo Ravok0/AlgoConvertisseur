@@ -1975,6 +1975,10 @@ function composer(host,msgs,full){
  ana.onclick=()=>{const c=($("al")&&$("al").value||"").trim();ta.value=c?"Analyse cet algorithme et dis-moi s’il y a des erreurs :\n\n"+c.slice(0,3000):"Donne-moi des conseils pour bien écrire un algorithme.";refresh();ta.focus()};
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mediaRecorder=null,audioChunks=[],permissionStream=null,audioContext=null,analyser=null,voiceFrame=0,restartTimer=0,shouldListen=false,micStarting=false,finalTranscript="",baseText="";
  const micIndicator=el("div","mic-indicator");micIndicator.setAttribute("role","status");micIndicator.setAttribute("aria-live","polite");const micWave=el("span","mic-wave");micWave.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)micWave.append(el("i"));micIndicator.append(micWave,el("span","","Écoute…"));
+ const micBlockedHelp=el("div","mic-blocked-help");micBlockedHelp.setAttribute("role","alert");micBlockedHelp.innerHTML='<div class="mic-blocked-help__heading"><span class="mic-blocked-help__symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V7a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg></span><strong>L’accès au microphone est bloqué</strong></div><p>Pour utiliser la dictée, sélectionnez l’icône des paramètres du site dans la barre d’adresse de votre navigateur et autorisez le microphone.</p><div class="mic-blocked-help__address" aria-hidden="true"><span class="mic-blocked-help__address-dot"></span><span>Adresse du site</span><span class="mic-blocked-help__settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6"/></svg></span></div><button type="button" class="mic-blocked-help__dismiss">Compris</button>';
+ const hideMicBlockedHelp=()=>micBlockedHelp.classList.remove("is-visible");
+ const showMicBlockedHelp=()=>micBlockedHelp.classList.add("is-visible");
+ micBlockedHelp.querySelector("button").addEventListener("click",hideMicBlockedHelp);
  const stopMicVisuals=()=>{if(voiceFrame)cancelAnimationFrame(voiceFrame);voiceFrame=0;if(audioContext){try{audioContext.close()}catch(error){}audioContext=null}analyser=null;micIndicator.classList.remove("active")};
  const stopRec=()=>{shouldListen=false;clearTimeout(restartTimer);mic.classList.remove("live","mic-requesting");mic.setAttribute("aria-pressed","false");stopMicVisuals();if(permissionStream){permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null}rec=null;mic.title="Dicter un message"};
  const micError=(error)=>{const name=error?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")return "L’accès au microphone est refusé. Autorise le microphone dans les paramètres du site, près de l’adresse du navigateur, puis réessaie.";if(name==="NotFoundError"||name==="DevicesNotFoundError")return "Aucun microphone n’a été trouvé. Branche ou active un microphone, puis réessaie.";if(name==="NotReadableError"||name==="TrackStartError")return "Le microphone est utilisé ou bloqué par une autre application. Ferme cette application, puis réessaie.";return "Impossible d’accéder au microphone. Vérifie les réglages de ton navigateur et de ton appareil, puis réessaie."};
@@ -2018,10 +2022,10 @@ function composer(host,msgs,full){
    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
    if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();animateMicLevel()}catch(error){stopMicVisuals();micIndicator.classList.add("active")}}
    rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const result=e.results[i];const alternatives=Array.from(result).filter(item=>item&&typeof item.transcript==="string");const transcript=(alternatives[0]?.transcript||"").trim();if(result.isFinal){if(transcript)finalTranscript+=(finalTranscript?" ":"")+transcript}else if(transcript)interim+=(interim?" ":"")+transcript}ta.value=baseText+finalTranscript+(interim?(finalTranscript?" ":"")+interim:"");refresh()};
-   rec.onerror=e=>{if(!shouldListen||e.error==="no-speech"||e.error==="aborted")return;const messages={"not-allowed":"Le navigateur refuse l’accès au microphone. Autorise-le dans les paramètres du site puis réessaie.","service-not-allowed":"Le service de reconnaissance vocale du navigateur est bloqué.","audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé.","network":"La reconnaissance vocale a perdu sa connexion. Vérifie Internet puis réessaie."};showToast(messages[e.error]||"La reconnaissance vocale a rencontré un problème. Réessaie.",true);shouldListen=false;try{rec?.stop()}catch(error){stopRec()}};
+   rec.onerror=e=>{if(!shouldListen||e.error==="no-speech"||e.error==="aborted")return;if(e.error==="not-allowed"||e.error==="service-not-allowed"){showMicBlockedHelp();shouldListen=false;try{rec?.stop()}catch(error){stopRec()}return}const messages={"audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé.","network":"La reconnaissance vocale a perdu sa connexion. Vérifie Internet puis réessaie."};showToast(messages[e.error]||"La reconnaissance vocale a rencontré un problème. Réessaie.",true);shouldListen=false;try{rec?.stop()}catch(error){stopRec()}};
    rec.onend=()=>{if(shouldListen){clearTimeout(restartTimer);restartTimer=setTimeout(startRecognition,300)}else stopRec()};
    mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");mic.title="Arrêter l’écoute";startRecognition();
-  }catch(error){stopRec();showToast(micError(error),true)}finally{micStarting=false;if(!shouldListen)mic.classList.remove("mic-requesting")}
+  }catch(error){stopRec();if(error?.name==="NotAllowedError"||error?.name==="PermissionDeniedError")showMicBlockedHelp();else showToast(micError(error),true)}finally{micStarting=false;if(!shouldListen)mic.classList.remove("mic-requesting")}
  };
  let sending=false,activeRequest=null;
  function setSendingState(value){sending=value;snd.classList.toggle("is-stopping",value);snd.setAttribute("aria-label",value?"Arrêter la réponse":"Envoyer");snd.title=value?"Arrêter la réponse":"Envoyer";snd.querySelector("use").setAttribute("href",value?"#i-stop":"#i-send")}
@@ -2085,7 +2089,7 @@ function composer(host,msgs,full){
  }
  snd.onclick=()=>sending?cancelReply():send();ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
  if(full){const sug=el("div","sug");[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;refresh();ta.focus()};sug.append(c)});host.append(sug)}
- row.append(plus,cam,ta,ana,mic,micIndicator,snd);pill.append(tray,row);host.append(pill,menu,fp,ff);refresh()}
+ row.append(plus,cam,ta,ana,micBlockedHelp,mic,micIndicator,snd);pill.append(tray,row);host.append(pill,menu,fp,ff);refresh()}
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
 $("aiMenu").onclick=()=>drawer(true);$("aiBack").onclick=()=>drawer(false);
@@ -2824,4 +2828,25 @@ if(homeAccountButton)homeAccountButton.onclick=event=>{event.preventDefault();ev
  .pill .cbtn.mic.mic-requesting,.pill .cbtn.mic.live,.mic-indicator.active{animation:none}
 }
 </style>
+
+<style id="mic-blocked-help-style">
+.prow{position:relative}
+.mic-blocked-help{display:none;position:absolute;right:48px;bottom:calc(100% + 12px);z-index:60;width:min(340px,calc(100vw - 32px));padding:15px;border:1px solid #d9dce4;border-radius:13px;background:#fff;color:#20232a;box-shadow:0 10px 32px rgba(15,23,42,.2);white-space:normal;text-align:left}
+.mic-blocked-help.is-visible{display:block;animation:micHelpIn .18s ease-out}
+.mic-blocked-help:after{content:"";position:absolute;right:19px;bottom:-7px;width:12px;height:12px;background:#fff;border-right:1px solid #d9dce4;border-bottom:1px solid #d9dce4;transform:rotate(45deg)}
+.mic-blocked-help__heading{display:flex;align-items:center;gap:9px;font-size:14px;line-height:1.35}
+.mic-blocked-help__symbol{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:#eef3ff;color:#2f6bff}
+.mic-blocked-help__symbol svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mic-blocked-help p{margin:10px 0 11px;color:#555d6b;font-size:12px;line-height:1.5}
+.mic-blocked-help__address{display:flex;align-items:center;gap:7px;height:31px;padding:0 8px;border:1px solid #e1e4ea;border-radius:7px;background:#f7f8fa;color:#6b7280;font-size:10px}
+.mic-blocked-help__address-dot{width:7px;height:7px;border-radius:50%;background:#22a06b}
+.mic-blocked-help__settings{display:grid;place-items:center;width:23px;height:23px;margin-left:auto;border:1px solid #2f6bff;border-radius:6px;background:#eaf0ff;color:#2f6bff}
+.mic-blocked-help__settings svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mic-blocked-help__dismiss{display:block;margin:11px 0 0 auto;padding:6px 13px;border:0;border-radius:7px;background:#2f6bff;color:#fff;font-size:12px;font-weight:650}
+.mic-blocked-help__dismiss:hover{background:#2458d6}
+@keyframes micHelpIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:860px){.mic-blocked-help{right:0;bottom:calc(100% + 10px);width:min(320px,calc(100vw - 24px))}.mic-blocked-help:after{right:55px}}
+@media(prefers-reduced-motion:reduce){.mic-blocked-help.is-visible{animation:none}}
+</style>
+
 </body></html>
