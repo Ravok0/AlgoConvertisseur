@@ -2482,10 +2482,14 @@ async function verifyCode(){
  finally{button.disabled=false;button.textContent="Vérifier mon adresse"}
 }
 async function openAuth(signup=false){
- if(auth.currentUser&&auth.currentUser.emailVerified){openAcct(document.activeElement);return}
+ let needsAppVerification=false;
+ if(auth.currentUser&&auth.currentUser.emailVerified){
+  try{const state=await authApi("sync");if(!state.verification_required){openAcct(document.activeElement);return}needsAppVerification=true}catch(error){}
+ }
  registerMode=!!signup;const consent=$("termsConsent");if(consent){consent.classList.toggle("active",registerMode);$("acceptTerms").checked=false}closeAcct();hideVerification();showLoginMessage("");
  if(typeof window.openL==="function")window.openL(signup);
  login.classList.remove("hidden");
+ if(needsAppVerification)showVerification("Saisis le code à 6 chiffres envoyé à ton adresse e-mail pour activer ton compte.");
 }
 const signOutTimers=new WeakMap();
 function requestSignOut(button){
@@ -2503,8 +2507,8 @@ async function signOutUser(button){
  }catch(error){showToast(friendly(error),true)}
  finally{if(button instanceof HTMLButtonElement&&button.isConnected){button.disabled=false;button.classList.remove("signout-busy");button.removeAttribute("title");button.setAttribute("aria-label","Se déconnecter")}}
 }
-["openLogin2","openLogin3"].forEach(id=>{if($(id))$(id).onclick=()=>auth.currentUser&&auth.currentUser.emailVerified?openAcct($(id)):openAuth(false)});
- if($("openLogin"))$("openLogin").onclick=()=>auth.currentUser&&auth.currentUser.emailVerified?openAcct($("openLogin")):openAuth(false);
+["openLogin2","openLogin3"].forEach(id=>{if($(id))$(id).onclick=()=>openAuth(false)});
+ if($("openLogin"))$("openLogin").onclick=()=>openAuth(false);
 if($("aLogin"))$("aLogin").onclick=()=>auth.currentUser?requestSignOut($("aLogin")):openAuth(false);
 if($("sLogin"))$("sLogin").onclick=()=>auth.currentUser?requestSignOut($("sLogin")):openAuth(false);
 if($("sSign"))$("sSign").onclick=()=>openAuth(true);
@@ -2570,15 +2574,16 @@ if($("closeLogin"))$("closeLogin").addEventListener("click",hideVerification);
 onAuthStateChanged(auth,async user=>{
  window.dispatchEvent(new CustomEvent("algo-auth-user-changed",{detail:{uid:user?.uid||null}}));
  profile=null;updateAccount(user);
- if(user&&user.emailVerified&&adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
-  if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin-secret-123");return}
  if(user){
   try{
    const accountState=await authApi("sync");
    if(accountState.verification_required){
     showVerification("Saisis le code à 6 chiffres envoyé à ton adresse e-mail pour activer ton compte.");
-   }else if(user.emailVerified){profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
-   else await refreshUsage();
+   }else if(user.emailVerified){
+    if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
+    if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
+    profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage();
+   }else await refreshUsage();
   }catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error);showToast("La session n’a pas encore été validée par le serveur. Réessaie ou reconnecte-toi.",true)}
  }else await refreshUsage();
 });
@@ -2588,6 +2593,8 @@ window.__algoAuth={
   if(!user){await openAuth(false);showLoginMessage("Connecte-toi pour utiliser l’assistant IA.");return false}
   await reload(user);
   if(!user.emailVerified){await openAuth(false);showVerification("Vérifie ton adresse e-mail avant d’utiliser l’assistant.");return false}
+  try{const state=await authApi("sync");if(state.verification_required){await openAuth(false);showVerification("Saisis le code à 6 chiffres envoyé par e-mail avant d’utiliser l’assistant.");return false}}
+  catch(error){showToast(friendly(error),true);return false}
   return true;
  },
  updateProfile:data=>authApi("profile",data,"PUT"),
@@ -2595,7 +2602,7 @@ window.__algoAuth={
  giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
-window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false)};
+window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser)finishLogin(auth.currentUser);else openAuth(false)};
 if(adminLoginReturn)openAuth(false);
 
 // Gestion centralisée des accès Compte : évite que les anciens handlers remplacent
