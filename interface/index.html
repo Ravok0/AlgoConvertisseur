@@ -1991,9 +1991,9 @@ function composer(host,msgs,full){
     const mimeOptions=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg"];
     const mimeType=mimeOptions.find(type=>MediaRecorder.isTypeSupported?.(type))||"";
     let recorder;try{recorder=mimeType?new MediaRecorder(permissionStream,{mimeType}):new MediaRecorder(permissionStream)}catch(error){stopRec();showToast("Impossible de démarrer l’enregistrement sur ce navigateur. Mets Safari à jour puis réessaie.",true);return}
-    audioChunks=[];baseText=ta.value.trim();baseText=baseText?baseText+" ":"";shouldListen=true;mediaRecorder=recorder;
+    audioChunks=[];baseText=ta.value.trim();baseText=baseText?baseText+" ":"";shouldListen=true;mediaRecorder=recorder;micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Écoute…";
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Écoute…";animateMicLevel()}catch(error){stopMicVisuals()}}
+    if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();animateMicLevel()}catch(error){stopMicVisuals();micIndicator.classList.add("active")}}
     recorder.ondataavailable=event=>{if(event.data&&event.data.size)audioChunks.push(event.data)};
     recorder.onerror=()=>{showToast("L’enregistrement audio a rencontré un problème. Réessaie.",true);shouldListen=false;try{if(recorder.state!=="inactive")recorder.stop()}catch(error){stopRec()}};
     recorder.onstop=async()=>{
@@ -2014,9 +2014,9 @@ function composer(host,msgs,full){
     };
     mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");mic.title="Arrêter l’enregistrement";recorder.start(250);return;
    }
-   baseText=ta.value.trim();baseText=baseText?baseText+" ":"";finalTranscript="";rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;shouldListen=true;
+   baseText=ta.value.trim();baseText=baseText?baseText+" ":"";finalTranscript="";rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;shouldListen=true;micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Écoute…";
    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-   if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();micIndicator.classList.add("active");animateMicLevel()}catch(error){stopMicVisuals()}}
+   if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();animateMicLevel()}catch(error){stopMicVisuals();micIndicator.classList.add("active")}}
    rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const result=e.results[i];const alternatives=Array.from(result).filter(item=>item&&typeof item.transcript==="string");const transcript=(alternatives[0]?.transcript||"").trim();if(result.isFinal){if(transcript)finalTranscript+=(finalTranscript?" ":"")+transcript}else if(transcript)interim+=(interim?" ":"")+transcript}ta.value=baseText+finalTranscript+(interim?(finalTranscript?" ":"")+interim:"");refresh()};
    rec.onerror=e=>{if(!shouldListen||e.error==="no-speech"||e.error==="aborted")return;const messages={"not-allowed":"Le navigateur refuse l’accès au microphone. Autorise-le dans les paramètres du site puis réessaie.","service-not-allowed":"Le service de reconnaissance vocale du navigateur est bloqué.","audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé.","network":"La reconnaissance vocale a perdu sa connexion. Vérifie Internet puis réessaie."};showToast(messages[e.error]||"La reconnaissance vocale a rencontré un problème. Réessaie.",true);shouldListen=false;try{rec?.stop()}catch(error){stopRec()}};
    rec.onend=()=>{if(shouldListen){clearTimeout(restartTimer);restartTimer=setTimeout(startRecognition,300)}else stopRec()};
