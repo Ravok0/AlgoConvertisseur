@@ -519,3 +519,77 @@ def test_malformed_action_marker_is_never_shown_to_user():
     )
     assert visible == "Réponse utile."
     assert proposal is None
+
+def test_voice_transcription_endpoint_accepts_safari_audio_without_using_chat_credits(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'voice-transcription.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="safari@example.com", role="user", is_active=True
+    )
+    received = {}
+
+    async def fake_transcribe(audio, mime_type):
+        received["audio"] = audio
+        received["mime_type"] = mime_type
+        return "Bonjour, peux-tu m'aider en algorithmique ?"
+
+    monkeypatch.setattr("v2_backend.chat.transcribe_audio", fake_transcribe)
+    try:
+        client = TestClient(app, client=("safari-voice-test", 50121))
+        response = client.post(
+            "/api/chat/voice/transcribe",
+            content=b"fake-mp4-audio",
+            headers={"Content-Type": "audio/mp4"},
+        )
+        assert response.status_code == 200
+        assert response.json()["transcript"] == "Bonjour, peux-tu m'aider en algorithmique ?"
+        assert received == {"audio": b"fake-mp4-audio", "mime_type": "audio/mp4"}
+        usage = client.get("/api/chat/usage")
+        assert usage.json()["credits_used_today"] == 0
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_voice_transcription_rejects_unsupported_audio_type(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'voice-transcription-type.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1, email="safari@example.com", role="user", is_active=True
+    )
+    try:
+        response = TestClient(app, client=("safari-voice-type-test", 50122)).post(
+            "/api/chat/voice/transcribe",
+            content=b"not-audio",
+            headers={"Content-Type": "text/plain"},
+        )
+        assert response.status_code == 415
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
