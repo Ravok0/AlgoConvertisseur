@@ -61,7 +61,8 @@ def test_firebase_creates_new_regular_user(tmp_path):
     })
     assert user.role == "user"
     assert user.firebase_uid == "firebase-sub-3"
-    assert user.email_verified_at is not None
+    assert user.email_verified_at is None
+    assert user.verification_required is True
     db.close()
 
 
