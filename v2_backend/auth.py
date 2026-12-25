@@ -94,7 +94,7 @@ def _sync_user(db: Session, claims: dict) -> User:
             user.firebase_uid = uid
         else:
             user = User(firebase_uid=uid, email=email, display_name=(claims.get("name") or None),
-                        role="user", is_active=True)
+                        role="user", is_active=True, verification_required=True)
             db.add(user)
 
     now = datetime.now(timezone.utc)
@@ -130,7 +130,7 @@ def _sync_user(db: Session, claims: dict) -> User:
     user.email = email
     if claims.get("name"):
         user.display_name = str(claims["name"])[:100]
-    if claims.get("email_verified") is True and user.email_verified_at is None:
+    if claims.get("email_verified") is True and not user.verification_required and user.email_verified_at is None:
         user.email_verified_at = datetime.now(timezone.utc)
     try:
         db.commit()
@@ -143,7 +143,10 @@ def _sync_user(db: Session, claims: dict) -> User:
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     claims = _claims_from_request(request, require_verified=True)
-    return _sync_user(db, claims)
+    user = _sync_user(db, claims)
+    if user.verification_required:
+        raise HTTPException(status_code=403, detail="Vérifie ton adresse e-mail avec le code à 6 chiffres avant de continuer.")
+    return user
 
 
 @router.post("/sync")
@@ -158,6 +161,7 @@ def sync_account(request: Request, db: Session = Depends(get_db)):
         "display_name": user.display_name,
         "role": user.role,
         "email_verified": claims.get("email_verified") is True,
+        "verification_required": user.verification_required,
     }
 
 
@@ -299,9 +303,9 @@ def _verification_email_html(code: str) -> str:
 
 
 def _send_verification_for_claims(claims: dict, db: Session):
-    if claims.get("email_verified") is True:
-        return {"message": "Ton adresse e-mail est déjà vérifiée."}
     user = _sync_user(db, claims)
+    if not user.verification_required:
+        return {"message": "Ton adresse e-mail est déjà vérifiée."}
     code = f"{secrets.randbelow(1_000_000):06d}"
     now = datetime.now(timezone.utc)
     # A newly issued code invalidates previous codes for the same purpose.
@@ -360,9 +364,9 @@ def verify_email_code(
     db: Session = Depends(get_db),
 ):
     claims = _claims_from_request(request, require_verified=False)
-    if claims.get("email_verified") is True:
-        return {"verified": True, "message": "Ton adresse e-mail est déjà vérifiée."}
     user = _sync_user(db, claims)
+    if not user.verification_required:
+        return {"verified": True, "message": "Ton adresse e-mail est déjà vérifiée."}
     now = datetime.now(timezone.utc)
     token = db.scalar(
         select(EmailToken)
@@ -381,17 +385,19 @@ def verify_email_code(
             token.consumed_at = now
             db.commit()
         raise HTTPException(status_code=400, detail="Code incorrect ou expiré. Demande un nouveau code.")
-    try:
-        firebase_auth.update_user(
-            str(claims["uid"]),
-            email_verified=True,
-            app=get_firebase_app(),
-        )
-    except Exception as exc:
-        logger.exception("Firebase verification update failed (exception=%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="La vérification n'a pas pu être finalisée. Réessaie.")
+    if claims.get("email_verified") is not True:
+        try:
+            firebase_auth.update_user(
+                str(claims["uid"]),
+                email_verified=True,
+                app=get_firebase_app(),
+            )
+        except Exception as exc:
+            logger.exception("Firebase verification update failed (exception=%s)", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="La vérification n'a pas pu être finalisée. Réessaie.")
     token.consumed_at = now
     user.email_verified_at = now
+    user.verification_required = False
     db.commit()
     return {"verified": True, "message": "Adresse e-mail vérifiée. Ton compte est activé."}
 
