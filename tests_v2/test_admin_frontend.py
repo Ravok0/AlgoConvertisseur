@@ -73,7 +73,7 @@ def test_registration_collects_and_persists_display_name():
     assert 'updateProfile as updateFirebaseProfile' in site
     assert 'await updateFirebaseProfile(credential.user,{displayName})' in site
     assert 'authApi("profile",{display_name:displayName},"PUT")' in site
-    assert 'if(claims.get("name"))' in (root / "v2_backend/auth.py").read_text(encoding="utf-8")
+    assert 'if claims.get("name"):' in (root / "v2_backend/auth.py").read_text(encoding="utf-8")
 
 
 def test_admin_and_homepage_use_the_same_firebase_project_config():
