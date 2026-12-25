@@ -40,7 +40,11 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'if(adminLoginReturn)openAuth(false);' in site
     assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}' in site
     assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}' in site
-    assert 'user&&user.emailVerified&&adminShortcutActive' in site
+    assert 'accountState=await authApi("sync")' in site
+    verification_gate = 'if(accountState.verification_required||!user.emailVerified)'
+    admin_shortcut = 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}'
+    assert verification_gate in site
+    assert site.index(verification_gate) < site.index(admin_shortcut)
     assert 'if(step===1 && event.key==="2")' in site
     assert 'event.key.toLowerCase()==="m"' in site
     assert 'window.__algoAdminShortcut=()=>{adminShortcutActive=true;' in site
