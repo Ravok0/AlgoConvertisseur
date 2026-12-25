@@ -1576,6 +1576,39 @@ body:has(#login:not(.hidden)) #side #openLogin{display:none!important}
 #v-about .about-hero h1 span{display:inline!important}
 </style>
 
+
+<style id="mobile-login-success-toast-fix">
+/* Le message de connexion se place entre les bords de l’écran et la navigation mobile. */
+@media(max-width:860px){
+  #appToast{
+    left:12px!important;
+    right:12px!important;
+    bottom:calc(86px + env(safe-area-inset-bottom))!important;
+    width:auto!important;
+    max-width:none!important;
+    box-sizing:border-box!important;
+    padding:12px 14px!important;
+    gap:9px!important;
+    align-items:flex-start!important;
+    transform:translateY(16px)!important;
+    max-height:calc(100dvh - 120px)!important;
+    overflow-y:auto!important;
+  }
+  #appToast.show{transform:translateY(0)!important}
+  #appToastText{
+    display:block!important;
+    flex:1 1 0%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important;
+    line-height:1.4!important;
+  }
+  #appToast .i{flex:0 0 19px!important}
+}
+</style>
+
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
