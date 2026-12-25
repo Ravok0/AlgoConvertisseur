@@ -1861,7 +1861,7 @@ function composer(host,msgs,full){
   const access=await window.__algoAuth.ensureChatAccess();
   if(!access)return;
   // Répondre directement aux salutations simples : ne pas analyser l'algorithme présent dans l'éditeur.
-  const greeting=/^(?:salut|bonjour|bonsoir|coucou|hello|hi|hey|yo|good morning|good afternoon|good evening)(?:[!,.?\\s]+(?:ça va|comment vas-tu|comment allez-vous|how are you|how's it going))?[!,.?\\s]*$/i;
+  const greeting=/^(?:salut|bonjour|bonsoir|coucou|hello|hi|hey|yo|good morning|good afternoon|good evening)(?:[!,.?\s]+(?:ça va|comment vas-tu|comment allez-vous|how are you|how's it going))?[!,.?\s]*$/i;
   if(greeting.test(v)&&files.length===0){
    const lower=v.toLocaleLowerCase();
    const english=/^(hello|hi|hey|yo|good morning|good afternoon|good evening)/i.test(lower);
@@ -1872,7 +1872,7 @@ function composer(host,msgs,full){
     : "Salut ! 😊 Comment puis-je t’aider aujourd’hui ?";
    ta.value="";recU(v);recA(answer);repaintChats();refresh();ta.focus();return;
   }
-  if(/^\\/givecredit\\s*$/i.test(v)&&files.length===0){
+  if(/^\/givecredit\s*$/i.test(v)&&files.length===0){
    ta.value="";recU(v);repaintChats();const waiting=msg(msgs,"Je prépare ma réponse…","a");snd.disabled=true;sending=true;
    try{const result=await window.__algoAuth.giveTestCredits();const answer=result.message||"Tes crédits de test sont disponibles.";recA(answer);repaintChats();window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit)}
    catch(error){const answer=error?.message||"Impossible d’ajouter les crédits de test.";recA(answer);repaintChats()}
