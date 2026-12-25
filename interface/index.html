@@ -2543,8 +2543,7 @@ if(googleButton)googleButton.onclick=async()=>{
   const remember=login.querySelector('.row input[type="checkbox"]')?.checked!==false;
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
-  if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
-   await finishLogin(credential.user);
+  await finishLogin(credential.user);
   // La synchronisation serveur est centralisée dans onAuthStateChanged.
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
  finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");if(googleLabelNode)googleLabelNode.textContent=originalGoogleLabel}
