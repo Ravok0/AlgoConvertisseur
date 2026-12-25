@@ -1368,6 +1368,18 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+@media(max-width:860px){
+  #side.open #sub.open{
+    display:flex!important;position:fixed!important;left:50%!important;
+    bottom:calc(76px + env(safe-area-inset-bottom))!important;z-index:75!important;
+    width:min(260px,calc(100vw - 28px))!important;margin:0!important;padding:9px!important;
+    border:1px solid var(--line)!important;border-radius:16px!important;
+    background:var(--panel)!important;box-shadow:0 12px 34px rgba(20,30,50,.2)!important;
+    transform:translateX(-50%)!important;
+  }
+  #side.open #sub.open .subi{min-height:42px!important}
+}
 </style>
 
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
