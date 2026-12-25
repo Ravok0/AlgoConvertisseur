@@ -898,6 +898,490 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 #site-announcement[hidden]{display:none!important}
 @media(max-width:700px){#site-announcement{margin:12px 12px 0;padding:13px 15px}}
 </style>
+
+<style id="about-account-layout-fix">
+/* Corrige le style générique des balises <em> qui transformait les mots accentués en petites pastilles. */
+#v-about .about-section h2 em,
+#v-about .about-quote p em{
+  display:inline;
+  font:inherit;
+  font-size:inherit;
+  line-height:inherit;
+  letter-spacing:inherit;
+  color:var(--blue);
+  background:transparent;
+  border:0;
+  border-radius:0;
+  padding:0;
+  vertical-align:baseline;
+}
+/* Quand le menu latéral est ouvert, donner assez d'espace au contenu et au nom complet. */
+#side.open{width:290px}
+#side.open .brand span{
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-overflow:clip;
+  line-height:1.25;
+}
+@media(max-width:1180px) and (min-width:861px){
+  #v-about .about-hero{
+    grid-template-columns:minmax(0,1fr);
+    gap:18px;
+    padding:clamp(28px,4vw,48px);
+  }
+  #v-about .about-intro-copy{max-width:900px}
+  #v-about .about-hero h1{
+    font-size:clamp(50px,7vw,82px);
+    overflow-wrap:normal;
+    word-break:normal;
+  }
+  #v-about .about-visual{min-height:250px}
+  #v-about .about-section{
+    grid-template-columns:minmax(0,1fr);
+    gap:18px;
+  }
+  #v-about .about-project-card{grid-template-columns:minmax(0,1fr)}
+  #v-about .about-project-preview{min-height:200px}
+}
+@media(max-width:860px){
+  #side.open{width:auto}
+}
+</style>
+
+
+<style id="mobile-brand-settings-polish">
+/* Sur mobile, le logo reste visible en haut et ouvre toujours la page À propos. */
+@media(max-width:860px){
+  #side .brand{
+    position:fixed!important;
+    top:10px!important;
+    left:10px!important;
+    z-index:45!important;
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    gap:8px!important;
+    width:auto!important;
+    max-width:calc(100vw - 20px);
+    min-height:48px!important;
+    margin:0!important;
+    padding:5px 10px 5px 6px!important;
+    border:1px solid var(--line)!important;
+    border-radius:16px!important;
+    background:var(--panel)!important;
+    box-shadow:0 8px 26px rgba(20,30,50,.13)!important;
+  }
+  #side .brand>svg{
+    display:block!important;
+    width:38px!important;
+    height:38px!important;
+    flex:0 0 38px!important;
+  }
+  #side .brand span{
+    display:block!important;
+    max-width:108px;
+    min-width:0!important;
+    overflow:visible!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere;
+    text-overflow:clip!important;
+    font-size:9px!important;
+    letter-spacing:.12em!important;
+    line-height:1.2!important;
+  }
+  #side .brand .coll{display:none!important}
+  #side{scroll-padding-left:0}
+  #side .nscroll{padding-left:0!important}
+  /* Paramètres : navigation horizontale lisible, contenu en une seule colonne. */
+  #setWrap{overflow:auto!important}
+  #setWrap #setPanel{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(0,1fr)!important;
+    width:100%!important;
+    max-width:100vw!important;
+    height:100%!important;
+    max-height:100dvh!important;
+    overflow:hidden!important;
+  }
+  #setPanel .snav{min-width:0!important;padding:10px 12px!important;gap:8px!important}
+  #setPanel .sback{max-width:100%;white-space:normal!important}
+  #setPanel .sscroll{
+    display:flex!important;
+    flex:0 0 auto!important;
+    width:100%!important;
+    max-width:100%!important;
+    flex-direction:row!important;
+    flex-wrap:nowrap!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    gap:7px!important;
+    padding:5px 1px 9px!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  #setPanel .snb{
+    flex:0 0 auto!important;
+    min-height:40px!important;
+    padding:0 12px!important;
+    white-space:nowrap!important;
+  }
+  #setPanel .spane{
+    min-width:0!important;
+    width:100%!important;
+    max-width:100%!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    padding:20px clamp(14px,4vw,22px) calc(28px + env(safe-area-inset-bottom))!important;
+  }
+  #setPanel .spage{min-width:0!important;width:100%!important;max-width:100%!important}
+  #setPanel .sr{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:10px!important;
+    padding:15px 0!important;
+  }
+  #setPanel .sl{flex:1 1 auto!important;min-width:0!important;width:100%!important}
+  #setPanel .sc{
+    display:flex!important;
+    flex:1 1 auto!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  #setPanel .sc>*{max-width:100%;min-width:0}
+  #setPanel .sel,#setPanel .sc select{width:100%!important;min-height:42px!important}
+  #setPanel .sbtn{min-height:42px!important}
+  #setPanel .tcards{display:flex;flex-wrap:wrap!important;gap:8px!important}
+  #setPanel .tcard{flex:0 1 84px}
+  #setPanel .swcs{flex-wrap:wrap}
+  #setPanel .profile-editor{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+  #setPanel .profile-editor input{flex:1 1 100%;width:100%;min-width:0}
+  #setPanel .name-cell{overflow-wrap:anywhere}
+}
+@media(max-width:480px){
+  #side .brand{top:8px!important;left:8px!important}
+  #setPanel .spane{padding:16px 14px calc(24px + env(safe-area-inset-bottom))!important}
+  #setPanel .spage h2{font-size:22px}
+  #setPanel .ssub{font-size:14px;line-height:1.55}
+  #setPanel .sbtn{padding:0 12px;font-size:13px}
+  #setPanel .tcards{gap:5px!important}
+  #setPanel .tp{width:76px}
+}
+</style>
+
+
+<style id="mobile-first-experience-v2">
+/* Mobile-first : navigation fixe, zones tactiles confortables et pages qui défilent naturellement. */
+@media(max-width:860px){
+  html,body{width:100%;min-width:0;min-height:100%;overflow-x:hidden}
+  body{display:block!important;padding:0!important}
+  #side{
+    position:fixed!important;
+    inset:auto 0 0 0!important;
+    z-index:60!important;
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:stretch!important;
+    justify-content:stretch!important;
+    gap:0!important;
+    width:100%!important;
+    height:calc(66px + env(safe-area-inset-bottom))!important;
+    min-height:66px!important;
+    max-height:calc(76px + env(safe-area-inset-bottom))!important;
+    margin:0!important;
+    padding:5px 4px calc(5px + env(safe-area-inset-bottom))!important;
+    overflow:visible!important;
+    border:0!important;
+    border-top:1px solid var(--line)!important;
+    border-radius:18px 18px 0 0!important;
+    background:var(--panel)!important;
+    box-shadow:0 -8px 28px rgba(20,30,50,.12)!important;
+    scroll-snap-type:none!important;
+  }
+  #side .brand{
+    position:fixed!important;
+    inset:calc(8px + env(safe-area-inset-top)) auto auto 10px!important;
+    z-index:65!important;
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:7px!important;
+    width:auto!important;
+    max-width:calc(100vw - 128px)!important;
+    min-height:44px!important;
+    margin:0!important;
+    padding:3px 9px 3px 4px!important;
+    border:1px solid var(--line)!important;
+    border-radius:15px!important;
+    background:var(--panel)!important;
+    box-shadow:0 4px 16px rgba(20,30,50,.10)!important;
+  }
+  #side .brand>svg{
+    display:block!important;
+    width:36px!important;
+    height:36px!important;
+    flex:0 0 36px!important;
+    border-radius:9px;
+  }
+  #side .brand span{
+    display:block!important;
+    max-width:90px!important;
+    min-width:0!important;
+    overflow:visible!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    text-overflow:clip!important;
+    font:700 9px/1.15 system-ui,Arial,sans-serif!important;
+    letter-spacing:.1em!important;
+  }
+  #side .brand .coll{display:none!important}
+  #side .nscroll{
+    display:flex!important;
+    flex:1 1 auto!important;
+    flex-direction:row!important;
+    align-items:stretch!important;
+    justify-content:space-around!important;
+    gap:2px!important;
+    width:100%!important;
+    min-width:0!important;
+    height:100%!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+  }
+  #side .sec,#side #sub{display:none!important}
+  #side .nscroll>.nav{
+    display:flex!important;
+    flex:1 1 0!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:3px!important;
+    width:auto!important;
+    min-width:0!important;
+    min-height:54px!important;
+    height:54px!important;
+    margin:0!important;
+    padding:4px 1px!important;
+    border:0!important;
+    border-radius:13px!important;
+    background:transparent!important;
+    color:var(--muted)!important;
+    white-space:normal!important;
+    scroll-snap-align:none!important;
+    font-size:9px!important;
+    font-weight:600!important;
+    line-height:1.1!important;
+    text-align:center!important;
+    overflow:hidden!important;
+  }
+  #side .nscroll>.nav.on{
+    background:var(--tint)!important;
+    color:var(--blue)!important;
+  }
+  #side .nscroll>.nav .i{
+    display:block!important;
+    width:21px!important;
+    height:21px!important;
+    flex:0 0 21px!important;
+    margin:0!important;
+  }
+  #side .nscroll>.nav span{
+    display:block!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    font-size:9px!important;
+  }
+  #side .nscroll>.nav .chv{display:none!important}
+  #side #openSettings,#side #openLogin{
+    position:fixed!important;
+    top:calc(10px + env(safe-area-inset-top))!important;
+    z-index:66!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:42px!important;
+    min-width:42px!important;
+    height:42px!important;
+    min-height:42px!important;
+    padding:0!important;
+    border:1px solid var(--line)!important;
+    border-radius:14px!important;
+    background:var(--panel)!important;
+    color:var(--ink)!important;
+    box-shadow:0 4px 16px rgba(20,30,50,.10)!important;
+  }
+  #side #openSettings{right:58px!important}
+  #side #openLogin{right:10px!important}
+  #side #openSettings span,#side #openLogin span{display:none!important}
+  #side #openSettings .i,#side #openLogin .i{width:20px!important;height:20px!important}
+  main{
+    display:flex!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:100dvh!important;
+    height:auto!important;
+    margin:0!important;
+    padding:calc(66px + env(safe-area-inset-top)) 12px calc(82px + env(safe-area-inset-bottom))!important;
+    overflow:visible!important;
+  }
+  .top{display:none!important}
+  .view{width:100%!important;min-width:0!important;max-width:100%!important}
+  .view.on{min-height:calc(100dvh - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .bar{align-items:center;gap:8px;margin-bottom:12px}
+  .bar h2{font-size:clamp(21px,6vw,27px);min-width:0}
+  .btn{min-height:44px;padding:0 13px;font-size:14px}
+  button,a,input,select,textarea{touch-action:manipulation}
+  button,.btn,.nav,.snb,.sbtn{ -webkit-tap-highlight-color:transparent }
+  .hero{
+    min-height:0!important;
+    height:auto!important;
+    flex:0 0 auto!important;
+    align-items:flex-start!important;
+    padding:clamp(22px,6vw,32px)!important;
+    border-radius:24px!important;
+  }
+  .hero .txt{width:100%!important;max-width:none!important;flex:1 1 auto!important}
+  .hero h1{font-size:clamp(34px,9vw,48px)!important;line-height:1.08!important;overflow-wrap:normal}
+  .hero p{font-size:16px!important;line-height:1.65!important;margin-bottom:20px!important}
+  .hero .cta{display:grid!important;grid-template-columns:1fr!important;gap:9px!important}
+  .hero .cta .btn{width:100%;justify-content:center}
+  .orbit{display:none!important}
+  /* Traducteur : les deux éditeurs sont empilés, confortables à saisir au clavier. */
+  #v-trad.on{overflow:visible!important}
+  #v-trad .bar{display:flex!important;flex-wrap:wrap!important}
+  #v-trad .bar h2{flex:1 1 100%!important}
+  #v-trad .bar .btn{flex:1 1 auto!important;justify-content:center!important}
+  #v-trad .grid{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(250px,42dvh) minmax(250px,42dvh)!important;
+    flex:0 0 auto!important;
+    min-height:0!important;
+    gap:12px!important;
+  }
+  #v-trad .pane{width:100%!important;min-width:0!important;min-height:250px!important;border-radius:17px!important}
+  #v-trad .ph{min-height:48px!important;padding:6px 8px 6px 13px!important;font-size:14px!important}
+  #v-trad .ph .btn{min-height:36px!important;padding:0 10px!important;font-size:12px!important}
+  #v-trad .edit{min-height:0!important;flex:1 1 auto!important}
+  #v-trad .gut{width:36px!important;padding:12px 7px 12px 0!important;font-size:13px!important}
+  #v-trad .hlp,#v-trad .ta{padding:12px!important;font-size:13px!important;line-height:1.65!important}
+  #v-trad .status{align-items:flex-start;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  #v-trad .action-proposal .action-confirm{width:100%!important;align-self:stretch!important}
+  /* Cartes et listes : une colonne, pas de débordement horizontal. */
+  .cards{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  #v-ex .bar{align-items:stretch!important}
+  #v-ex .bar #exOpen{flex:1 1 100%!important;width:100%!important}
+  #v-ex .chips{flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%;padding:3px 1px 8px;scrollbar-width:none}
+  #v-ex .chips::-webkit-scrollbar{display:none}
+  #v-ex .chip{flex:0 0 auto!important;min-height:38px!important}
+  #v-ex .card,#v-learn .card,#v-help .card{padding:15px!important;border-radius:17px!important}
+  #v-ex .card pre.cc,.card pre{max-width:100%!important;font-size:12px!important}
+  #v-learn .course{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+  #v-learn .cmain,#v-learn .cside{min-width:0!important;padding:18px!important}
+  #v-learn .clink{width:100%;justify-content:center}
+  #v-help details{padding:13px!important}
+  /* Page À propos : titres fluides, paragraphes lisibles et visuels sans rognage. */
+  #v-about{padding:0!important}
+  #v-about .about-shell{gap:34px!important;width:100%!important;max-width:100%!important}
+  #v-about .about-topline{align-items:flex-start!important;flex-direction:column!important;gap:5px!important;padding:4px 0 14px!important;font-size:10px!important}
+  #v-about .about-hero{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:24px!important;min-height:0!important;padding:22px 17px!important;border-radius:22px!important}
+  #v-about .about-intro-copy{width:100%!important;max-width:none!important;min-width:0!important}
+  #v-about .about-eyebrow{font-size:11px!important;line-height:1.5!important;letter-spacing:.09em!important}
+  #v-about .about-hero h1{font-size:clamp(40px,11vw,58px)!important;line-height:1.02!important;letter-spacing:-.055em!important;overflow-wrap:anywhere!important}
+  #v-about .about-role{font-size:17px!important;line-height:1.6!important}
+  #v-about .about-intro-note{font-size:15px!important;line-height:1.7!important}
+  #v-about .about-hero-actions{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important}
+  #v-about .about-hero-actions .btn{width:100%!important;justify-content:center!important;white-space:normal!important;text-align:center}
+  #v-about .about-text-link{align-self:center}
+  #v-about .about-visual{width:100%!important;min-width:0!important;min-height:0!important;padding:0!important}
+  #v-about .about-code-window{width:100%!important;max-width:100%!important}
+  #v-about .about-code-body{grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+  #v-about .about-code-col{min-width:0!important}
+  #v-about .about-code-col code{white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+  #v-about .about-code-caption{width:100%!important;max-width:100%!important;white-space:normal!important}
+  #v-about .about-meta{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  #v-about .about-meta-item{min-width:0!important;padding:13px!important}
+  #v-about .about-section{grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+  #v-about .about-section h2{font-size:clamp(30px,8vw,42px)!important;line-height:1.08!important}
+  #v-about .about-project-card{grid-template-columns:minmax(0,1fr)!important}
+  #v-about .about-project-preview{min-height:180px!important}
+  #v-about .about-footer{align-items:flex-start!important;flex-direction:column!important;gap:6px!important}
+  /* Assistant : hauteur plein écran, saisie au-dessus de la barre de navigation. */
+  #v-ai.on{height:calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;min-height:460px!important;overflow:hidden!important}
+  #v-ai .aiwrap{display:flex!important;flex-direction:column!important;width:100%!important;height:100%!important;min-height:0!important;gap:0!important}
+  #v-ai .ai{width:100%!important;min-width:0!important;min-height:0!important;flex:1 1 auto!important;padding:8px 5px 8px!important;border-radius:18px!important;overflow:hidden!important}
+  #v-ai .ahead{width:100%!important;min-height:48px!important;height:48px!important}
+  #v-ai .ai h2{font-size:25px!important}
+  #v-ai .ai #msgs{width:100%!important;min-width:0!important;padding:8px 3px 14px!important}
+  #v-ai .ai .m{max-width:100%!important;font-size:15px!important;overflow-wrap:anywhere}
+  #v-ai .ai .m.u{max-width:90%!important}
+  #v-ai #aiComposer{width:100%!important;max-width:100%!important;margin-top:auto!important}
+  #v-ai .disc{font-size:11px!important}
+  #v-ai .aside{position:fixed!important;inset:0 auto 0 0!important;z-index:90!important;width:min(310px,86vw)!important;max-width:86vw!important;height:100dvh!important;border-radius:0 20px 20px 0!important;box-shadow:20px 0 60px rgba(0,0,0,.25)!important}
+  #v-ai #aiBack{position:fixed!important;inset:0!important;z-index:85!important;background:rgba(10,15,25,.45)!important}
+  .fab{right:14px!important;bottom:calc(78px + env(safe-area-inset-bottom))!important;width:52px!important;height:52px!important}
+  #aiMini{right:8px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;width:calc(100vw - 16px)!important;max-width:none!important;height:min(68dvh,560px)!important;border-radius:20px!important}
+  /* Fenêtres de connexion et formulaires : clavier mobile et encoche pris en compte. */
+  #login{padding:12px!important;overflow-y:auto!important;align-items:center!important}
+  #login .glass{width:100%!important;max-width:420px!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;overflow-y:auto!important;padding:26px 18px 22px!important;border-radius:22px!important}
+  #exModal{align-items:flex-end!important;padding:8px!important}
+  #exModal .xcard{width:100%!important;max-width:none!important;max-height:88dvh!important;border-radius:22px 22px 12px 12px!important;padding:17px!important}
+  #exModal .xf{display:grid!important;grid-template-columns:1fr 1fr!important}
+  #exModal .xf .btn{justify-content:center!important}
+  /* Paramètres : navigation horizontale, panneau scrollable et commandes pleine largeur. */
+  #setWrap{position:fixed!important;inset:0!important;z-index:100!important;width:100%!important;height:100dvh!important;max-height:100dvh!important;overflow:hidden!important;padding:0!important}
+  #setWrap #setPanel{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;width:100%!important;height:100%!important;max-width:100vw!important;max-height:100dvh!important;border-radius:0!important;overflow:hidden!important}
+  #setPanel .snav{min-width:0!important;padding:calc(9px + env(safe-area-inset-top)) 12px 4px!important;gap:7px!important}
+  #setPanel .sback{min-height:42px!important}
+  #setPanel .ssearch{display:flex!important;width:100%!important}
+  #setPanel .sscroll{display:flex!important;flex:0 0 auto!important;flex-direction:row!important;flex-wrap:nowrap!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;gap:7px!important;padding:4px 0 9px!important;scrollbar-width:none!important}
+  #setPanel .sscroll::-webkit-scrollbar{display:none}
+  #setPanel .snb{flex:0 0 auto!important;min-height:40px!important;padding:0 12px!important;white-space:nowrap!important}
+  #setPanel .spane{width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:auto!important;padding:18px 15px calc(30px + env(safe-area-inset-bottom))!important}
+  #setPanel .spage{width:100%!important;min-width:0!important;max-width:100%!important}
+  #setPanel .sr{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:15px 0!important}
+  #setPanel .sl,#setPanel .sc{width:100%!important;min-width:0!important;max-width:100%!important}
+  #setPanel .sc{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important}
+  #setPanel .sc>*{max-width:100%!important;min-width:0!important}
+  #setPanel .sc input:not([type=checkbox]),#setPanel .sc select,#setPanel .sc textarea{width:100%!important;min-height:44px!important}
+  #setPanel .sbtn{min-height:44px!important;justify-content:center!important}
+  #setPanel .tcards{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+  /* Éviter les animations de survol sur les appareils tactiles. */
+  .card:hover,.btn:hover,.chip:hover,.snb:hover{transform:none!important}
+}
+@media(max-width:420px){
+  #side .nscroll>.nav{font-size:8px!important}
+  #side .nscroll>.nav span{font-size:8px!important}
+  #side .nscroll>.nav .i{width:19px!important;height:19px!important}
+  main{padding-left:9px!important;padding-right:9px!important}
+  #v-about .about-meta{grid-template-columns:minmax(0,1fr)!important}
+  #v-trad .grid{grid-template-rows:minmax(230px,40dvh) minmax(230px,40dvh)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+@media(max-width:860px){
+  #side.open #sub.open{
+    display:flex!important;position:fixed!important;left:50%!important;
+    bottom:calc(76px + env(safe-area-inset-bottom))!important;z-index:75!important;
+    width:min(260px,calc(100vw - 28px))!important;margin:0!important;padding:9px!important;
+    border:1px solid var(--line)!important;border-radius:16px!important;
+    background:var(--panel)!important;box-shadow:0 12px 34px rgba(20,30,50,.2)!important;
+    transform:translateX(-50%)!important;
+  }
+  #side.open #sub.open .subi{min-height:42px!important}
+}
+</style>
+
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -1623,7 +2107,7 @@ function updateAccount(user){
  const sLogin=$("sLogin");if(sLogin)sLogin.textContent=logged?"Se déconnecter":"Se connecter";
  const sSign=$("sSign");if(sSign)sSign.classList.toggle("hidden",logged);
  const note=document.querySelector("#sp-account .snote");
- if(note)note.textContent=logged?"Ton compte est connecté. Tes 10 crédits IA sont gérés côté serveur.":"Connecte-toi pour retrouver ton compte et utiliser l’assistant IA.";
+ if(note)note.textContent=logged?"Gère ici les informations de ton compte et tes préférences.":"Connecte-toi pour retrouver ton compte et utiliser l’assistant IA.";
 }
 function openProfileNameEditor(){
  if(!auth.currentUser||!profile)return;
