@@ -2279,7 +2279,7 @@ function openAdminConsole(){
  overlay.classList.add("open");overlay.setAttribute("aria-hidden","false");
 }
 const login=$("login"),lform=$("lform"),lmsg=$("lmsg");
-let profile=null,busy=false,usage=null;
+let profile=null,busy=false,usage=null,verificationRequired=false;
 
 async function request(url,body,method="POST",authenticated=true,signal){
  const headers={};
@@ -2455,7 +2455,8 @@ async function finishLogin(user){
  try{await reload(user)}catch(error){showLoginMessage("Impossible de vérifier ta session pour l’instant. Réessaie. "+friendly(error));return false}
  let accountState;
  try{accountState=await authApi("sync")}catch(error){showLoginMessage("Impossible de vérifier ton compte auprès du serveur. "+friendly(error));return false}
- if(accountState.verification_required){
+ verificationRequired=!!accountState.verification_required;
+ if(verificationRequired){
   try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
   catch(error){showVerification("Ton compte a été créé, mais le code n’a pas pu être envoyé. "+friendly(error))}
   return false;
@@ -2477,6 +2478,7 @@ async function verifyCode(){
  button.disabled=true;button.textContent="Vérification…";
  try{
   const result=await authApi("verify-email-code",{code});
+  verificationRequired=false;
   if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
    if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
   enterAccountAfterLogin(user,"Adresse vérifiée. Ton compte est connecté.");
@@ -2487,7 +2489,7 @@ async function verifyCode(){
  finally{button.disabled=false;button.textContent="Vérifier mon adresse"}
 }
 async function openAuth(signup=false){
- if(auth.currentUser&&auth.currentUser.emailVerified){openAcct(document.activeElement);return}
+ if(auth.currentUser&&auth.currentUser.emailVerified&&!verificationRequired){openAcct(document.activeElement);return}
  registerMode=!!signup;const consent=$("termsConsent");if(consent){consent.classList.toggle("active",registerMode);$("acceptTerms").checked=false}closeAcct();hideVerification();showLoginMessage("");
  if(typeof window.openL==="function")window.openL(signup);
  login.classList.remove("hidden");
@@ -2575,10 +2577,11 @@ onAuthStateChanged(auth,async user=>{
  window.dispatchEvent(new CustomEvent("algo-auth-user-changed",{detail:{uid:user?.uid||null}}));
  profile=null;updateAccount(user);
  if(busy)return; // Les flux d’inscription/connexion gèrent eux-mêmes leur étape de vérification.
- if(!user){await refreshUsage();return}
+ if(!user){verificationRequired=false;await refreshUsage();return}
  try{
   const accountState=await authApi("sync");
-  if(accountState.verification_required || !user.emailVerified){
+  verificationRequired=!!accountState.verification_required;
+  if(verificationRequired || !user.emailVerified){
    login.classList.remove("hidden");
    try{const result=await sendCode(user);showVerification(result.message||"Saisis le code reçu par e-mail.")}
    catch(error){showVerification("Le code n’a pas pu être envoyé. "+friendly(error))}
@@ -2596,7 +2599,8 @@ window.__algoAuth={
   await reload(user);
   let accountState;
   try{accountState=await authApi("sync")}catch(error){showToast(friendly(error),true);return false}
-  if(accountState.verification_required || !user.emailVerified){
+  verificationRequired=!!accountState.verification_required;
+  if(verificationRequired || !user.emailVerified){
    login.classList.remove("hidden");
    try{const result=await sendCode(user);showVerification(result.message||"Vérifie ton adresse e-mail avant d’utiliser l’assistant.")}
    catch(error){showVerification("Le code n’a pas pu être envoyé. "+friendly(error))}
@@ -2609,14 +2613,14 @@ window.__algoAuth={
  giveTestCredits:()=>request("/api/chat/commands/givecredit",{},"POST",true),
  updateCredits
 };
-window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false)};
+window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified&&!verificationRequired){adminShortcutActive=false;openAdminConsole()}else openAuth(false)};
 if(adminLoginReturn)openAuth(false);
 
 // Gestion centralisée des accès Compte : évite que les anciens handlers remplacent
 // le comportement après une connexion Firebase (email ou Google).
 function toggleAccountMenu(button){
  if(!button)return;
- if(!auth.currentUser||!auth.currentUser.emailVerified){closeAcct();openAuth(false);return}
+ if(!auth.currentUser||!auth.currentUser.emailVerified||verificationRequired){closeAcct();openAuth(false);return}
  if(am.classList.contains("hidden"))openAcct(button);else closeAcct();
 }
 ["openLogin","openLogin2","openLogin3","aAcct"].forEach(id=>{
@@ -2626,7 +2630,7 @@ function toggleAccountMenu(button){
 // Le raccourci Compte de la page d’accueil ouvre directement les paramètres du compte.
 // Le raccourci du bas de l’assistant et les autres accès restent inchangés.
 const homeAccountButton=$("openLogin3");
-if(homeAccountButton)homeAccountButton.onclick=event=>{event.preventDefault();event.stopPropagation();closeAcct();if(auth.currentUser&&auth.currentUser.emailVerified)openSetPage("account");else openAuth(false)};
+if(homeAccountButton)homeAccountButton.onclick=event=>{event.preventDefault();event.stopPropagation();closeAcct();if(auth.currentUser&&auth.currentUser.emailVerified&&!verificationRequired)openSetPage("account");else openAuth(false)};
 </script>
 <style id="admin-console-overlay-style">
 #adminConsoleOverlay{position:fixed;inset:0;z-index:99999;background:rgba(8,5,9,.88);display:none;padding:clamp(8px,2vw,24px)}
