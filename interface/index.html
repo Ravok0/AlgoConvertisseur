@@ -694,7 +694,7 @@ html,body{max-width:100%;overflow-x:hidden}#v-ai,.aiwrap,.ai,.ascroll,#aiMini{mi
 .ami{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--ink);font:14.5px Inter,system-ui,Arial,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
 .ami:hover,.amsub.open>.ami{background:var(--panel)}.ami .i{width:19px;height:19px;flex:none}.ami .amchev{margin-left:auto;width:16px;height:16px;color:var(--muted)}
 .ami.head{min-height:54px}.ami.head .av{width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
-.amt{flex:1;line-height:1.25}.amt small{display:block;color:var(--muted)}.ami.head>.i{margin-left:auto;color:var(--muted)}.amsep{height:1px;background:var(--line);margin:6px 4px}
+.amt{flex:1;min-width:0;line-height:1.25}.amt b,.afoot b{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.3}.afoot>div{flex:1;min-width:0}.amt small{display:block;color:var(--muted);overflow-wrap:anywhere}.ami.head>.i{margin-left:auto;color:var(--muted)}.amsep{height:1px;background:var(--line);margin:6px 4px}
 .amsub{position:relative}.amsubm{display:none;position:absolute;left:calc(100% + 8px);bottom:-8px;width:250px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 50px rgba(20,28,44,.25);padding:8px}.amsub.open .amsubm{display:block}
 /* paramètres plein */
 #setWrap{background:rgba(15,17,22,.5);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -2466,6 +2466,10 @@ function toggleAccountMenu(button){
  const button=$(id);if(!button)return;
  button.onclick=event=>{event.preventDefault();event.stopPropagation();toggleAccountMenu(button)};
 });
+// Le raccourci Compte de la page d’accueil ouvre directement les paramètres du compte.
+// Le raccourci du bas de l’assistant et les autres accès restent inchangés.
+const homeAccountButton=$("openLogin3");
+if(homeAccountButton)homeAccountButton.onclick=event=>{event.preventDefault();event.stopPropagation();closeAcct();if(auth.currentUser&&auth.currentUser.emailVerified)openSetPage("account");else openAuth(false)};
 </script>
 <style id="admin-console-overlay-style">
 #adminConsoleOverlay{position:fixed;inset:0;z-index:99999;background:rgba(8,5,9,.88);display:none;padding:clamp(8px,2vw,24px)}
