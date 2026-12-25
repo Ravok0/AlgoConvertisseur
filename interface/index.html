@@ -1382,6 +1382,97 @@ html[data-theme=dark] .shot-zoom:hover{background:#343842;border-color:#626875}
 }
 </style>
 
+<style id="responsive-sidebar-and-content-fix">
+/* Recomposition du contenu lorsque le menu latéral est déployé. */
+@media (min-width:861px) and (max-width:1180px){
+ #side.open{width:clamp(220px,25vw,262px);flex:0 0 clamp(220px,25vw,262px);min-width:0}
+ main{min-width:0;padding-left:clamp(12px,2vw,22px);padding-right:clamp(12px,2vw,22px)}
+ .view,.view.on{min-width:0;max-width:100%}
+ .hero{min-width:0;gap:18px;padding:clamp(22px,3vw,42px)}
+ .hero .txt{width:min(58%,560px);max-width:560px;flex:1 1 58%;min-width:0}
+ .hero h1{font-size:clamp(32px,4vw,54px);overflow-wrap:break-word}
+ .hero p{font-size:clamp(15px,1.5vw,18px)}
+ .orbit{width:min(34vw,390px);right:1%}
+ .bar h2{min-width:0}
+ #v-about .about-hero,#v-about .about-section{min-width:0}
+}
+@media (min-width:861px){
+ #side.open .brand{min-width:0}
+ #side.open .brand span{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+ #side.open .nav{min-width:0}
+ #side.open .nav span{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:860px){
+ #side .brand{max-width:min(180px,calc(100vw - 150px))!important}
+ #side .brand span{white-space:normal!important;overflow-wrap:anywhere!important}
+ #side .nscroll>.nav{min-width:0!important}
+ #side .nscroll>.nav span{max-width:100%!important}
+}
+</style>
+
+<style id="mobile-login-home-polish">
+/* Les raccourcis Compte et Paramètres sont masqués pendant la connexion, sur tous les écrans. */
+body:has(#login:not(.hidden)) #side #openSettings,
+body:has(#login:not(.hidden)) #side #openLogin{display:none!important}
+
+/* Sur mobile, les commandes de navigation restent utilisables même si la connexion est ouverte. */
+@media(max-width:860px){
+  #side{z-index:60!important}
+  body:has(#login:not(.hidden)) #side #openSettings,
+  body:has(#login:not(.hidden)) #side #openLogin{display:none!important}
+  #side .brand{cursor:pointer}
+  #side .brand span{cursor:pointer;max-width:132px!important;font-size:10px!important;line-height:1.2!important}
+  #appToast{
+    bottom:calc(86px + env(safe-area-inset-bottom))!important;
+    width:calc(100vw - 28px)!important;
+    max-width:520px!important;
+    padding:12px 14px!important;
+    align-items:flex-start!important;
+    font-size:14px!important;
+    line-height:1.4!important;
+    overflow-wrap:anywhere!important;
+    text-align:left!important;
+  }
+  #appToast .i{margin-top:1px;flex:0 0 19px}
+  /* Accueil plus ample, avec l’illustration circulaire de nouveau visible. */
+  #v-home .hero{
+    min-height:calc(100dvh - 132px)!important;
+    padding:28px 20px 250px!important;
+    align-items:flex-start!important;
+    border-radius:26px!important;
+  }
+  #v-home .hero .txt{
+    width:100%!important;max-width:100%!important;flex:1 1 auto!important;
+  }
+  #v-home .hero h1{font-size:clamp(34px,9vw,48px)!important;line-height:1.06!important}
+  #v-home .hero p{font-size:16px!important;line-height:1.6!important;max-width:100%!important}
+  #v-home .hero .cta{gap:9px!important}
+  #v-home .hero .cta .btn{min-height:46px!important}
+  #v-home .orbit{
+    display:block!important;
+    position:absolute!important;
+    top:auto!important;
+    right:50%!important;
+    bottom:-82px!important;
+    width:min(78vw,350px)!important;
+    max-width:100%!important;
+    transform:translateX(50%)!important;
+    opacity:.96!important;
+  }
+  #v-home .orbit .mini{width:min(250px,66%)!important;padding:12px!important;border-radius:17px!important}
+  #v-home .orbit .mini pre{font-size:11px!important;line-height:1.55!important}
+  #v-home .orbit .bub{width:48px!important;height:48px!important;font-size:16px!important}
+}
+@media(max-width:390px){
+  #v-home .hero{padding-left:16px!important;padding-right:16px!important;padding-bottom:225px!important}
+  #v-home .hero .cta .btn{font-size:13px!important;padding:0 13px!important}
+  #v-home .orbit{width:min(76vw,300px)!important;bottom:-70px!important}
+}
+/* Le toast de confirmation reste lisible au-dessus de la barre mobile. */
+@media(min-width:861px){
+  #appToast{max-width:min(520px,calc(100vw - 40px))}
+}
+</style>
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
@@ -1500,7 +1591,14 @@ guideClose.onclick=closeGuideLightbox;guideLightbox.addEventListener("click",eve
 function go(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));document.querySelectorAll(".nav[data-go]").forEach(b=>b.classList.toggle("on",b.dataset.go===v));document.body.dataset.view=v;if(v!=="trad")$("aiMini").classList.add("hidden");if(v==="ai"&&typeof repaintChats==="function")repaintChats();window.scrollTo(0,0)}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 $("collapse").onclick=()=>$("side").classList.toggle("open");
- const brandAbout=$("brandAbout");if(brandAbout){brandAbout.addEventListener("click",()=>go("about"));brandAbout.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();go("about")}})}
+ const brandAbout=$("brandAbout"),brand=$("side")?.querySelector(".brand"),brandLabel=brand?.querySelector("span");
+ if(brandAbout){brandAbout.addEventListener("click",()=>go("about"));brandAbout.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();go("about")}})}
+ // Le logo CA et le nom AlgoConvertisseur forment une seule zone cliquable.
+ if(brand){
+  brand.addEventListener("click",event=>{if(event.target.closest(".coll"))return;go("about")});
+  brand.addEventListener("keydown",event=>{if((event.key==="Enter"||event.key===" ")&&event.target===brandLabel){event.preventDefault();go("about")}});
+  if(brandLabel){brandLabel.setAttribute("role","button");brandLabel.setAttribute("tabindex","0");brandLabel.setAttribute("aria-label","Ouvrir À propos");}
+ }
 $("learnBtn").onclick=()=>{$("side").classList.add("open");$("sub").classList.toggle("open");$("learnBtn").classList.toggle("exp");go("learn")};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>go("learn"));
 // coloration
@@ -1762,7 +1860,19 @@ function composer(host,msgs,full){
   if(!window.__algoAuth){msg(msgs,"Le service de connexion n’est pas encore prêt. Recharge la page puis réessaie.","a");return}
   const access=await window.__algoAuth.ensureChatAccess();
   if(!access)return;
-  if(/^\/givecredit\s*$/i.test(v)&&files.length===0){
+  // Répondre directement aux salutations simples : ne pas analyser l'algorithme présent dans l'éditeur.
+  const greeting=/^(?:salut|bonjour|bonsoir|coucou|hello|hi|hey|yo|good morning|good afternoon|good evening)(?:[!,.?\\s]+(?:ça va|comment vas-tu|comment allez-vous|how are you|how's it going))?[!,.?\\s]*$/i;
+  if(greeting.test(v)&&files.length===0){
+   const lower=v.toLocaleLowerCase();
+   const english=/^(hello|hi|hey|yo|good morning|good afternoon|good evening)/i.test(lower);
+   const answer=english
+    ? "Hi! 👋 How can I help you today?"
+    : /bonsoir/i.test(lower) ? "Bonsoir ! 😊 Comment puis-je t’aider aujourd’hui ?"
+    : /coucou/i.test(lower) ? "Coucou ! 😊 Ravi de te retrouver. Que veux-tu faire aujourd’hui ?"
+    : "Salut ! 😊 Comment puis-je t’aider aujourd’hui ?";
+   ta.value="";recU(v);recA(answer);repaintChats();refresh();ta.focus();return;
+  }
+  if(/^\\/givecredit\\s*$/i.test(v)&&files.length===0){
    ta.value="";recU(v);repaintChats();const waiting=msg(msgs,"Je prépare ma réponse…","a");snd.disabled=true;sending=true;
    try{const result=await window.__algoAuth.giveTestCredits();const answer=result.message||"Tes crédits de test sont disponibles.";recA(answer);repaintChats();window.__algoAuth.updateCredits(result.credits_remaining,result.daily_credit_limit)}
    catch(error){const answer=error?.message||"Impossible d’ajouter les crédits de test.";recA(answer);repaintChats()}
@@ -2344,6 +2454,18 @@ window.__algoAuth={
 };
 window.__algoAdminShortcut=()=>{adminShortcutActive=true;if(auth.currentUser&&auth.currentUser.emailVerified){adminShortcutActive=false;openAdminConsole()}else openAuth(false)};
 if(adminLoginReturn)openAuth(false);
+
+// Gestion centralisée des accès Compte : évite que les anciens handlers remplacent
+// le comportement après une connexion Firebase (email ou Google).
+function toggleAccountMenu(button){
+ if(!button)return;
+ if(!auth.currentUser||!auth.currentUser.emailVerified){closeAcct();openAuth(false);return}
+ if(am.classList.contains("hidden"))openAcct(button);else closeAcct();
+}
+["openLogin","openLogin2","openLogin3","aAcct"].forEach(id=>{
+ const button=$(id);if(!button)return;
+ button.onclick=event=>{event.preventDefault();event.stopPropagation();toggleAccountMenu(button)};
+});
 </script>
 <style id="admin-console-overlay-style">
 #adminConsoleOverlay{position:fixed;inset:0;z-index:99999;background:rgba(8,5,9,.88);display:none;padding:clamp(8px,2vw,24px)}
