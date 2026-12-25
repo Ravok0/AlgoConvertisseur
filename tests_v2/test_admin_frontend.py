@@ -86,12 +86,12 @@ def test_admin_and_homepage_use_the_same_firebase_project_config():
     assert admin_key, "Firebase API key is missing from the admin page."
     assert admin_key.group(1) == site_key.group(1), "Admin and homepage must use the same Firebase project."
 
+
 def test_public_announcement_is_uncached_and_clears_empty_banner():
     root = Path(__file__).resolve().parents[1]
     homepage = (root / "interface" / "index.html").read_text(encoding="utf-8")
     backend = (root / "v2_backend" / "main.py").read_text(encoding="utf-8")
     admin = (root / "interface" / "admin.html").read_text(encoding="utf-8")
-
     assert 'fetch("/api/site-config", { cache: "no-store"' in homepage
     assert 'banner.hidden = true;' in homepage
     assert 'banner.textContent = "";' in homepage
@@ -134,3 +134,30 @@ def test_admin_dashboard_uses_account_name_and_readable_weekly_stats():
     assert "Nombre de traductions terminées chaque jour" in frontend
     assert "overflow-wrap:anywhere" in frontend
     assert '/favicon.svg' in frontend
+
+
+def test_voice_input_requests_permission_and_supports_continuous_listening():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    assert 'navigator.mediaDevices?.getUserMedia' in site
+    assert 'echoCancellation:true,noiseSuppression:true,autoGainControl:true' in site
+    assert 'rec.continuous=true' in site
+    assert 'rec.interimResults=true' in site
+    assert 'rec.lang="fr-FR"' in site
+    assert 'window.AudioContext||window.webkitAudioContext' in site
+    assert 'micIndicator.classList.add("active")' in site
+    assert 'restartTimer=setTimeout(startRecognition,300)' in site
+    assert 'row.append(plus,cam,ta,ana,mic,micIndicator,snd)' in site
+    assert 'mic.disabled=true' not in site
+
+
+def test_safari_voice_fallback_uses_media_recorder_and_server_transcription():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    assert "window.MediaRecorder" in site
+    assert 'new MediaRecorder(permissionStream' in site
+    assert 'mic.title="Arrêter l’enregistrement"' in site
+    assert 'fetch("/api/chat/voice/transcribe"' in site
+    assert '"Content-Type":blob.type.split(";")[0]||"audio/mp4"' in site
+    assert 'micIndicator.lastElementChild.textContent="Transcription…"' in site
+    assert 'ta.value=baseText+transcript' in site

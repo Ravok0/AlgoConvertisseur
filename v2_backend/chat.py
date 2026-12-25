@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from .ai_service import AIProviderError, generate_chat_reply
+from .ai_service import AIProviderError, generate_chat_reply, transcribe_audio
 from .attachments import prepare_attachments
 from .auth import get_current_user
 from .database import get_db
@@ -192,6 +192,36 @@ def give_test_credits(
         "credits_remaining": max(0, daily_limit - credits_used),
         "daily_credit_limit": daily_limit,
     }
+
+
+@router.post("/voice/transcribe")
+@limiter.limit("10/minute")
+async def transcribe_voice(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Transcribe Safari/MediaRecorder audio without exposing the Gemini key to clients."""
+    banned_setting = db.get(AppSetting, f"ai_banned_user_{user.id}")
+    if banned_setting is not None and banned_setting.value.lower() == "true":
+        raise HTTPException(status_code=403, detail="Ton accès à l’Assistant IA a été suspendu.")
+    assistant_setting = db.get(AppSetting, "assistant_enabled")
+    if assistant_setting is not None and assistant_setting.value.lower() == "false":
+        raise HTTPException(status_code=503, detail="L'assistant IA est temporairement désactivé.")
+    mime_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    allowed_types = {"audio/mp4", "audio/m4a", "audio/aac", "audio/webm", "audio/ogg", "audio/wav", "audio/mpeg"}
+    if mime_type not in allowed_types:
+        raise HTTPException(status_code=415, detail="Format audio non pris en charge par la transcription.")
+    audio = await request.body()
+    if not audio:
+        raise HTTPException(status_code=400, detail="Aucun enregistrement audio reçu.")
+    if len(audio) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Enregistrement trop long ou trop volumineux. Fais une dictée plus courte.")
+    try:
+        transcript = await transcribe_audio(audio, mime_type)
+    except AIProviderError:
+        raise HTTPException(status_code=503, detail="La transcription est momentanément indisponible. Réessaie dans un instant.")
+    return {"transcript": transcript}
 
 
 @router.get("/usage")

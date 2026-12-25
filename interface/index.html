@@ -329,7 +329,8 @@ body[data-view=trad] .fab{display:flex}body[data-view=trad] #aiMini:not(.hidden)
 .pill .cbtn{width:44px;height:44px;background:none;border:0;color:#f2f3f7;flex:none}.pill .cbtn:hover{background:#2a2c33}.pill .cbtn:disabled{opacity:.35;cursor:default}
 .pill .cbtn.go{background:var(--blue);color:#fff;opacity:.5;transition:opacity .2s,transform .15s}.pill .cbtn.go.on{opacity:1}.pill .cbtn.go.on:hover{background:var(--blue-l)}
 .anab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:none;color:#f2f3f7;font:15px Inter,system-ui,Arial,sans-serif;flex:none;transition:background .2s}.anab:hover{background:#2a2c33}
-.cbtn.mic.live{color:#ff8a80;animation:micp 1s ease-in-out infinite}@keyframes micp{50%{transform:scale(1.18)}}
+.cbtn.mic.live{color:#d93025;animation:micp 1s ease-in-out infinite}.cbtn.mic.mic-requesting{color:var(--blue);animation:micp .8s ease-in-out infinite}@keyframes micp{50%{transform:scale(1.14)}}
+.mic-indicator{display:none;align-items:center;gap:7px;min-height:34px;padding:0 9px;border-radius:18px;color:#d93025;font-size:12px;font-weight:650;white-space:nowrap}.mic-indicator.active{display:inline-flex}.mic-wave{display:inline-flex;align-items:center;gap:3px;height:18px}.mic-wave i{display:block;width:3px;height:5px;border-radius:4px;background:currentColor;transform-origin:center;transition:transform .08s linear}.mic-indicator.active .mic-wave i{animation:micwave .65s ease-in-out infinite alternate}.mic-wave i:nth-child(2){animation-delay:.12s}.mic-wave i:nth-child(3){animation-delay:.24s}.mic-wave i:nth-child(4){animation-delay:.08s}.mic-wave i:nth-child(5){animation-delay:.2s}@keyframes micwave{to{transform:scaleY(2.8)}}
 .pill .tray{padding:4px 8px 2px}.pill .fchip{background:#2a2c33;color:#cfe0ff}.pill .fchip button{color:#cfe0ff}
 .pmenu{left:10px;bottom:70px}
 #aiMini .anab span{display:none}#aiMini .anab{padding:0 10px;min-width:44px;justify-content:center}
@@ -1972,19 +1973,55 @@ function composer(host,msgs,full){
  function add(l){[...l].forEach(f=>{if(files.length>=3){msg(msgs,"Tu peux joindre au maximum 3 fichiers par message.","a");return}if(f.size>4194304){msg(msgs,"« "+f.name+" » dépasse 4 Mo.","a");return}const total=files.reduce((n,x)=>n+x.size,0)+f.size;if(total>8388608){msg(msgs,"La taille totale des fichiers dépasse 8 Mo.","a");return}files.push(f)});draw()}
  fp.onchange=ff.onchange=e=>{add(e.target.files);e.target.value=""};
  ana.onclick=()=>{const c=($("al")&&$("al").value||"").trim();ta.value=c?"Analyse cet algorithme et dis-moi s’il y a des erreurs :\n\n"+c.slice(0,3000):"Donne-moi des conseils pour bien écrire un algorithme.";refresh();ta.focus()};
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,permissionStream=null;
- const stopRec=()=>{mic.classList.remove("live","mic-requesting");mic.setAttribute("aria-pressed","false");if(permissionStream){permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null}rec=null};
- const micError=(error)=>{const name=error?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")return "Chrome a déjà bloqué le microphone pour ce site. Clique sur l’icône à gauche de l’adresse du site, ouvre les paramètres du site, autorise le microphone, puis actualise la page.";if(name==="NotFoundError"||name==="DevicesNotFoundError")return "Aucun microphone n’a été trouvé. Branche ou active un microphone, puis réessaie.";if(name==="NotReadableError"||name==="TrackStartError")return "Le microphone est utilisé ou bloqué par une autre application. Ferme cette application, puis réessaie.";return "Impossible d’accéder au microphone. Vérifie les réglages de Chrome et de Windows, puis réessaie."};
- if(!SR){mic.disabled=true;mic.title="La dictée vocale n’est pas disponible dans ce navigateur."}
- else mic.title="Dicter un message";
- mic.onclick=async()=>{if(!SR)return;if(rec){try{rec.stop()}catch(error){stopRec()}return}
-  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){showToast("La dictée vocale nécessite une page sécurisée et un navigateur qui prend en charge le microphone.",true);return}
-  mic.classList.add("mic-requesting");mic.title="Autorise le microphone dans Chrome…";
-  try{permissionStream=await navigator.mediaDevices.getUserMedia({audio:true});permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null;rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;const base=ta.value?ta.value+" ":"";let reported=false;mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");
-   rec.onresult=e=>{ta.value=base+[...e.results].map(r=>r[0].transcript).join("");refresh()};
-   rec.onerror=e=>{if(reported)return;reported=true;const messages={"not-allowed":"Chrome bloque encore la dictée. Ouvre les paramètres du site à gauche de l’adresse, autorise le microphone, puis actualise la page.","service-not-allowed":"Le navigateur bloque son service de dictée vocale. Vérifie l’autorisation du microphone et les services vocaux Chrome.","no-speech":"Je n’ai pas entendu de voix. Parle près du microphone, puis réessaie.","audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé."};showToast(messages[e.error]||"La dictée vocale a rencontré un problème. Réessaie.",true);stopRec()};
-   rec.onend=stopRec;rec.start();mic.title="Arrêter la dictée"
-  }catch(error){stopRec();showToast(micError(error),true)}finally{if(!rec)mic.title="Dicter un message"}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mediaRecorder=null,audioChunks=[],permissionStream=null,audioContext=null,analyser=null,voiceFrame=0,restartTimer=0,shouldListen=false,micStarting=false,finalTranscript="",baseText="";
+ const micIndicator=el("div","mic-indicator");micIndicator.setAttribute("role","status");micIndicator.setAttribute("aria-live","polite");const micWave=el("span","mic-wave");micWave.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)micWave.append(el("i"));micIndicator.append(micWave,el("span","","Écoute…"));
+ const stopMicVisuals=()=>{if(voiceFrame)cancelAnimationFrame(voiceFrame);voiceFrame=0;if(audioContext){try{audioContext.close()}catch(error){}audioContext=null}analyser=null;micIndicator.classList.remove("active")};
+ const stopRec=()=>{shouldListen=false;clearTimeout(restartTimer);mic.classList.remove("live","mic-requesting");mic.setAttribute("aria-pressed","false");stopMicVisuals();if(permissionStream){permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null}rec=null;mic.title="Dicter un message"};
+ const micError=(error)=>{const name=error?.name||"";if(name==="NotAllowedError"||name==="PermissionDeniedError")return "L’accès au microphone est refusé. Autorise le microphone dans les paramètres du site, près de l’adresse du navigateur, puis réessaie.";if(name==="NotFoundError"||name==="DevicesNotFoundError")return "Aucun microphone n’a été trouvé. Branche ou active un microphone, puis réessaie.";if(name==="NotReadableError"||name==="TrackStartError")return "Le microphone est utilisé ou bloqué par une autre application. Ferme cette application, puis réessaie.";return "Impossible d’accéder au microphone. Vérifie les réglages de ton navigateur et de ton appareil, puis réessaie."};
+ const animateMicLevel=()=>{if(!analyser||!shouldListen)return;const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);const average=data.reduce((sum,value)=>sum+value,0)/Math.max(1,data.length);const level=Math.max(.18,Math.min(3.2,average/22));[...micWave.children].forEach((bar,index)=>{const factor=[.7,1.1,1.5,1.1,.7][index];bar.style.transform="scaleY("+Math.max(.22,Math.min(3.4,level*factor))+")"});voiceFrame=requestAnimationFrame(animateMicLevel)};
+ const startRecognition=()=>{if(!shouldListen||!rec)return;try{rec.start()}catch(error){if(error.name==="InvalidStateError")restartTimer=setTimeout(startRecognition,250);else{showToast("La reconnaissance vocale n’a pas pu démarrer. Réessaie.",true);stopRec()}}};
+ mic.title="Dicter un message";
+ mic.onclick=async()=>{if(micStarting)return;if(mediaRecorder&&mediaRecorder.state==="recording"){try{mediaRecorder.stop()}catch(error){stopRec()}return}if(shouldListen){shouldListen=false;try{rec?.stop()}catch(error){stopRec()}return}
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){showToast("Le microphone nécessite une page sécurisée (HTTPS) et un navigateur compatible.",true);return}
+  micStarting=true;mic.classList.add("mic-requesting");mic.title="Autorise le microphone dans ton navigateur…";
+  try{
+   permissionStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   if(!SR){
+    if(!window.MediaRecorder){stopRec();showToast("Safari a autorisé le microphone, mais cette version ne prend pas en charge l’enregistrement audio. Mets Safari à jour ou utilise Chrome.",true);return}
+    const mimeOptions=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg"];
+    const mimeType=mimeOptions.find(type=>MediaRecorder.isTypeSupported?.(type))||"";
+    let recorder;try{recorder=mimeType?new MediaRecorder(permissionStream,{mimeType}):new MediaRecorder(permissionStream)}catch(error){stopRec();showToast("Impossible de démarrer l’enregistrement sur ce navigateur. Mets Safari à jour puis réessaie.",true);return}
+    audioChunks=[];baseText=ta.value.trim();baseText=baseText?baseText+" ":"";shouldListen=true;mediaRecorder=recorder;micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Écoute…";
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();animateMicLevel()}catch(error){stopMicVisuals();micIndicator.classList.add("active")}}
+    recorder.ondataavailable=event=>{if(event.data&&event.data.size)audioChunks.push(event.data)};
+    recorder.onerror=()=>{showToast("L’enregistrement audio a rencontré un problème. Réessaie.",true);shouldListen=false;try{if(recorder.state!=="inactive")recorder.stop()}catch(error){stopRec()}};
+    recorder.onstop=async()=>{
+     shouldListen=false;mic.classList.remove("live","mic-requesting");mic.setAttribute("aria-pressed","false");mic.title="Transcription en cours…";stopMicVisuals();
+     const blob=new Blob(audioChunks,{type:recorder.mimeType||mimeType||"audio/mp4"});audioChunks=[];mediaRecorder=null;
+     if(permissionStream){permissionStream.getTracks().forEach(track=>track.stop());permissionStream=null}
+     if(!blob.size){showToast("Aucune voix n’a été enregistrée. Réessaie.",true);mic.title="Dicter un message";return}
+     micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Transcription…";
+     try{
+      const currentUser=auth.currentUser;if(!currentUser)throw new Error("Reconnecte-toi pour transcrire ta voix.");
+      const sendAudio=async(forceRefresh=false)=>{const token=await currentUser.getIdToken(forceRefresh);return fetch("/api/chat/voice/transcribe",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":blob.type.split(";")[0]||"audio/mp4"},body:blob})};
+      let response=await sendAudio(false);if(response.status===401)response=await sendAudio(true);
+      const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.detail||"La transcription vocale a échoué.");
+      const transcript=(result.transcript||"").trim();if(!transcript)throw new Error("Aucune parole claire n’a été détectée.");
+      ta.value=baseText+transcript;refresh();ta.focus();
+     }catch(error){showToast(error.message||"Impossible de transcrire cet enregistrement.",true)}
+     finally{micIndicator.classList.remove("active");mic.title="Dicter un message"}
+    };
+    mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");mic.title="Arrêter l’enregistrement";recorder.start(250);return;
+   }
+   baseText=ta.value.trim();baseText=baseText?baseText+" ":"";finalTranscript="";rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;shouldListen=true;micIndicator.classList.add("active");micIndicator.lastElementChild.textContent="Écoute…";
+   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+   if(AudioContextClass){try{audioContext=new AudioContextClass();analyser=audioContext.createAnalyser();analyser.fftSize=256;audioContext.createMediaStreamSource(permissionStream).connect(analyser);if(audioContext.state==="suspended")await audioContext.resume();animateMicLevel()}catch(error){stopMicVisuals();micIndicator.classList.add("active")}}
+   rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const result=e.results[i];const alternatives=Array.from(result).filter(item=>item&&typeof item.transcript==="string");const transcript=(alternatives[0]?.transcript||"").trim();if(result.isFinal){if(transcript)finalTranscript+=(finalTranscript?" ":"")+transcript}else if(transcript)interim+=(interim?" ":"")+transcript}ta.value=baseText+finalTranscript+(interim?(finalTranscript?" ":"")+interim:"");refresh()};
+   rec.onerror=e=>{if(!shouldListen||e.error==="no-speech"||e.error==="aborted")return;const messages={"not-allowed":"Le navigateur refuse l’accès au microphone. Autorise-le dans les paramètres du site puis réessaie.","service-not-allowed":"Le service de reconnaissance vocale du navigateur est bloqué.","audio-capture":"Aucun microphone n’est disponible ou il est déjà utilisé.","network":"La reconnaissance vocale a perdu sa connexion. Vérifie Internet puis réessaie."};showToast(messages[e.error]||"La reconnaissance vocale a rencontré un problème. Réessaie.",true);shouldListen=false;try{rec?.stop()}catch(error){stopRec()}};
+   rec.onend=()=>{if(shouldListen){clearTimeout(restartTimer);restartTimer=setTimeout(startRecognition,300)}else stopRec()};
+   mic.classList.remove("mic-requesting");mic.classList.add("live");mic.setAttribute("aria-pressed","true");mic.title="Arrêter l’écoute";startRecognition();
+  }catch(error){stopRec();showToast(micError(error),true)}finally{micStarting=false;if(!shouldListen)mic.classList.remove("mic-requesting")}
  };
  let sending=false,activeRequest=null;
  function setSendingState(value){sending=value;snd.classList.toggle("is-stopping",value);snd.setAttribute("aria-label",value?"Arrêter la réponse":"Envoyer");snd.title=value?"Arrêter la réponse":"Envoyer";snd.querySelector("use").setAttribute("href",value?"#i-stop":"#i-send")}
@@ -2048,7 +2085,7 @@ function composer(host,msgs,full){
  }
  snd.onclick=()=>sending?cancelReply():send();ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
  if(full){const sug=el("div","sug");[["spark","Expliquer","Explique-moi la boucle Pour"],["code","Corriger","Aide-moi à corriger mon erreur"],["grid","Exemple","Donne-moi un exemple avec Si"]].forEach(([ic,t,q])=>{const c=el("button","chip");c.type="button";c.innerHTML='<svg class="i"><use href="#i-'+ic+'"/></svg>';c.append(t);c.onclick=()=>{ta.value=q;refresh();ta.focus()};sug.append(c)});host.append(sug)}
- row.append(plus,cam,ta,ana,mic,snd);pill.append(tray,row);host.append(pill,menu,fp,ff);refresh()}
+ row.append(plus,cam,ta,ana,mic,micIndicator,snd);pill.append(tray,row);host.append(pill,menu,fp,ff);refresh()}
 composer($("aiComposer"),$("msgs"),true);composer($("miniComposer"),$("mmsgs"),false);
 function drawer(o){$("aside").classList.toggle("open",o);$("aiBack").classList.toggle("on",o)}
 $("aiMenu").onclick=()=>drawer(true);$("aiBack").onclick=()=>drawer(false);
