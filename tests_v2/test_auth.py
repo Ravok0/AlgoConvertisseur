@@ -58,6 +58,34 @@ def test_sync_creates_user_and_never_accepts_client_role(tmp_path, monkeypatch):
     app.dependency_overrides.clear()
 
 
+def test_sync_requires_code_for_new_google_account_even_when_firebase_email_is_verified(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch, verified=True)
+    sent = {}
+    monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: 654321)
+    monkeypatch.setattr("v2_backend.auth.send_auth_email", lambda recipient, subject, body, html_body=None: sent.update(recipient=recipient, body=body))
+    monkeypatch.setattr("v2_backend.auth.get_firebase_app", lambda: object())
+    monkeypatch.setattr("v2_backend.auth.firebase_auth.update_user", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("Google email is already verified")))
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+    assert synced.json()["verification_required"] is True
+    assert client.get("/api/auth/me", headers=headers).status_code == 403
+
+    sent_response = client.post("/api/auth/send-verification", headers=headers)
+    assert sent_response.status_code == 200
+    assert "654321" in sent["body"]
+    verified = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "654321"})
+    assert verified.status_code == 200
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    with sessions() as db:
+        user = db.query(User).one()
+        assert user.verification_required is False
+        assert user.email_verified_at is not None
+    app.dependency_overrides.clear()
+
+
 def test_sync_allows_unverified_account_but_me_requires_verified_email(tmp_path, monkeypatch):
     client, _ = make_client(tmp_path)
     mock_firebase(monkeypatch, verified=False)
@@ -244,6 +272,9 @@ def test_saved_examples_are_private_and_can_be_deleted(tmp_path, monkeypatch):
 
 def test_saved_examples_cannot_be_deleted_by_another_user(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add_all([User(email="owner@example.com", role="user"), User(email="other@example.com", role="user")])
+        db.commit()
     mock_firebase(monkeypatch, uid="owner-1", email="owner@example.com")
     headers = {"Authorization": "Bearer valid-firebase-token"}
     client.post("/api/auth/sync", headers=headers)
