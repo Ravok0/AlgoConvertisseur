@@ -26,7 +26,7 @@ from .chat import router as chat_router
 from .config import get_settings
 from .limits import limiter
 from .email_service import send_auth_email
-from .auth import _claims_from_request
+from .auth import _claims_from_request, _sync_user
 from .database import get_db, SessionLocal
 from .models import AppSetting, AuditEvent, ErrorLog, FeedbackMessage, User, UserExample
 
@@ -301,10 +301,15 @@ async def translate(request: Request, db: Session = Depends(get_db)):
         if request.headers.get("authorization"):
             try:
                 claims = _claims_from_request(request, require_verified=True)
-                tracked_user = db.scalar(select(User).where(User.firebase_uid == str(claims.get("uid", ""))))
+                tracked_user = _sync_user(db, claims)
             except Exception:
                 db.rollback()
                 tracked_user = None
+            if tracked_user is not None and tracked_user.verification_required:
+                return JSONResponse(
+                    {"detail": "Vérifie ton adresse e-mail avec le code à 6 chiffres avant de continuer."},
+                    status_code=403,
+                )
         from datetime import datetime, timezone
         if tracked_user is not None and tracked_user.is_active:
             tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
