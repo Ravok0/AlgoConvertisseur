@@ -40,7 +40,11 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'if(adminLoginReturn)openAuth(false);' in site
     assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}' in site
     assert 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}' in site
-    assert 'user&&user.emailVerified&&adminShortcutActive' in site
+    assert 'accountState=await authApi("sync")' in site
+    verification_gate = 'if(accountState.verification_required||!user.emailVerified)'
+    admin_shortcut = 'if(adminShortcutActive){adminShortcutActive=false;openAdminConsole();return true}'
+    assert verification_gate in site
+    assert site.index(verification_gate) < site.index(admin_shortcut)
     assert 'if(step===1 && event.key==="2")' in site
     assert 'event.key.toLowerCase()==="m"' in site
     assert 'window.__algoAdminShortcut=()=>{adminShortcutActive=true;' in site
@@ -58,6 +62,18 @@ def test_admin_login_uses_integrated_site_modal_and_returns_to_admin():
     assert 'clipboardData?.getData("text")' in admin
     assert 'mfaInputs[n+1].focus()' in admin
     assert 'location.href="/connexion?next=%2Fadmin-secret-123"' not in admin
+
+
+def test_registration_collects_and_persists_display_name():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    assert 'id="regNameField"' in site
+    assert 'id="regName"' in site
+    assert 'autocomplete="name"' in site
+    assert 'updateProfile as updateFirebaseProfile' in site
+    assert 'await updateFirebaseProfile(credential.user,{displayName})' in site
+    assert 'authApi("profile",{display_name:displayName},"PUT")' in site
+    assert 'if claims.get("name"):' in (root / "v2_backend/auth.py").read_text(encoding="utf-8")
 
 
 def test_admin_and_homepage_use_the_same_firebase_project_config():
