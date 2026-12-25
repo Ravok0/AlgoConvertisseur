@@ -2453,7 +2453,9 @@ async function resendCode(){
 function enterAccountAfterLogin(user,message){updateAccount(user);hideVerification();login.classList.add("hidden");openSetPage("account");showToast(message)}
 async function finishLogin(user){
  try{await reload(user)}catch(error){showLoginMessage("Impossible de vérifier ta session pour l’instant. Réessaie. "+friendly(error));return false}
- if(!user.emailVerified){
+ let accountState;
+ try{accountState=await authApi("sync")}catch(error){showLoginMessage(friendly(error));return false}
+ if(accountState.verification_required||!user.emailVerified){
   try{const result=await sendCode(user);showVerification(result.message||"Un code de vérification vient d’être envoyé.")}
   catch(error){showVerification("Ton compte existe, mais le code n’a pas pu être envoyé. "+friendly(error))}
   return false;
@@ -2538,7 +2540,7 @@ if(googleButton)googleButton.onclick=async()=>{
   await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);
   const credential=await signInWithPopup(auth,googleProvider);
   if(adminLoginReturn){window.location.replace("/admin-secret-123");return}
-   enterAccountAfterLogin(credential.user,"Connexion Google réussie. Ton compte est ouvert.");
+   await finishLogin(credential.user);
   // La synchronisation serveur est centralisée dans onAuthStateChanged.
  }catch(error){if(auth.currentUser)showToast(friendly(error),true);else showLoginMessage(friendly(error))}
  finally{busy=false;googleButton.disabled=false;googleButton.removeAttribute("aria-busy");if(googleLabelNode)googleLabelNode.textContent=originalGoogleLabel}
@@ -2570,9 +2572,14 @@ onAuthStateChanged(auth,async user=>{
  profile=null;updateAccount(user);
  if(user&&user.emailVerified&&adminShortcutActive){adminShortcutActive=false;openAdminConsole();return}
   if(user&&user.emailVerified&&adminLoginReturn){window.location.replace("/admin-secret-123");return}
- if(user&&user.emailVerified){
-  try{await authApi("sync");profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
-  catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error);showToast("La session Google n’a pas encore été validée par le serveur. Réessaie ou reconnecte-toi.",true)}
+ if(user){
+  try{
+   const accountState=await authApi("sync");
+   if(accountState.verification_required){
+    showVerification("Saisis le code à 6 chiffres envoyé à ton adresse e-mail pour activer ton compte.");
+   }else if(user.emailVerified){profile=await authApi("me",undefined,"GET");updateAccount(user);await refreshUsage()}
+   else await refreshUsage();
+  }catch(error){const label=$("aiCredits");if(label)label.textContent="Compte connecté · "+friendly(error);showToast("La session n’a pas encore été validée par le serveur. Réessaie ou reconnecte-toi.",true)}
  }else await refreshUsage();
 });
 window.__algoAuth={
