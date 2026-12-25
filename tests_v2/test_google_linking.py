@@ -33,6 +33,7 @@ def test_firebase_links_existing_verified_email_account(tmp_path):
     })
     assert resolved.id == user.id
     assert resolved.firebase_uid == "firebase-sub-1"
+    assert resolved.verification_required is False
     db.close()
 
 
