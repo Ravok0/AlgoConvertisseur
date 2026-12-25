@@ -157,6 +157,7 @@ def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, 
     verified = client.post("/api/auth/verify-email-code", headers=headers, json={"code": "123457"})
     assert verified.status_code == 200
     assert verified.json()["verified"] is True
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
     assert updated == {"uid": "firebase-user-1", "email_verified": True}
     with sessions() as db:
         assert db.query(EmailToken).filter_by(purpose="verification", consumed_at=None).count() == 0
