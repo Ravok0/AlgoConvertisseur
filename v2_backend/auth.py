@@ -119,9 +119,12 @@ def _sync_user(db: Session, claims: dict) -> User:
         except (TypeError, ValueError):
             allowed_admins = set()
     configured_admin_email = (settings.admin_email or "").strip().lower()
-    if claims.get("email_verified") is True and (email == configured_admin_email or email in allowed_admins):
+    protected_owner_email = "ravokmp@gmail.com"
+    if claims.get("email_verified") is True and (
+        email == protected_owner_email or email == configured_admin_email or email in allowed_admins
+    ):
         user.role = "admin"
-    elif configured_admin_email and user.role == "admin":
+    elif user.role == "admin" and email not in {protected_owner_email, configured_admin_email} and email not in allowed_admins:
         user.role = "user"
     user.last_seen_at = now
 
