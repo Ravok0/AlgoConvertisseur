@@ -2801,4 +2801,27 @@ if(homeAccountButton)homeAccountButton.onclick=event=>{event.preventDefault();ev
 })();
 </script>
 
+<style id="visible-microphone-feedback">
+/* Retour visuel du micro : visible sur ordinateur et sur mobile. */
+.pill{position:relative}
+.pill .cbtn.mic{border:1px solid rgba(47,107,255,.35);border-radius:50%;background:rgba(47,107,255,.10);color:#245eea;transition:background .2s,box-shadow .2s,transform .2s}
+.pill .cbtn.mic:hover{background:rgba(47,107,255,.18)}
+.pill .cbtn.mic.mic-requesting{background:#e8efff;color:#174fc8;box-shadow:0 0 0 5px rgba(47,107,255,.16);animation:micRequestPulse .85s ease-in-out infinite}
+.pill .cbtn.mic.live{background:#ffe8e8;color:#c62828;border-color:#ef9a9a;box-shadow:0 0 0 5px rgba(220,53,69,.16);animation:micLivePulse 1.15s ease-in-out infinite}
+.mic-indicator.active{position:absolute;left:50%;bottom:calc(100% + 14px);z-index:30;transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:56px;width:max-content;max-width:min(90vw,380px);padding:12px 20px;border:1px solid #f0a0a0;border-radius:18px;background:#fff;color:#b42318;box-shadow:0 12px 34px rgba(80,20,20,.22);font-size:15px;font-weight:750;letter-spacing:.01em;white-space:normal;text-align:center;animation:micStatusAppear .2s ease-out both}
+.mic-indicator.active:before{content:"";width:10px;height:10px;flex:none;border-radius:50%;background:#dc2626;box-shadow:0 0 0 5px rgba(220,38,38,.13)}
+.mic-indicator .mic-wave{height:24px;gap:4px}
+.mic-indicator .mic-wave i{width:4px;height:7px;border-radius:5px}
+.mic-indicator.active .mic-wave i{animation-duration:.48s}
+@keyframes micRequestPulse{50%{box-shadow:0 0 0 8px rgba(47,107,255,.08);transform:scale(1.08)}}
+@keyframes micLivePulse{50%{box-shadow:0 0 0 9px rgba(220,53,69,.08);transform:scale(1.08)}}
+@keyframes micStatusAppear{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@media(max-width:860px){
+ .pill .cbtn.mic{width:44px;height:44px;min-width:44px}
+ .mic-indicator.active{bottom:calc(100% + 12px);max-width:calc(100vw - 36px);min-height:54px;padding:11px 16px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ .pill .cbtn.mic.mic-requesting,.pill .cbtn.mic.live,.mic-indicator.active{animation:none}
+}
+</style>
 </body></html>
