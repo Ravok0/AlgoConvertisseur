@@ -149,3 +149,14 @@ def test_voice_input_requests_permission_and_supports_continuous_listening():
     assert 'restartTimer=setTimeout(startRecognition,300)' in site
     assert 'row.append(plus,cam,ta,ana,mic,micIndicator,snd)' in site
     assert 'mic.disabled=true' not in site
+
+def test_safari_voice_fallback_uses_media_recorder_and_server_transcription():
+    root = Path(__file__).resolve().parents[1]
+    site = (root / "interface/index.html").read_text(encoding="utf-8")
+    assert "window.MediaRecorder" in site
+    assert 'new MediaRecorder(permissionStream' in site
+    assert 'mic.title="Arrêter l’enregistrement"' in site
+    assert 'fetch("/api/chat/voice/transcribe"' in site
+    assert 'Content-Type:blob.type.split(";")[0]||"audio/mp4"' in site
+    assert 'micIndicator.lastElementChild.textContent="Transcription…"' in site
+    assert 'ta.value=baseText+transcript' in site
