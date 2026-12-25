@@ -111,6 +111,7 @@ def test_sync_allows_unverified_account_but_me_requires_verified_email(tmp_path,
 
 def test_me_returns_sql_role_for_verified_firebase_user(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    monkeypatch.setattr("v2_backend.auth.settings.admin_email", "student@example.com")
     mock_firebase(monkeypatch)
     with sessions() as db:
         db.add(User(
