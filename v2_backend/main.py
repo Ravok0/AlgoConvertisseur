@@ -296,7 +296,6 @@ async def translate(request: Request, db: Session = Depends(get_db)):
             maintenance = None
         if maintenance is not None and maintenance.value.lower() == "true":
             return JSONResponse({"error": "AlgoConvertisseur est temporairement en maintenance. Réessaie plus tard."}, status_code=503)
-        generated_code = generate_c(algorithm)
         tracked_user = None
         if request.headers.get("authorization"):
             try:
@@ -310,6 +309,7 @@ async def translate(request: Request, db: Session = Depends(get_db)):
                     {"detail": "Vérifie ton adresse e-mail avec le code à 6 chiffres avant de continuer."},
                     status_code=403,
                 )
+        generated_code = generate_c(algorithm)
         from datetime import datetime, timezone
         if tracked_user is not None and tracked_user.is_active:
             tracked_user.translation_count = int(tracked_user.translation_count or 0) + 1
