@@ -50,10 +50,13 @@ def test_sync_creates_user_and_never_accepts_client_role(tmp_path, monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["role"] == "user"
+    assert response.json()["verification_required"] is True
     with sessions() as db:
         user = db.query(User).one()
         assert user.firebase_uid == "firebase-user-1"
         assert user.email == "student@example.com"
+        assert user.verification_required is True
+        assert user.email_verified_at is None
     app.dependency_overrides.clear()
 
 
@@ -118,7 +121,7 @@ def test_sync_refuses_to_link_existing_email_without_verification(tmp_path, monk
 
 def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
-    mock_firebase(monkeypatch, verified=False)
+    mock_firebase(monkeypatch, verified=True)
     sent = {}
     generated_codes = iter([123456, 123457])
     monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: next(generated_codes))
@@ -161,6 +164,32 @@ def test_verification_email_sends_six_digit_code_and_verifies_account(tmp_path, 
     app.dependency_overrides.clear()
 
 
+def test_new_google_account_requires_code_even_when_firebase_email_is_verified(tmp_path, monkeypatch):
+    client, sessions = make_client(tmp_path)
+    mock_firebase(monkeypatch, verified=True)
+    sent = {}
+    monkeypatch.setattr("v2_backend.auth.secrets.randbelow", lambda limit: 654321)
+    monkeypatch.setattr(
+        "v2_backend.auth.send_auth_email",
+        lambda recipient, subject, body, html_body=None: sent.update(recipient=recipient, body=body),
+    )
+    headers = {"Authorization": "Bearer valid-firebase-token"}
+
+    synced = client.post("/api/auth/sync", headers=headers)
+    assert synced.status_code == 200
+    assert synced.json()["verification_required"] is True
+    assert client.get("/api/auth/me", headers=headers).status_code == 403
+
+    sent_response = client.post("/api/auth/send-verification", headers=headers)
+    assert sent_response.status_code == 200
+    assert "654321" in sent["body"]
+    with sessions() as db:
+        user = db.query(User).one()
+        assert user.verification_required is True
+        assert user.email_verified_at is None
+    app.dependency_overrides.clear()
+
+
 def test_password_reset_response_does_not_reveal_account_existence(tmp_path, monkeypatch):
     client, _ = make_client(tmp_path)
     monkeypatch.setattr(
@@ -179,6 +208,9 @@ def test_password_reset_response_does_not_reveal_account_existence(tmp_path, mon
 
 def test_profile_update_requires_verified_user_and_saves_display_name(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(firebase_uid="firebase-user-1", email="student@example.com", email_verified_at=datetime.now(timezone.utc)))
+        db.commit()
     mock_firebase(monkeypatch, name="Old Name")
     headers = {"Authorization": "Bearer valid-firebase-token"}
     synced = client.post("/api/auth/sync", headers=headers)
@@ -193,7 +225,10 @@ def test_profile_update_requires_verified_user_and_saves_display_name(tmp_path, 
 
 
 def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
-    client, _ = make_client(tmp_path)
+    client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(firebase_uid="firebase-user-1", email="student@example.com", email_verified_at=datetime.now(timezone.utc)))
+        db.commit()
     mock_firebase(monkeypatch)
     headers = {"Authorization": "Bearer valid-firebase-token"}
     client.post("/api/auth/sync", headers=headers)
@@ -204,6 +239,9 @@ def test_profile_update_rejects_short_name(tmp_path, monkeypatch):
 
 def test_saved_examples_are_private_and_can_be_deleted(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add(User(firebase_uid="firebase-user-1", email="student@example.com", email_verified_at=datetime.now(timezone.utc)))
+        db.commit()
     mock_firebase(monkeypatch)
     headers = {"Authorization": "Bearer valid-firebase-token"}
     synced = client.post("/api/auth/sync", headers=headers)
@@ -233,6 +271,12 @@ def test_saved_examples_are_private_and_can_be_deleted(tmp_path, monkeypatch):
 
 def test_saved_examples_cannot_be_deleted_by_another_user(tmp_path, monkeypatch):
     client, sessions = make_client(tmp_path)
+    with sessions() as db:
+        db.add_all([
+            User(firebase_uid="owner-1", email="owner@example.com", email_verified_at=datetime.now(timezone.utc)),
+            User(firebase_uid="other-2", email="other@example.com", email_verified_at=datetime.now(timezone.utc)),
+        ])
+        db.commit()
     mock_firebase(monkeypatch, uid="owner-1", email="owner@example.com")
     headers = {"Authorization": "Bearer valid-firebase-token"}
     client.post("/api/auth/sync", headers=headers)
