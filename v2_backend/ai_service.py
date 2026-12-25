@@ -163,6 +163,44 @@ async def _openai_compatible(
         raise AIProviderError(f"{provider} n'a pas répondu correctement.", provider=provider, cause=exc) from exc
 
 
+async def transcribe_audio(audio: bytes, mime_type: str) -> str:
+    """Transcribe a short voice note with Gemini; audio bytes and credentials stay server-side."""
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise AIProviderError("La transcription vocale n'est pas configurée.", provider="Gemini")
+    api_key = "".join(settings.gemini_api_key.get_secret_value().split())
+    import base64
+    payload = {
+        "contents": [{
+            "role": "user",
+            "parts": [
+                {"text": (
+                    "Transcris fidèlement et intégralement cet enregistrement audio en français. "
+                    "Conserve les mots, les noms propres, les nombres et le sens. "
+                    "Ne réponds pas à la demande entendue, ne résume pas et n'ajoute aucun commentaire. "
+                    "Retourne uniquement le texte prononcé. Si aucun mot n'est intelligible, retourne une chaîne vide."
+                )},
+                {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(audio).decode("ascii")}},
+            ],
+        }],
+        "generationConfig": {"maxOutputTokens": 1200, "temperature": 0},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+    try:
+        timeout = httpx.Timeout(45.0, connect=5.0, read=40.0, write=10.0, pool=3.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            data = await _post_json(client, url, {"x-goog-api-key": api_key}, payload)
+        parts = data["candidates"][0]["content"]["parts"]
+        transcript = " ".join(part.get("text", "") for part in parts).strip()
+        if not transcript:
+            raise AIProviderError("Aucune parole claire n'a été détectée.", provider="Gemini")
+        return transcript[:4000]
+    except AIProviderError:
+        raise
+    except Exception as exc:
+        raise AIProviderError("La transcription vocale a échoué.", provider="Gemini", cause=exc) from exc
+
+
 async def generate_chat_reply(messages: list[dict[str, str]], images: list[dict] | None = None) -> tuple[str, str]:
     """Try configured providers in order, with a hard timeout and safe fallback."""
     settings = get_settings()
