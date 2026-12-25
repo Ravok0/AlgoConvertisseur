@@ -1473,6 +1473,109 @@ body:has(#login:not(.hidden)) #side #openLogin{display:none!important}
   #appToast{max-width:min(520px,calc(100vw - 40px))}
 }
 </style>
+
+<style id="mobile-scroll-and-help-polish">
+/* Le logo et les raccourcis du haut font partie du document : ils défilent avec la page. */
+#side{position:static!important;align-self:flex-start!important}
+@media(max-width:860px){
+  #side{
+    position:relative!important;inset:auto!important;z-index:auto!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;
+    justify-content:space-between!important;gap:8px!important;
+    width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+    margin:0!important;padding:calc(8px + env(safe-area-inset-top)) 12px 10px!important;
+    overflow:visible!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;
+  }
+  #side .brand{
+    position:static!important;inset:auto!important;z-index:auto!important;
+    display:flex!important;flex:1 1 auto!important;flex-direction:row!important;
+    align-items:center!important;justify-content:flex-start!important;gap:7px!important;
+    width:auto!important;max-width:none!important;min-width:0!important;min-height:44px!important;
+    margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;
+  }
+  #side .brand>svg{width:36px!important;height:36px!important;flex:0 0 36px!important}
+  #side .brand span{display:block!important;max-width:100px!important;min-width:0!important;
+    white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;
+    font:700 9px/1.15 system-ui,Arial,sans-serif!important;letter-spacing:.1em!important}
+  #side .brand .coll{display:none!important}
+  #side .sec{display:none!important}
+  /* Seule la barre de navigation principale reste ancrée en bas. */
+  #side .nscroll{
+    position:fixed!important;inset:auto 0 0 0!important;z-index:60!important;
+    display:flex!important;flex:1 1 auto!important;flex-direction:row!important;
+    align-items:stretch!important;justify-content:space-around!important;gap:2px!important;
+    width:100%!important;height:calc(66px + env(safe-area-inset-bottom))!important;
+    min-width:0!important;max-height:calc(76px + env(safe-area-inset-bottom))!important;
+    margin:0!important;padding:5px 4px calc(5px + env(safe-area-inset-bottom))!important;
+    overflow:visible!important;border-top:1px solid var(--line)!important;
+    border-radius:18px 18px 0 0!important;background:var(--panel)!important;
+    box-shadow:0 -8px 28px rgba(20,30,50,.12)!important;
+  }
+  #side #openSettings,#side #openLogin{
+    position:static!important;inset:auto!important;top:auto!important;right:auto!important;
+    z-index:auto!important;display:flex!important;flex:0 0 42px!important;
+    align-items:center!important;justify-content:center!important;
+    width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;
+    margin:0 0 0 7px!important;padding:0!important;border:1px solid var(--line)!important;
+    border-radius:14px!important;background:var(--panel)!important;color:var(--ink)!important;
+    box-shadow:0 4px 16px rgba(20,30,50,.10)!important;
+  }
+  #side #openSettings span,#side #openLogin span{display:none!important}
+  #side #openSettings .i,#side #openLogin .i{width:20px!important;height:20px!important}
+  main{
+    padding:12px 12px calc(82px + env(safe-area-inset-bottom))!important;
+  }
+  #v-home .hero{
+    padding-bottom:clamp(280px,82vw,390px)!important;
+    min-height:calc(100dvh - 100px)!important;
+  }
+  #v-home .orbit{
+    display:block!important;position:absolute!important;top:auto!important;
+    right:50%!important;bottom:10px!important;
+    width:min(82vw,350px)!important;max-width:calc(100% - 24px)!important;
+    transform:translateX(50%)!important;
+  }
+}
+.guide-lightbox-close{width:34px!important;height:34px!important;top:10px!important;right:10px!important}
+.guide-lightbox-close .i{width:16px!important;height:16px!important}
+@media(max-width:640px){
+  .guide-lightbox-close{width:32px!important;height:32px!important;top:8px!important;right:8px!important}
+  .guide-lightbox-close .i{width:15px!important;height:15px!important}
+}
+</style>
+
+
+<style id="about-expanded-sidebar-title-fix">
+/* La page À propos garde une composition lisible lorsque le menu latéral est déployé. */
+@media(min-width:861px){
+  body:has(#side.open) main{min-width:0!important}
+  body:has(#side.open) #v-about .about-shell{width:100%!important;max-width:1180px!important}
+  body:has(#side.open) #v-about .about-hero{
+    grid-template-columns:minmax(0,1.15fr) minmax(220px,.85fr)!important;
+    gap:clamp(20px,3vw,42px)!important;
+  }
+  body:has(#side.open) #v-about .about-intro-copy{min-width:0!important;max-width:none!important}
+  body:has(#side.open) #v-about .about-hero h1{
+    font-size:clamp(44px,5.1vw,76px)!important;
+    overflow-wrap:normal!important;word-break:normal!important;
+  }
+  body:has(#side.open) #v-about .about-hero h1 span{
+    display:inline!important;white-space:normal!important;
+  }
+  body:has(#side.open) #v-about .about-section h2{
+    font-size:clamp(32px,3.4vw,48px)!important;
+    overflow-wrap:normal!important;word-break:normal!important;
+  }
+  body:has(#side.open) #v-about .about-project-copy h2{
+    font-size:clamp(38px,4vw,58px)!important;
+    overflow-wrap:normal!important;
+  }
+}
+#v-about .about-hero h1 span{display:inline!important}
+</style>
+
 </head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
