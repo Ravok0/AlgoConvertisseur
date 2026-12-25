@@ -183,7 +183,7 @@ async def transcribe_audio(audio: bytes, mime_type: str) -> str:
                 {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(audio).decode("ascii")}},
             ],
         }],
-        "generationConfig": {"maxOutputTokens": 1200, "temperature": 0},
+        "generationConfig": {"maxOutputTokens": 1200},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
     try:
