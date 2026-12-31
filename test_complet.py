@@ -18,6 +18,7 @@ TESTS = [
     "test_limites_et_erreurs_syntaxe.py",
     "test_limites_tableaux_variables.py",
     "test_matrices_boucles_pour.py",
+    "test_syntaxes_internationales.py",
     "test_matrices_trois_dimensions.py",
     "test_moteur_expressions.py",
     "test_parcours_tableau_boucle_pour.py",
