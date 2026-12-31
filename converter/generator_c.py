@@ -1052,7 +1052,7 @@ def _generate_c_without_functions(algorithm):
 
             # POUR
             match = re.fullmatch(
-                r"(?:(?:POUR|PARA|FOR)\s+)?(\w+)\s*(?:←|<-|DE|ALLANT\s+DE|FROM|DESDE)\s*(.+?)\s+(?:À|A|HASTA|TO|,)\s*(.+?)(?:\s+(?:PAS|STEP|CON\s+PASO)\s+(.+?))?\s+(?:FAIRE|HACER|DO)",
+                r"(?:(?:POUR|PARA|FOR)\s+)?(\w+)\s*(?:←|<-|DE|ALLANT\s+DE|FROM|DESDE)\s*(.+?)(?:\s+(?:À|A|HASTA|TO)\s+|\s*,\s*)(.+?)(?:\s+(?:PAS|STEP|CON\s+PASO)\s+(.+?))?\s+(?:FAIRE|HACER|DO)",
                 instruction,
                 flags=re.IGNORECASE
             )
