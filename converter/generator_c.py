@@ -55,6 +55,10 @@ def normalize_instruction(instruction):
         r"FIN\s+TANT\s+QUE": "FINTANTQUE",
         r"FIN\s+TANTQUE": "FINTANTQUE",
         r"FIN\s+SELON": "FINSELON",
+        r"FIN\s+PARA": "FINPOUR",
+        r"FINPARA": "FINPOUR",
+        r"END\s+FOR": "FINPOUR",
+        r"ENDFOR": "FINPOUR",
     }
 
     for pattern, replacement in replacements.items():
@@ -1048,7 +1052,7 @@ def _generate_c_without_functions(algorithm):
 
             # POUR
             match = re.fullmatch(
-                r"POUR\s+(\w+)\s*(?:←|DE)\s*(.+?)\s+À\s+(.+?)(?:\s+PAS\s+(.+?))?\s+FAIRE",
+                r"(?:(?:POUR|PARA|FOR)\s+)?(\w+)\s*(?:←|<-|DE|ALLANT\s+DE|FROM|DESDE)\s*(.+?)\s+(?:À|A|HASTA|TO|,)\s*(.+?)(?:\s+(?:PAS|STEP|CON\s+PASO)\s+(.+?))?\s+(?:FAIRE|HACER|DO)",
                 instruction,
                 flags=re.IGNORECASE
             )
